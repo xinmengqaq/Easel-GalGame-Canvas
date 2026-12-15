@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import type { ProjectFileOperationSettlementVO } from '@application/project-files/vo/ProjectFileOperationVO'
-import type { AjaxResult } from '@common/contracts/AjaxResult'
+import type { ProjectFileOperationSettlementResult } from '@shared/project-files'
+import type { AjaxResult } from '@shared/result'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { ProjectFilesClient } from '@interfaces/project-files/client/ProjectFilesClient'
+import type { ProjectFilesClient } from '@client/ProjectFilesClient'
 import {
   beginCatalogWrite,
   catalogProjectNeedsRecovery,
@@ -21,14 +21,14 @@ function ok<T>(data: T): AjaxResult<T> {
 }
 
 function clientReturning(
-  settlement: ProjectFileOperationSettlementVO['settlement'],
+  settlement: ProjectFileOperationSettlementResult['settlement'],
   linked = true,
-  recoveryState: 'pending' | 'notStarted' | 'committed' | 'notCommitted' =
-    settlement === 'committed'
-      ? 'committed'
-      : settlement === 'notCommitted'
-        ? 'notCommitted'
-        : 'pending'
+  recoveryState: 'pending' | 'notStarted' | 'committed' | 'notCommitted' = settlement ===
+  'committed'
+    ? 'committed'
+    : settlement === 'notCommitted'
+      ? 'notCommitted'
+      : 'pending'
 ): { client: ProjectFilesClient; calls: Array<{ projectId: string; operationId: string }> } {
   const calls: Array<{ projectId: string; operationId: string }> = []
   return {
@@ -72,17 +72,13 @@ describe('文件写结果核对', () => {
 
   it('已提交操作核对外成功后返回，未重复调用写入', async () => {
     const read = clientReturning('committed')
-    await expect(
-      resolveCatalogWrite(read.client, 'project-1', 'op-1')
-    ).resolves.toBe('committed')
+    await expect(resolveCatalogWrite(read.client, 'project-1', 'op-1')).resolves.toBe('committed')
     expect(read.calls).toEqual([{ projectId: 'project-1', operationId: 'op-1' }])
   })
 
   it('确定未提交时抛出确定失败，不继续等待', async () => {
     const read = clientReturning('notCommitted')
-    await expect(
-      resolveCatalogWrite(read.client, 'project-1', 'op-1')
-    ).rejects.toMatchObject({
+    await expect(resolveCatalogWrite(read.client, 'project-1', 'op-1')).rejects.toMatchObject({
       code: 4329,
       message: '文件操作未提交，请重试。'
     })
@@ -105,10 +101,12 @@ describe('文件写结果核对', () => {
         msg: '通信失败'
       })
     } as unknown as ProjectFilesClient
-    await expect(resolveCatalogWrite(client, 'project-read-failure', 'op-1')).rejects.toMatchObject({
-      code: COMMIT_UNCLEAR_CODE,
-      message: '文件操作结果仍无法核对，请重新打开工程恢复。'
-    })
+    await expect(resolveCatalogWrite(client, 'project-read-failure', 'op-1')).rejects.toMatchObject(
+      {
+        code: COMMIT_UNCLEAR_CODE,
+        message: '文件操作结果仍无法核对，请重新打开工程恢复。'
+      }
+    )
   })
 
   it('写入闸在核对失败后释放，不长期拦住其他工程', async () => {

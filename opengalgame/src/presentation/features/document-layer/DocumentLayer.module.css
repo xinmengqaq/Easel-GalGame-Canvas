@@ -28,6 +28,33 @@
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 10px;
+  --mbk-color-primary: var(--color-primary);
+  --mbk-color-primary-hover: var(--color-primary-hover);
+  --mbk-color-primary-pressed: var(--color-primary-pressed);
+  --mbk-color-primary-soft: var(--color-primary-soft);
+  --mbk-color-primary-subtle: var(--color-primary-subtle);
+  --mbk-color-accent: var(--color-accent);
+  --mbk-color-accent-hover: var(--color-accent-hover);
+  --mbk-color-accent-soft: var(--color-accent-soft);
+  --mbk-color-success: var(--color-success);
+  --mbk-color-success-soft: var(--color-success-soft);
+  --mbk-color-warning: var(--color-warning);
+  --mbk-color-warning-soft: var(--color-warning-soft);
+  --mbk-color-danger: var(--color-danger);
+  --mbk-color-danger-soft: var(--color-danger-soft);
+  --mbk-color-text: var(--color-text);
+  --mbk-color-text-muted: var(--color-text-muted);
+  --mbk-color-text-subtle: var(--color-text-subtle);
+  --mbk-color-bg: var(--color-bg);
+  --mbk-color-surface: var(--color-surface);
+  --mbk-color-surface-subtle: var(--color-surface-subtle);
+  --mbk-color-surface-muted: var(--color-surface-muted);
+  --mbk-color-border: var(--color-border);
+  --mbk-color-border-strong: var(--color-border-strong);
+  --mbk-color-focus-ring: var(--color-focus-ring);
+  --mbk-radius-sm: var(--radius-sm);
+  --mbk-radius-md: var(--radius-md);
+  --mbk-radius-lg: var(--radius-lg);
 }
 
 .layer {

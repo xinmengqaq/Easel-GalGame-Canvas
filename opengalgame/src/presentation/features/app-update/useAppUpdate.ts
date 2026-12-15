@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import type { UpdateFailureVO, UpdateStatusVO } from '@application/app-update/vo/AppUpdateVO'
+import type { UpdateFailure, UpdateStatus } from '@shared/app-update'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { AjaxResult } from '@common/contracts/AjaxResult'
-import type { AppUpdateClient } from '@interfaces/app-update/client/AppUpdateClient'
+import type { AjaxResult } from '@shared/result'
+import type { AppUpdateClient } from '@client/AppUpdateClient'
 
 const BACKGROUND_CHECK_DELAY_MS = 8000
 
@@ -15,7 +15,7 @@ export interface AppUpdateErrorNotice {
 }
 
 export interface AppUpdateFlow {
-  status: UpdateStatusVO | null
+  status: UpdateStatus | null
   checked: boolean
   initializing: boolean
   settingsOpen: boolean
@@ -39,7 +39,7 @@ function failureNoticeForCode(code: number, message: string, title: string): App
   }
 }
 
-function failureMessageForKind(kind: UpdateFailureVO['kind']): string {
+function failureMessageForKind(kind: UpdateFailure['kind']): string {
   switch (kind) {
     case 'download-failed':
       return '下载没有完成，请重试或手动下载安装包。'
@@ -56,7 +56,7 @@ function failureMessageForKind(kind: UpdateFailureVO['kind']): string {
 
 function failureNoticeFromPush(
   phase: 'downloading' | 'installing',
-  failure: UpdateFailureVO
+  failure: UpdateFailure
 ): AppUpdateErrorNotice {
   const retryableKind = failure.kind !== 'unsupported' && failure.kind !== 'invalid-state'
   return {
@@ -76,14 +76,14 @@ async function settleRequest<T>(request: Promise<AjaxResult<T>>): Promise<AjaxRe
 }
 
 export function useAppUpdate(client: AppUpdateClient): AppUpdateFlow {
-  const [status, setStatus] = useState<UpdateStatusVO | null>(null)
+  const [status, setStatus] = useState<UpdateStatus | null>(null)
   const [checked, setChecked] = useState(false)
   const [initializing, setInitializing] = useState(true)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [error, setError] = useState<AppUpdateErrorNotice | null>(null)
   const [awaitingInitialAcknowledgement, setAwaitingInitialAcknowledgement] = useState(false)
 
-  const statusRef = useRef<UpdateStatusVO | null>(null)
+  const statusRef = useRef<UpdateStatus | null>(null)
   const pushSeqRef = useRef(0)
   const presentedFailureSeqRef = useRef(0)
   const backgroundStartedRef = useRef(false)
@@ -108,7 +108,7 @@ export function useAppUpdate(client: AppUpdateClient): AppUpdateFlow {
     setAwaitingInitialAcknowledgement(false)
   }, [])
 
-  const applyStatus = useCallback((next: UpdateStatusVO): void => {
+  const applyStatus = useCallback((next: UpdateStatus): void => {
     statusRef.current = next
     setStatus(next)
   }, [])

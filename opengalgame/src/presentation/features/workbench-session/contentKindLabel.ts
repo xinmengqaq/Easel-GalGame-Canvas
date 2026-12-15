@@ -1,9 +1,9 @@
 import type {
   ProjectFileAssetKind,
   ProjectInputContentKind,
-  ProjectInputSourceSummaryVO,
-  ProjectInputSourceVO
-} from '@application/project-files/vo/ProjectInputSourceVO'
+  ProjectInputSourceSummaryView,
+  ProjectInputSourceView
+} from '@shared/project-files'
 import { presetLabelOf, type SessionFieldKind } from './webgalPreset'
 import type {
   SessionCard,
@@ -95,7 +95,7 @@ export function catalogGroupOf(contentKind: ProjectInputContentKind): 'text' | '
 }
 
 export function sourceCardKindOf(
-  summary: Pick<ProjectInputSourceSummaryVO, 'contentKind'> | ProjectInputSourceVO
+  summary: Pick<ProjectInputSourceSummaryView, 'contentKind'> | ProjectInputSourceView
 ): SessionCardKind {
   return summary.contentKind === 'text' ? 'document' : summary.contentKind
 }

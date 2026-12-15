@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { createAgentStreamConsumer } from '@infrastructure/ai/streaming/AgentStreamConsumer'
-import type {
-  AgentStreamEvent,
-  AgentStreamSubscriber
-} from '@infrastructure/ai/streaming/AgentStreamEvent'
+import { createAgentStreamConsumer } from '@main/ai/streaming/AgentStreamConsumer'
+import type { AgentStreamEvent, AgentStreamSubscriber } from '@main/ai/streaming/AgentStreamEvent'
 
 const event: AgentStreamEvent = {
   executionId: 'execution',

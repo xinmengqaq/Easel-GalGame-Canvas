@@ -1,9 +1,9 @@
 import { useCallback, useRef, useState } from 'react'
 
-import type { SaveDialogueChangesVO } from '@application/scene-preview/vo/DialogueSaveVO'
-import type { SceneContentBasisVO } from '@application/scene-preview/vo/ScenePreviewSessionVO'
+import type { SaveDialogueChangesResult, SceneContentBasis } from '@shared/scene-preview'
+
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { ScenePreviewClient } from '@interfaces/scene-preview/client/ScenePreviewClient'
+import type { ScenePreviewClient } from '@client/ScenePreviewClient'
 
 import {
   failureFromError,
@@ -25,7 +25,7 @@ export type PreviewSaveNotice = {
 
 export type PreviewSavedVersion = {
   readonly requestId: string
-  readonly contentBasis: SceneContentBasisVO
+  readonly contentBasis: SceneContentBasis
   /** 预览内的保存提示版本；仅用于幂等和提示去重。 */
   readonly revision: number
   /** 直接保存成功，或等待结算后的确认；两种都是已确认保存。 */
@@ -145,7 +145,7 @@ export function usePreviewSaveSettlement({
   const publishSaved = useCallback(
     (
       requestId: string,
-      basis: SceneContentBasisVO,
+      basis: SceneContentBasis,
       message: string,
       notice: PreviewSavedVersion['notice']
     ) => {
@@ -350,7 +350,7 @@ export function usePreviewSaveSettlement({
     }
 
     function applySaveResult(
-      result: SaveDialogueChangesVO,
+      result: SaveDialogueChangesResult,
       target: string | null,
       savedRequestId: string,
       allowDraftResume: () => void

@@ -3,40 +3,38 @@
   "include": [
     "src/bootstrap/env.d.ts",
     "src/bootstrap/renderer.tsx",
-    "src/bootstrap/browser/**/*",
+    "src/dev/browser/**/*",
+    "src/dev/fixtures/**/*",
+    "src/main/appearance/appearance.ts",
+    "src/main/appearance/fonts.ts",
+    "src/main/appearance/handlers.ts",
     "src/presentation/**/*",
-    "src/interfaces/client/**/*",
-    "src/interfaces/settings/**/client/**/*",
-    "src/interfaces/project-files/client/**/*",
-    "src/interfaces/project-files/contracts/**/*",
-    "src/interfaces/project-versioning/client/**/*",
-    "src/interfaces/project-versioning/contracts/**/*",
-    "src/interfaces/scene-canvas/client/**/*",
-    "src/interfaces/scene-canvas/contracts/**/*",
-    "src/interfaces/scene-export/client/**/*",
-    "src/interfaces/scene-export/contracts/**/*",
-    "src/interfaces/scene-generation/client/**/*",
-    "src/interfaces/scene-generation/contracts/**/*",
-    "src/interfaces/scene-preview/client/**/*",
-    "src/interfaces/scene-preview/contracts/**/*",
-    "src/interfaces/system-path/contracts/**/*",
-    "src/interfaces/contracts/**/*",
-    "src/application/*/dto/**/*",
-    "src/application/*/vo/**/*",
-    "src/application/*/*/dto/**/*",
-    "src/application/*/*/vo/**/*",
+    "src/client/**/*",
+    "src/shared/**/*",
     "src/common/**/*"
   ],
-  "exclude": ["src/bootstrap/browser/devFileBackend.ts", "src/bootstrap/browser/devFilePlugin.ts"],
   "compilerOptions": {
     "composite": true,
     "jsx": "react-jsx",
     "paths": {
-      "@presentation/*": ["./src/presentation/*"],
-      "@application/*": ["./src/application/*"],
-      "@interfaces/*": ["./src/interfaces/*"],
-      "@common/*": ["./src/common/*"],
-      "@domain/*": ["./src/domain/*"]
+      "@presentation/*": [
+        "./src/presentation/*"
+      ],
+      "@main/*": [
+        "./src/main/*"
+      ],
+      "@shared/*": [
+        "./src/shared/*"
+      ],
+      "@common/*": [
+        "./src/common/*"
+      ],
+      "@dev/*": [
+        "./src/dev/*"
+      ],
+      "@client/*": [
+        "./src/client/*"
+      ]
     }
   }
 }

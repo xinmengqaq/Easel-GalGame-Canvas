@@ -1,10 +1,10 @@
 import { useEffect, useRef, type ReactElement } from 'react'
 import { createPortal } from 'react-dom'
 
-import type { SceneContentBasisVO } from '@application/scene-preview/vo/ScenePreviewSessionVO'
-import type { SceneExportVersionReference } from '@application/scene-export/vo/SceneExportVO'
+import type { SceneContentBasis } from '@shared/scene-preview'
+import type { SceneExportVersionReference } from '@shared/scene-export'
 import { setGuidePreviewHost } from '@presentation/features/beginner-guide/guideTopLayer'
-import type { ScenePreviewClient } from '@interfaces/scene-preview/client/ScenePreviewClient'
+import type { ScenePreviewClient } from '@client/ScenePreviewClient'
 import { PreviewPage } from '@presentation/pages/preview/PreviewPage'
 import type {
   PreviewSaveCleared,
@@ -16,7 +16,7 @@ import styles from '../WorkbenchPage.module.css'
 
 export type SavedSceneVersionFact = {
   versionReference: SceneExportVersionReference
-  contentBasis: SceneContentBasisVO
+  contentBasis: SceneContentBasis
 }
 
 interface WorkbenchPreviewLayerProps {

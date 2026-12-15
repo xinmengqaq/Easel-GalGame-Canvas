@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import type { ScenePreviewAvailabilityVO } from '@application/scene-preview/vo/ScenePreviewAvailabilityVO'
+import type { ScenePreviewAvailability } from '@shared/scene-preview'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { ScenePreviewClient } from '@interfaces/scene-preview/client/ScenePreviewClient'
+import type { ScenePreviewClient } from '@client/ScenePreviewClient'
 
 export type ScenePreviewAvailabilityState =
   | { readonly status: 'checking' }
   | { readonly status: 'available' }
   | {
       readonly status: 'blocked'
-      readonly reason: Extract<ScenePreviewAvailabilityVO, { status: 'blocked' }>['reason']
+      readonly reason: Extract<ScenePreviewAvailability, { status: 'blocked' }>['reason']
       readonly message: string
     }
   | { readonly status: 'failed'; readonly message: string }

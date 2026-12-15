@@ -4,13 +4,19 @@ import { AppException } from '@common/errors/AppException'
 import {
   ProjectVersioningErrorCodes,
   type ProjectVersioningErrorCode
-} from '@domain/project-versioning/errors/ProjectVersioningErrorCodes'
-import type { VersionProtocolState } from '@domain/project-versioning/models/VersionProtocolState'
-import type { VersionTransactionFact } from '@domain/project-versioning/models/VersionTransactionFact'
-import { bindPreparedOperation } from '@domain/project-versioning/services/bindPreparedOperation'
-import { resolveCommitTransition } from '@domain/project-versioning/services/resolveCommitTransition'
-import { resolveRollbackTransition } from '@domain/project-versioning/services/resolveRollbackTransition'
-import { resolveVersionSettlement } from '@domain/project-versioning/services/resolveVersionSettlement'
+} from '@common/errors/ProjectVersioningErrorCodes'
+import type {
+  VersionProtocolState,
+  VersionTransactionFact
+} from '@main/project-versioning/types'
+import {
+  assertDeclaredPaths,
+  requireContentFingerprint,
+  requireOperationId,
+  resolveCommitTransition,
+  resolveRollbackTransition,
+  resolveVersionSettlement
+} from '@main/project-versioning/rules'
 
 const operationId = 'operation-1'
 const contentFingerprint = 'fingerprint-a'
@@ -35,61 +41,33 @@ function fact(
   return { operationId, contentFingerprint: fingerprint, state }
 }
 
-describe('准备操作绑定', () => {
-  it('接受合法身份，并只把声明修改路径作为可写范围', () => {
-    const binding = bindPreparedOperation({
-      operationId,
-      contentFingerprint,
-      changePaths: paths,
-      watchedPaths: watched
-    })
-
-    expect(binding).toEqual({ operationId, contentFingerprint })
-    expect(binding).not.toHaveProperty('changePaths')
+describe('准备操作声明', () => {
+  it('接受合法身份和声明范围', () => {
+    expect(() => {
+      requireOperationId(operationId)
+      requireContentFingerprint(contentFingerprint)
+      assertDeclaredPaths(operationId, paths, watched)
+    }).not.toThrow()
   })
 
   it('拒绝把观察路径登记成写入路径', () => {
     expectCode(
-      () =>
-        bindPreparedOperation({
-          operationId,
-          contentFingerprint,
-          changePaths: ['docs/a.md', 'notes/watch.md'],
-          watchedPaths: watched
-        }),
+      () => assertDeclaredPaths(operationId, ['docs/a.md', 'notes/watch.md'], watched),
       ProjectVersioningErrorCodes.watchedPathNotWritable
     )
   })
 
   it('拒绝非法操作身份、空指纹和重复声明路径', () => {
     expectCode(
-      () =>
-        bindPreparedOperation({
-          operationId: 'bad id',
-          contentFingerprint,
-          changePaths: paths,
-          watchedPaths: []
-        }),
+      () => requireOperationId('bad id'),
       ProjectVersioningErrorCodes.invalidOperationIdentity
     )
     expectCode(
-      () =>
-        bindPreparedOperation({
-          operationId,
-          contentFingerprint: '  ',
-          changePaths: paths,
-          watchedPaths: []
-        }),
+      () => requireContentFingerprint('  '),
       ProjectVersioningErrorCodes.invalidContentFingerprint
     )
     expectCode(
-      () =>
-        bindPreparedOperation({
-          operationId,
-          contentFingerprint,
-          changePaths: ['docs/a.md', 'docs/a.md'],
-          watchedPaths: []
-        }),
+      () => assertDeclaredPaths(operationId, ['docs/a.md', 'docs/a.md'], []),
       ProjectVersioningErrorCodes.pathOutOfScope
     )
   })

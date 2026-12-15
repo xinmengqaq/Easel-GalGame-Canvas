@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { RuntimeConfig } from '@common/config/RuntimeConfig'
+import type { RuntimeConfig } from '@main/config/RuntimeConfig'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes, errorMessages } from '@common/errors/ErrorCodes'
 

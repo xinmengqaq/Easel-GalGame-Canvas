@@ -5,18 +5,17 @@
  */
 import { expect, it } from 'vitest'
 
-import type { SceneGenerationScopeDTO } from '@application/scene-generation/dto/SceneGenerationDTO'
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
+import type { SceneGenerationScope } from '@shared/sceneGenerationRequest'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { LoggerGateway } from '@common/logging/LoggerGateway'
-import type { DesktopBridge } from '@interfaces/client/DesktopBridge'
-import { IpcErrorMapper } from '@interfaces/ipc/errors/IpcErrorMapper'
-import { IpcExceptionHandler } from '@interfaces/ipc/errors/IpcExceptionHandler'
-import { SceneGenerationClientImpl } from '@interfaces/scene-generation/client/SceneGenerationClientImpl'
+import type { LoggerGateway } from '@main/logging/LoggerGateway'
+import type { DesktopBridge } from '@client/DesktopBridge'
+import { IpcExceptionHandler } from '@main/ipc'
+import { SceneGenerationClient } from '@client/SceneGenerationClient'
 import {
-  SceneGenerationController,
+  SceneGenerationHandlers,
   type SceneGenerationApplicationGateway
-} from '@interfaces/scene-generation/ipc/SceneGenerationController'
+} from '@main/scenes/generation/ipc/SceneGenerationHandlers'
 import {
   startBlockedReason,
   startBlockingOperationOf
@@ -30,14 +29,14 @@ import {
   request,
   validScript,
   type GenerationFixture
-} from '../../../../harness/acceptance/support/generationFixture'
+} from '../../support/generationFixture'
 
 const access = { trusted: true, requestId: 'start-blocking-discovery' }
 const forkScript = 'changeBg:station.svg;\n林:分叉后的台词 -clear;\nend;'
 const projectId = request.projectId
 const sceneId = request.sceneId
 
-function identityOf(execution: SceneGenerationExecution): SceneGenerationScopeDTO & {
+function identityOf(execution: SceneGenerationExecution): SceneGenerationScope & {
   threadId: string
   branchId: string
 } {
@@ -81,8 +80,8 @@ async function acceptWaiting(
   await fixture.run()
 }
 
-function clientFor(controller: SceneGenerationController): SceneGenerationClientImpl {
-  return new SceneGenerationClientImpl({
+function clientFor(controller: SceneGenerationHandlers): SceneGenerationClient {
+  return new SceneGenerationClient({
     listSceneGenerationHistory: (value: unknown) => controller.listHistory(value, access),
     getSceneGenerationStatus: (value: unknown) => controller.status(value, access),
     getLatestSceneGeneration: (value: unknown) => controller.latest(value, access),
@@ -123,7 +122,7 @@ it('A 等待→分叉并接受 B→B 终态时 A 仍被发现并阻断；处理�
       warn: () => undefined,
       error: () => undefined
     }
-    const controller = new SceneGenerationController(
+    const controller = new SceneGenerationHandlers(
       {
         launch: f.app.launch,
         renderQuery: f.app.renderQuery,
@@ -132,7 +131,7 @@ it('A 等待→分叉并接受 B→B 终态时 A 仍被发现并阻断；处理�
         preview: f.app.candidatePreview,
         generation: f.app.generation
       } as unknown as SceneGenerationApplicationGateway,
-      new IpcExceptionHandler(logger, new IpcErrorMapper())
+      new IpcExceptionHandler(logger)
     )
     const client = clientFor(controller)
 

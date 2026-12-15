@@ -1,8 +1,8 @@
 import type {
   ConnectionExtensionInput,
-  ConnectionSettingsDTO,
-  ListModelsDTO
-} from '@application/settings/connections/dto/ConnectionSettingsDTO'
+  ConnectionSettingsInput,
+  ListModels
+} from '@shared/connections'
 
 export type ConnectionExtensionMode = 'keep' | 'set' | 'clear'
 
@@ -123,7 +123,7 @@ function digestConnectionPayload(payload: string): string {
 }
 
 export interface ConnectionDraftFields {
-  providerId: ConnectionSettingsDTO['providerId']
+  providerId: ConnectionSettingsInput['providerId']
   baseUrl: string
   model: string
   contextWindow: string
@@ -136,8 +136,8 @@ export interface ConnectionDraftFields {
 export function buildConnectionSettingsRequest(
   fields: ConnectionDraftFields,
   extension: ConnectionExtensionInput | undefined
-): ConnectionSettingsDTO {
-  const request: ConnectionSettingsDTO = {
+): ConnectionSettingsInput {
+  const request: ConnectionSettingsInput = {
     providerId: fields.providerId,
     baseUrl: fields.baseUrl,
     model: fields.model,
@@ -154,8 +154,8 @@ export function buildConnectionSettingsRequest(
 export function buildListModelsRequest(
   fields: Pick<ConnectionDraftFields, 'providerId' | 'baseUrl' | 'apiKey'>,
   extension: ConnectionExtensionInput | undefined
-): ListModelsDTO {
-  const request: ListModelsDTO = {
+): ListModels {
+  const request: ListModels = {
     providerId: fields.providerId,
     baseUrl: fields.baseUrl,
     apiKey: fields.apiKey ? { kind: 'replace', value: fields.apiKey } : { kind: 'keep' }

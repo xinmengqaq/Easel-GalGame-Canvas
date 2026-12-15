@@ -5,14 +5,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as git from 'isomorphic-git'
 import * as fs from 'node:fs'
 
-import { ManageProjectWorkspace } from '@application/projects/services/impl/ManageProjectWorkspace'
+import { ManageProjectWorkspace } from '@main/projects/ManageProjectWorkspace'
 import { AppException } from '@common/errors/AppException'
-import { ProjectErrorCodes } from '@domain/projects/errors/ProjectErrorCodes'
+import { ProjectErrorCodes } from '@shared/projects'
 import { createProjectVersioningGateways } from '@infrastructure/project-versioning/createProjectVersioningGateways'
-import { LocalProjectBaselineGatewayImpl } from '@infrastructure/projects/LocalProjectBaselineGatewayImpl'
-import { LocalProjectSceneIdentityGatewayImpl } from '@infrastructure/projects/LocalProjectSceneIdentityGatewayImpl'
-import { LocalProjectSceneSeedGatewayImpl } from '@infrastructure/projects/LocalProjectSceneSeedGatewayImpl'
-import { createProjectServices } from '@bootstrap/projects'
+import { LocalProjectBaselineGateway } from '@main/projects/adapters/LocalProjectBaselineGateway'
+import { LocalProjectSceneIdentityGateway } from '@main/projects/adapters/LocalProjectSceneIdentityGateway'
+import { LocalProjectSceneSeedGateway } from '@main/projects/adapters/LocalProjectSceneSeedGateway'
+import { createProjectServices } from '@main/projects/create'
 import { writeProjectRegistrations } from '@infrastructure/projects/projectRegistrations'
 import { arrangementPath } from '@infrastructure/scene-canvas/sceneCanvasPaths'
 
@@ -48,9 +48,9 @@ async function fixture(): Promise<
   }
   const userDirectory = join(root, 'app')
   const workspaceService = new ManageProjectWorkspace({
-    identity: new LocalProjectSceneIdentityGatewayImpl(userDirectory),
-    seeds: new LocalProjectSceneSeedGatewayImpl(userDirectory),
-    baseline: new LocalProjectBaselineGatewayImpl(
+    identity: new LocalProjectSceneIdentityGateway(userDirectory),
+    seeds: new LocalProjectSceneSeedGateway(userDirectory),
+    baseline: new LocalProjectBaselineGateway(
       createProjectVersioningGateways(userDirectory).transactions
     )
   })

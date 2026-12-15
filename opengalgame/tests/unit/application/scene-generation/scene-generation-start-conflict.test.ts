@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
-import { toRenderStatusVO } from '@application/scene-generation/mapping/SceneGenerationRenderProjection'
-import { SceneGenerationVersionConflict } from '@application/scene-generation/errors/SceneGenerationVersionConflict'
-import { SCENE_GENERATION_START_CONFLICT_MESSAGE } from '@application/scene-generation/policies/SceneGenerationStartConflict'
-import type { SceneGenerationRenderDependencies } from '@application/scene-generation/services/impl/SceneGenerationRenderDependencies'
-import { LaunchSceneGeneration } from '@application/scene-generation/services/impl/LaunchSceneGeneration'
-import type { SceneCanvasArrangementVO } from '@application/scene-canvas/vo/SceneCanvasArrangementVO'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
+import { toRenderStatus } from '@main/scenes/generation/query/renderProjection'
+import { SceneGenerationVersionConflict } from '@main/scenes/generation/errors'
+import { SCENE_GENERATION_START_CONFLICT_MESSAGE } from '@main/scenes/generation/policies'
+import type { SceneGenerationRenderDependencies } from '@main/scenes/generation/query/render'
+import { LaunchSceneGeneration } from '@main/scenes/generation/start/launch'
+import type { SceneCanvasArrangementView } from '@shared/scene-canvas'
 
 import {
   createSceneGenerationFixture,
@@ -22,7 +22,7 @@ const startRequest = {
   policy: { maxCorrections: 2 }
 }
 
-const arrangement: SceneCanvasArrangementVO = {
+const arrangement: SceneCanvasArrangementView = {
   projectId: 'project-1',
   sceneId: 'scene-1',
   canvasId: 'canvas-1',
@@ -67,12 +67,7 @@ function renderDependencies(): SceneGenerationRenderDependencies {
 }
 
 function launchService(f: SceneGenerationTestFixture): LaunchSceneGeneration {
-  return new LaunchSceneGeneration(
-    f.deps,
-    renderDependencies(),
-    f.generation,
-    f.coordinator
-  )
+  return new LaunchSceneGeneration(f.deps, renderDependencies(), f.generation, f.coordinator)
 }
 
 async function seedExecution(
@@ -92,7 +87,10 @@ describe('启动场景生成时的并发拦截', () => {
 
     expect(status).toMatchObject({ projectId: 'project-1', sceneId: 'scene-1' })
     expect(f.executions.size).toBe(1)
-    expect(f.executions.get(status.operationId)).toMatchObject({ mode: 'generate', state: 'pending' })
+    expect(f.executions.get(status.operationId)).toMatchObject({
+      mode: 'generate',
+      state: 'pending'
+    })
   })
 
   it.each(['pending', 'running', 'waiting', 'interrupted'] as const)(
@@ -155,13 +153,13 @@ describe('启动前状态投影', () => {
     const seeded = await seedExecution(f, { state: 'pending', mode: 'generate' })
 
     for (const state of ['pending', 'running', 'waiting', 'interrupted'] as const) {
-      expect(toRenderStatusVO({ ...seeded, state }).blocksNewGeneration).toBe(true)
+      expect(toRenderStatus({ ...seeded, state }).blocksNewGeneration).toBe(true)
     }
     for (const state of ['succeeded', 'failed', 'cancelled'] as const) {
-      expect(toRenderStatusVO({ ...seeded, state }).blocksNewGeneration).toBeUndefined()
+      expect(toRenderStatus({ ...seeded, state }).blocksNewGeneration).toBeUndefined()
     }
     for (const mode of ['repair', 'validate', undefined] as const) {
-      expect(toRenderStatusVO({ ...seeded, mode }).blocksNewGeneration).toBeUndefined()
+      expect(toRenderStatus({ ...seeded, mode }).blocksNewGeneration).toBeUndefined()
     }
   })
 })

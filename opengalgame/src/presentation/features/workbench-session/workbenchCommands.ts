@@ -1,13 +1,13 @@
 import { toast } from 'sonner'
 
-import type { SceneCanvasSaveReason } from '@application/scene-canvas/dto/SceneCanvasDTO'
 import type {
-  SceneCanvasArrangementVO,
-  SceneCanvasWebgalPresetVO
-} from '@application/scene-canvas/vo/SceneCanvasArrangementVO'
+  SceneCanvasArrangementView,
+  SceneCanvasSaveReason,
+  SceneCanvasWebgalPresetView
+} from '@shared/scene-canvas'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { AjaxResult } from '@common/contracts/AjaxResult'
-import type { SceneCanvasClient } from '@interfaces/scene-canvas/client/SceneCanvasClient'
+import type { AjaxResult } from '@shared/result'
+import type { SceneCanvasClient } from '@client/SceneCanvasClient'
 import { failureOf, requireSuccess } from '../../feedback/failure'
 import { findFreeCanvasPosition } from '../scene-canvas/canvasPlacement'
 import {
@@ -20,10 +20,7 @@ import {
   promptReferenceFailureOf,
   removePromptReferenceIds
 } from './promptReferences'
-import {
-  createWorkbenchAutoSave,
-  type WorkbenchSaveRequestOptions
-} from './workbenchAutoSave'
+import { createWorkbenchAutoSave, type WorkbenchSaveRequestOptions } from './workbenchAutoSave'
 import { createWorkbenchCommandQueue } from './workbenchCommandQueue'
 import type {
   RelationAction,
@@ -72,7 +69,7 @@ export interface WorkbenchCommands {
   flushPromptEdits(): Promise<void>
   bindFieldCardPreset(
     cardId: string,
-    preset: SceneCanvasWebgalPresetVO | null
+    preset: SceneCanvasWebgalPresetView | null
   ): Promise<ArrangementEditResult>
   copyCard(cardId: string): Promise<ArrangementEditResult>
   deleteCard(cardId: string): Promise<ArrangementEditResult>
@@ -81,10 +78,7 @@ export interface WorkbenchCommands {
   editRelationName(relationId: string, specificName: string): Promise<ArrangementEditResult>
   attachRelationRecord(relationId: string, recordCardId: string): Promise<ArrangementEditResult>
   detachRelationRecord(relationId: string): Promise<ArrangementEditResult>
-  save(
-    reason?: SceneCanvasSaveReason,
-    options?: WorkbenchSaveRequestOptions
-  ): Promise<void>
+  save(reason?: SceneCanvasSaveReason, options?: WorkbenchSaveRequestOptions): Promise<void>
   prepareHistoryWrite(): Promise<void>
   setSaveHold(hold: boolean): void
   undo(): void
@@ -133,11 +127,7 @@ export function createWorkbenchCommands(
   /** 捕获动作发生时的会话作用域；命令在 await 期间切走时由观察源按当前快照丢弃。 */
   function currentScope(): WorkbenchActionScope | null {
     const state = store.getState()
-    if (
-      state.projectId.length === 0 ||
-      state.sceneId.length === 0 ||
-      state.canvasId.length === 0
-    ) {
+    if (state.projectId.length === 0 || state.sceneId.length === 0 || state.canvasId.length === 0) {
       return null
     }
     return {
@@ -176,7 +166,7 @@ export function createWorkbenchCommands(
   }
 
   function edit(
-    build: (arrangement: SceneCanvasArrangementVO) => Promise<AjaxResult<SceneCanvasArrangementVO>>,
+    build: (arrangement: SceneCanvasArrangementView) => Promise<AjaxResult<SceneCanvasArrangementView>>,
     options?: { silentFailure?: boolean }
   ): Promise<ArrangementEditResult> {
     return queue.enqueue(async () => {
@@ -209,10 +199,7 @@ export function createWorkbenchCommands(
     await queue.idle()
   }
 
-  async function performSave(
-    reason: SceneCanvasSaveReason,
-    reportGuide = true
-  ): Promise<void> {
+  async function performSave(reason: SceneCanvasSaveReason, reportGuide = true): Promise<void> {
     const state = store.getState()
     const scope = currentScope()
     if (!sessionIsDirty(state) && (state.saveState === 'saved' || state.saveState === 'idle')) {
@@ -344,8 +331,7 @@ export function createWorkbenchCommands(
     const result = await edit((arrangement) => {
       const before = arrangement.cards.find((item) => item.cardId === cardId)
       purposeBefore =
-        before &&
-        (before.kind === 'image' || before.kind === 'audio' || before.kind === 'video')
+        before && (before.kind === 'image' || before.kind === 'audio' || before.kind === 'video')
           ? before.summary.trim()
           : null
       return client.editCard({
@@ -401,7 +387,7 @@ export function createWorkbenchCommands(
 
   async function bindFieldCardPreset(
     cardId: string,
-    preset: SceneCanvasWebgalPresetVO | null
+    preset: SceneCanvasWebgalPresetView | null
   ): Promise<ArrangementEditResult> {
     await beforeEdit()
     return edit(
@@ -472,9 +458,7 @@ export function createWorkbenchCommands(
     toCardId: string
   ): Promise<ArrangementEditResult> {
     const scope = currentScope()
-    const beforeIds = new Set(
-      store.getState().relations.map((relation) => relation.relationId)
-    )
+    const beforeIds = new Set(store.getState().relations.map((relation) => relation.relationId))
     await beforeEdit()
     const result = await edit((arrangement) =>
       client.connectCards({
@@ -487,9 +471,7 @@ export function createWorkbenchCommands(
       })
     )
     if (result === 'applied' && scope) {
-      const relation = store
-        .getState()
-        .relations.find((item) => !beforeIds.has(item.relationId))
+      const relation = store.getState().relations.find((item) => !beforeIds.has(item.relationId))
       const action = relation ? relationActionOf(scope, relation) : null
       if (action) observers.onRelationCreated?.(action)
     }
@@ -533,9 +515,7 @@ export function createWorkbenchCommands(
       })
     )
     if (result === 'applied' && scope) {
-      const relation = store
-        .getState()
-        .relations.find((item) => item.relationId === relationId)
+      const relation = store.getState().relations.find((item) => item.relationId === relationId)
       const action = relation ? relationActionOf(scope, relation) : null
       if (action) observers.onRelationNamed?.(action)
     }

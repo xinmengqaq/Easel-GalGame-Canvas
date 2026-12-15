@@ -12,9 +12,9 @@ import {
 import type { ReactElement } from 'react'
 
 import type {
-  SceneGenerationRenderInteractionVO,
-  SceneGenerationRenderStatusVO
-} from '@application/scene-generation/vo/SceneGenerationRenderVO'
+  SceneGenerationRenderInteraction,
+  SceneGenerationRenderStatus
+} from '@shared/sceneGenerationRender'
 import {
   Question,
   QuestionActions,
@@ -44,8 +44,8 @@ import {
 import { GenerationQuestionGroup } from './GenerationQuestionGroup'
 
 interface GenerationInteractionProps {
-  status: SceneGenerationRenderStatusVO
-  interaction: SceneGenerationRenderInteractionVO
+  status: SceneGenerationRenderStatus
+  interaction: SceneGenerationRenderInteraction
   draft: GenerationDraft
   pending: boolean
   error: string | null

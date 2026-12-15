@@ -1,20 +1,23 @@
 import { expect, it, vi } from 'vitest'
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
 import type {
-  ReplySceneGenerationInteractionDTO,
-  SceneGenerationQuestionAnswerDTO
-} from '@application/scene-generation/dto/SceneGenerationDTO'
+  ReplySceneGenerationInteraction,
+  SceneGenerationQuestionAnswer
+} from '@shared/sceneGenerationRequest'
 import {
   SceneGenerationCoordinator,
   type SceneGenerationDependencies
-} from '@application/scene-generation/services/impl/SceneGenerationCoordinator'
-import { SceneGenerationDomainServiceImpl } from '@domain/scene-generation/services/impl/SceneGenerationDomainServiceImpl'
-import { QuerySceneGenerationRender } from '@application/scene-generation/services/impl/QuerySceneGenerationRender'
+} from '@main/scenes/generation/run/coordinator'
+import { SceneGenerationDomain } from '@main/scenes/generation/run/domain'
+import { QuerySceneGenerationRender } from '@main/scenes/generation/query/render'
 import {
   blockedWriteFixture,
   clarificationAnswerFixture
 } from './scene-generation-clarification-fixture'
-import { generationFixture, request } from '../../../../harness/acceptance/support/generationFixture'
+import {
+  generationFixture,
+  request
+} from '../../support/generationFixture'
 
 function question(index: number): {
   prompt: string
@@ -33,7 +36,7 @@ function question(index: number): {
 
 function answersFor(
   questions: readonly { questionId: string; options: readonly { id: string }[] }[]
-): SceneGenerationQuestionAnswerDTO[] {
+): SceneGenerationQuestionAnswer[] {
   return questions.map((item, index) => ({
     questionId: item.questionId,
     optionId: item.options[index % item.options.length].id
@@ -57,8 +60,8 @@ function finalizeRequestCount(
 
 function answerReply(
   execution: SceneGenerationExecution,
-  answers: readonly SceneGenerationQuestionAnswerDTO[]
-): ReplySceneGenerationInteractionDTO {
+  answers: readonly SceneGenerationQuestionAnswer[]
+): ReplySceneGenerationInteraction {
   return {
     projectId: execution.projectId,
     sceneId: execution.sceneId,
@@ -294,7 +297,7 @@ it('运行中操作在历史为空时仍可读取最近一次生成，取消后�
   const job = f.run()
 
   const dependencies: SceneGenerationDependencies = {
-    domain: new SceneGenerationDomainServiceImpl(),
+    domain: new SceneGenerationDomain(),
     input: f.app.ports.input,
     executions: f.app.ports.executions,
     workspace: f.app.ports.workspace,

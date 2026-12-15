@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import * as git from 'isomorphic-git'
 
-import { ManageProjectVersioning } from '@application/project-versioning/services/impl/ManageProjectVersioning'
+import { ManageProjectVersioning } from '@main/project-versioning/ManageProjectVersioning'
 import { createProjectVersioningGateways } from '@infrastructure/project-versioning/createProjectVersioningGateways'
 import { writeProjectRegistrations } from '@infrastructure/projects/projectRegistrations'
 

@@ -1,0 +1,27 @@
+name: Bug 反馈
+description: 报告使用 Galgasel Canvas 时遇到的问题
+body:
+  - type: markdown
+    attributes:
+      value: Issue 会公开显示。请从描述、截图和日志中移除 API Key、个人信息和未公开的作品内容。
+  - type: input
+    id: environment
+    attributes:
+      label: 软件版本和操作系统
+      placeholder: 例如 0.4.0，Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 怎样重现这个问题？
+      description: 请按顺序写下操作步骤。如果只遇到一次，写下出错前做了什么即可。
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 你期待看到什么？实际发生了什么？
+      description: 可以附上脱敏后的报错信息或截图。
+    validations:
+      required: true

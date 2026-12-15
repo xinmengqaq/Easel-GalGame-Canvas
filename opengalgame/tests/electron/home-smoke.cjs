@@ -1,6 +1,6 @@
 const { app, BrowserWindow, dialog, safeStorage } = require('electron')
 const assert = require('node:assert/strict')
-const { mkdtempSync, mkdirSync, readFileSync } = require('node:fs')
+const { mkdtempSync, mkdirSync, readFileSync, existsSync, writeFileSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join } = require('node:path')
 const { pathToFileURL } = require('node:url')
@@ -50,6 +50,53 @@ app
     assert.equal(await call('typeof window.opengalgame.chooseSaveLocation'), 'function')
     assert.equal(await call('typeof window.opengalgame.clearSaveLocation'), 'function')
     assert.equal((await call('window.opengalgame.getSettingsSummary()')).data, null)
+    const appearancePath = join(userDirectory, 'appearance.json')
+    assert.equal(existsSync(appearancePath), false)
+    const appearanceDefault = await call('window.opengalgame.readAppearance()')
+    assert.equal(appearanceDefault.code, 2000)
+    assert.equal(appearanceDefault.data.bodyTextSize, 15)
+    assert.equal(appearanceDefault.data.fontPresets.length, 5)
+    assert.equal(existsSync(appearancePath), false)
+    const appearanceSaved = await call(`window.opengalgame.saveAppearance({
+      fontPresetId: 'source-han-serif',
+      bodyTextSize: 18,
+      glassOpacity: 55,
+      highContrast: true,
+      reducedMotion: 'off',
+      themePreset: 'default'
+    })`)
+    assert.equal(appearanceSaved.code, 2000)
+    assert.equal(appearanceSaved.data.fontPresets.length, 5)
+    const appearanceDocument = JSON.parse(readFileSync(appearancePath, 'utf8'))
+    assert.deepEqual(appearanceDocument, {
+      formatVersion: 1,
+      fontPresetId: 'source-han-serif',
+      bodyTextSize: 18,
+      glassOpacity: 55,
+      highContrast: true,
+      reducedMotion: 'off',
+      themePreset: 'default'
+    })
+    const appearanceReread = await call('window.opengalgame.readAppearance()')
+    assert.equal(appearanceReread.code, 2000)
+    assert.equal(appearanceReread.data.bodyTextSize, 18)
+    assert.equal(appearanceReread.data.fontPresetId, 'source-han-serif')
+    const appearanceInvalid = await call(`window.opengalgame.saveAppearance({
+      fontPresetId: 'source-han-serif',
+      bodyTextSize: 18,
+      glassOpacity: 55,
+      highContrast: true,
+      reducedMotion: 'off',
+      themePreset: 'default',
+      extra: true
+    })`)
+    assert.equal(appearanceInvalid.code, 4101)
+    const corruptAppearance = '{broken'
+    writeFileSync(appearancePath, corruptAppearance, 'utf8')
+    const appearanceFallback = await call('window.opengalgame.readAppearance()')
+    assert.equal(appearanceFallback.code, 2000)
+    assert.equal(appearanceFallback.data.bodyTextSize, 15)
+    assert.equal(readFileSync(appearancePath, 'utf8'), corruptAppearance)
     assert.equal(
       (
         await call(
@@ -120,11 +167,24 @@ app
     assert.equal(saved.code, 2000)
     assert.equal(saved.data.hasApiKey, true)
     assert.ok(!JSON.stringify(saved).includes('temporary-smoke-secret'))
+    const summary = await call('window.opengalgame.getSettingsSummary()')
+    assert.equal(summary.code, 2000)
+    assert.equal(summary.data.hasApiKey, true)
+    assert.equal(summary.data.model, 'smoke')
+    assert.ok(!JSON.stringify(summary).includes('temporary-smoke-secret'))
+    const invalidSave = await call(
+      'window.opengalgame.saveSettings({providerId:"openai-compatible",baseUrl:"http://localhost:9999/v1",model:"smoke",contextWindow:8192,maxOutputTokens:1024,apiKey:{kind:"replace",value:"temporary-smoke-secret"},extra:true})'
+    )
+    assert.equal(invalidSave.code, 4101)
+    for (const file of ['models.json', 'credentials.json']) {
+      const stored = readFileSync(join(userDirectory, file), 'utf8')
+      assert.ok(!stored.includes('temporary-smoke-secret'))
+    }
     window.destroy()
     await close()
     clearTimeout(timeout)
     process.stdout.write(
-      `Electron ${process.versions.electron}：目录创建、工程文件、preload、IPC 来源隔离、应用更新状态与系统密钥加密验证通过\n`
+      `Electron ${process.versions.electron}：目录创建、工程文件、外观读写、preload、IPC 来源隔离、应用更新状态与系统密钥加密验证通过\n`
     )
     app.quit()
   })

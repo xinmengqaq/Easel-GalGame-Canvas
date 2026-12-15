@@ -19,7 +19,7 @@ import {
   type RefObject
 } from 'react'
 
-import type { ProjectFilesClient } from '@interfaces/project-files/client/ProjectFilesClient'
+import type { ProjectFilesClient } from '@client/ProjectFilesClient'
 import { useWorkbenchCommands } from '../workbench-session/workbenchCommandsContext'
 import { useWorkbenchSessionStore } from '../workbench-session/workbenchSession.store'
 import { InputCardNodeView } from './InputCardNode'

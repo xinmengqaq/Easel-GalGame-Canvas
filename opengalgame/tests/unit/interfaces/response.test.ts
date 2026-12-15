@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import { isResponse } from '@interfaces/contracts/ResponseSchema'
+import { isResponse } from '@client/ResponseSchema'
 
 describe('Response', () => {
   it('缺少数字 code 时不能当成成功', () => {

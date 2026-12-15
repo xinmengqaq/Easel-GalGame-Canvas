@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest'
 import {
   generationFixture,
   request
-} from '../../../../harness/acceptance/support/generationFixture'
+} from '../../support/generationFixture'
 
 it('写后候选读取中断时保留可继续的 step=reading 检查点', async () => {
   const f = await generationFixture()

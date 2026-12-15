@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { normalizeContext } from '@earendil-works/pi-ai'
 
-import { PiModelFactory } from '@infrastructure/ai/pi/PiModelFactory'
-import { ConnectionErrorCodes } from '@domain/settings/connections/errors/ConnectionErrorCodes'
-import type { ConnectionSettingsInfo } from '@domain/settings/connections/models/ConnectionSettings'
+import { PiModelFactory } from '@main/ai/pi/PiModelFactory'
+import { ConnectionErrorCodes } from '@shared/connections'
+import type { ConnectionSettingsInfo } from '@main/connections/ConnectionSettings'
 
 const saved: ConnectionSettingsInfo = {
   providerId: 'openai-compatible',

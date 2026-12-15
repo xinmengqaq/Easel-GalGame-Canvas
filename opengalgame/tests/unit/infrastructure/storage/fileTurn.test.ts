@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { withFileTurn } from '@infrastructure/storage/fileTurn'
+import { withFileTurn } from '@main/storage/fileTurn'
 
 const roots: string[] = []
 

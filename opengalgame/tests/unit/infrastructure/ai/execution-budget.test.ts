@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ExecutionBudget } from '@infrastructure/ai/execution/ExecutionBudget'
+import { ExecutionBudget } from '@main/ai/execution/ExecutionBudget'
 
 const limits = { modelAttempts: 2, toolCalls: 2, activeMs: 1000, tokens: 10 }
 

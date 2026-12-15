@@ -10,18 +10,18 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import type {
-  SceneGenerationForkVO,
-  SceneGenerationHistoryPageVO,
-  SceneGenerationRenderProgressEventVO,
-  SceneGenerationRenderStatusVO
-} from '@application/scene-generation/vo/SceneGenerationRenderVO'
-import type { AjaxResult } from '@common/contracts/AjaxResult'
+  SceneGenerationFork,
+  SceneGenerationHistoryPage,
+  SceneGenerationRenderProgressEvent,
+  SceneGenerationRenderStatus
+} from '@shared/sceneGenerationRender'
+import type { AjaxResult } from '@shared/result'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { ProjectClient } from '@interfaces/client/ProjectClient'
-import type { SceneGenerationClient } from '@interfaces/scene-generation/client/SceneGenerationClient'
+import type { ProjectClient } from '@client/ProjectClient'
+import type { SceneGenerationClient } from '@client/SceneGenerationClient'
 import {
   useSceneGeneration,
-  type SceneGenerationController,
+  type SceneGenerationHandlers,
   type UseSceneGenerationOptions
 } from '@presentation/pages/workbench/drawer/generation/useSceneGeneration'
 
@@ -44,8 +44,8 @@ function failed(code: number, msg: string): AjaxResult<never> {
 
 function statusOf(
   operationId: string,
-  overrides: Partial<SceneGenerationRenderStatusVO> = {}
-): SceneGenerationRenderStatusVO {
+  overrides: Partial<SceneGenerationRenderStatus> = {}
+): SceneGenerationRenderStatus {
   return {
     projectId,
     sceneId,
@@ -91,10 +91,10 @@ async function waitFor(predicate: () => boolean): Promise<void> {
 }
 
 async function mountSceneGeneration(options: UseSceneGenerationOptions): Promise<{
-  controller: () => SceneGenerationController
+  controller: () => SceneGenerationHandlers
   unmount: () => Promise<void>
 }> {
-  let current: SceneGenerationController | null = null
+  let current: SceneGenerationHandlers | null = null
   const Probe = (): null => {
     current = useSceneGeneration(options)
     return null
@@ -127,13 +127,13 @@ afterEach(async () => {
 })
 
 it('空抽屉启动 A→等待→分叉 B→接受 B 终态：A 自动入列并阻止保存/启动，处理 A 后解除', async () => {
-  const statuses = new Map<string, SceneGenerationRenderStatusVO>()
-  let progressListener: ((event: SceneGenerationRenderProgressEventVO) => void) | null = null
-  let bFork: SceneGenerationForkVO | null = null
+  const statuses = new Map<string, SceneGenerationRenderStatus>()
+  let progressListener: ((event: SceneGenerationRenderProgressEvent) => void) | null = null
+  let bFork: SceneGenerationFork | null = null
   let startCalls = 0
 
   const client = {
-    listHistory: vi.fn(async (): Promise<AjaxResult<SceneGenerationHistoryPageVO>> => {
+    listHistory: vi.fn(async (): Promise<AjaxResult<SceneGenerationHistoryPage>> => {
       // 始终为空：A 只能由启动/进度状态及时入列，不能靠发现列表自动填充。
       return ok({ items: [], unfinished: [] })
     }),
@@ -318,8 +318,8 @@ it('空抽屉启动 A→等待→分叉 B→接受 B 终态：A 自动入列并�
 }, 20_000)
 
 it('发现读回开始后才启动的阻断不会被过期空列表抹掉；refreshDiscovery 返回可等待结果', async () => {
-  const statuses = new Map<string, SceneGenerationRenderStatusVO>()
-  const refreshRead = Promise.withResolvers<AjaxResult<SceneGenerationHistoryPageVO>>()
+  const statuses = new Map<string, SceneGenerationRenderStatus>()
+  const refreshRead = Promise.withResolvers<AjaxResult<SceneGenerationHistoryPage>>()
   let listCalls = 0
   const client = {
     listHistory: vi.fn(async () => {
@@ -397,8 +397,8 @@ it('发现读回开始后才启动的阻断不会被过期空列表抹掉；refr
 }, 20_000)
 
 it('较旧的发现读回迟到时不把已退役阻断重新加入', async () => {
-  const firstRead = Promise.withResolvers<AjaxResult<SceneGenerationHistoryPageVO>>()
-  const secondRead = Promise.withResolvers<AjaxResult<SceneGenerationHistoryPageVO>>()
+  const firstRead = Promise.withResolvers<AjaxResult<SceneGenerationHistoryPage>>()
+  const secondRead = Promise.withResolvers<AjaxResult<SceneGenerationHistoryPage>>()
   const queuedReads = [firstRead, secondRead]
   let listCalls = 0
   const client = {

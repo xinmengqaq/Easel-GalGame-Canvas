@@ -4,7 +4,7 @@ import { act, createElement, type ReactElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { SceneGenerationRenderStatusVO } from '@application/scene-generation/vo/SceneGenerationRenderVO'
+import type { SceneGenerationRenderStatus } from '@shared/sceneGenerationRender'
 import {
   GenerationCompletedBubble,
   GenerationOutcomeBubble
@@ -20,7 +20,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 const conflictReason =
   '当前场景已有进行中的生成，先完成或结束它（正在读取已保存编排与输入）；可在 AI 历史中处理已有任务。'
 
-function terminalStatus(): SceneGenerationRenderStatusVO {
+function terminalStatus(): SceneGenerationRenderStatus {
   return {
     projectId: 'project-1',
     sceneId: 'scene-1',
@@ -52,7 +52,7 @@ function terminalStatus(): SceneGenerationRenderStatusVO {
   }
 }
 
-function repairFailureStatus(): SceneGenerationRenderStatusVO {
+function repairFailureStatus(): SceneGenerationRenderStatus {
   return {
     ...terminalStatus(),
     operationId: 'operation-failed',

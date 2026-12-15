@@ -20,10 +20,14 @@ import {
   settlementQueryOutcome,
   type PreviewSaveUiState
 } from '@presentation/pages/preview/previewPresentation'
-import type { DialogueSaveSettlementVO } from '@application/scene-preview/vo/DialogueSaveVO'
-import type { SceneDialogueVO } from '@application/scene-preview/vo/ScenePreviewSessionVO'
+import type {
+  DialogueSaveSettlement,
+  SceneDialogue
+} from '@shared/scene-preview'
 
-const dialogues: readonly SceneDialogueVO[] = [
+
+
+const dialogues: readonly SceneDialogue[] = [
   { dialogueId: 'line-1', text: '第一句', editable: true },
   { dialogueId: 'line-2', text: '第二句', editable: true }
 ]
@@ -318,25 +322,25 @@ describe('预览文案映射', () => {
 
 const contentBasis = { digest: 'digest-1', parserVersion: '4.6.5', engineVersion: '4.6.5' }
 
-const pendingSettlement: DialogueSaveSettlementVO = {
+const pendingSettlement: DialogueSaveSettlement = {
   status: 'pendingVerification',
   request: { projectId: 'project-1', sceneId: 'scene-1', requestId: 'request-1' },
   failure: { code: 'saveOutcomeUnknown', message: '保存结果尚未核对', recovery: 'querySettlement' }
 }
 
-const savedSettlement: DialogueSaveSettlementVO = {
+const savedSettlement: DialogueSaveSettlement = {
   status: 'saved',
   contentBasis,
   committedEdits: [{ dialogueId: 'dialogue-1', text: '修改后的台词' }]
 }
 
-const unchangedSettlement: DialogueSaveSettlementVO = {
+const unchangedSettlement: DialogueSaveSettlement = {
   status: 'unchanged',
   contentBasis,
   confirmedEdits: []
 }
 
-const conflictSettlement: DialogueSaveSettlementVO = {
+const conflictSettlement: DialogueSaveSettlement = {
   status: 'conflict',
   request: { projectId: 'project-1', sceneId: 'scene-1', requestId: 'request-1' },
   failure: { code: 'saveSettlementConflict', message: '', recovery: 'reopen' }

@@ -4,7 +4,7 @@ const path = require('node:path')
 module.exports = defineConfig({
   testDir: path.join(__dirname, 'tests', 'e2e'),
   testMatch:
-    '{home,projects,projects-shots,workbench,workbench-history,review-fixes,preview,media-preview,scene-export-open-directory}.spec.cjs',
+    '{home,projects,projects-shots,workbench,workbench-history,review-fixes,preview,media-preview,scene-export-open-directory,project-files-real,scene-canvas-real}.spec.cjs',
   timeout: 30000,
   use: {
     baseURL: 'http://127.0.0.1:5173/',

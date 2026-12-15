@@ -1,20 +1,23 @@
-import type { VersionContentGateway } from '@application/project-versioning/ports/VersionContentGateway'
-import type { VersionHistoryGateway } from '@application/project-versioning/ports/VersionHistoryGateway'
-import type { VersionOperationRecordGateway } from '@application/project-versioning/ports/VersionOperationRecordGateway'
-import type { VersionTransactionGateway } from '@application/project-versioning/ports/VersionTransactionGateway'
 import { realGitEffects, type GitEffects } from '@infrastructure/git/gitEffects'
+import type {
+  VersionContentGateway,
+  VersionHistoryGateway,
+  VersionOperationRecordGateway,
+  VersionOperationRecordReadPort,
+  VersionTransactionGateway
+} from '@main/project-versioning/contracts'
 
-import { FileVersionContentGateway } from './FileVersionContentGateway'
-import { FileVersionHistoryGateway } from './FileVersionHistoryGateway'
-import { FileVersionOperationRecordGateway } from './FileVersionOperationRecordGateway'
-import { GitVersionTransactionGateway } from './GitVersionTransactionGateway'
+import { FileVersionContentGateway } from '@main/project-versioning/content'
+import { FileVersionHistoryGateway } from '@main/project-versioning/historyStore'
+import { FileVersionOperationRecordGateway } from '@main/project-versioning/records/FileVersionOperationRecordGateway'
+import { GitVersionTransactionGateway } from '@main/project-versioning/transaction/GitVersionTransactionGateway'
 
 export function createProjectVersioningGateways(
   userDirectory: string,
   effects: GitEffects = realGitEffects
 ): {
   transactions: VersionTransactionGateway
-  records: VersionOperationRecordGateway
+  records: VersionOperationRecordGateway & VersionOperationRecordReadPort
   content: VersionContentGateway
   history: VersionHistoryGateway
 } {

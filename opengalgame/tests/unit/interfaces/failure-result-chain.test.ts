@@ -7,28 +7,26 @@ import { toast } from 'sonner'
 import {
   EditSceneCanvas,
   type SceneCanvasApplicationDependencies
-} from '@application/scene-canvas/services/impl/EditSceneCanvas'
-import type { SaveSceneCanvasArrangementDTO } from '@application/scene-canvas/dto/SceneCanvasDTO'
-import type { StartSceneGenerationDTO } from '@application/scene-generation/dto/SceneGenerationDTO'
-import type { SceneCanvasArrangementVO } from '@application/scene-canvas/vo/SceneCanvasArrangementVO'
+} from '@main/scenes/canvas/services/EditSceneCanvas'
+import type { SaveSceneCanvasArrangement, SceneCanvasArrangementView } from '@shared/scene-canvas'
+import type { StartSceneGeneration } from '@shared/sceneGenerationRequest'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import { FailureReasons } from '@common/errors/FailureReasons'
-import type { LogContext } from '@common/logging/LogContext'
-import type { LoggerGateway } from '@common/logging/LoggerGateway'
-import type { DesktopBridge } from '@interfaces/client/DesktopBridge'
-import { SceneCanvasClientImpl } from '@interfaces/scene-canvas/client/SceneCanvasClientImpl'
-import { SceneCanvasController } from '@interfaces/scene-canvas/ipc/SceneCanvasController'
-import { IpcErrorMapper } from '@interfaces/ipc/errors/IpcErrorMapper'
-import { IpcExceptionHandler } from '@interfaces/ipc/errors/IpcExceptionHandler'
+import { FailureReasons } from '@shared/failureReasons'
+import type { LogContext } from '@main/logging/LogContext'
+import type { LoggerGateway } from '@main/logging/LoggerGateway'
+import type { DesktopBridge } from '@client/DesktopBridge'
+import { SceneCanvasClient } from '@client/SceneCanvasClient'
+import { SceneCanvasHandlers } from '@main/scenes/canvas/ipc/handlers'
+import { IpcExceptionHandler } from '@main/ipc'
 import {
-  SceneGenerationController,
+  SceneGenerationHandlers,
   type SceneGenerationApplicationGateway
-} from '@interfaces/scene-generation/ipc/SceneGenerationController'
-import { SceneGenerationClientImpl } from '@interfaces/scene-generation/client/SceneGenerationClientImpl'
-import { SceneInputGatewayImpl } from '@infrastructure/scene-generation/inputs/SceneInputGatewayImpl'
-import { CanvasArrangementMigration } from '@infrastructure/scene-canvas/migration/CanvasArrangementMigration'
-import { SCENE_CANVAS_ARRANGEMENT_FORMAT_VERSION } from '@infrastructure/scene-canvas/documents/SceneCanvasArrangementDocument'
+} from '@main/scenes/generation/ipc/SceneGenerationHandlers'
+import { SceneGenerationClient } from '@client/SceneGenerationClient'
+import { FileSceneInputGateway } from '@infrastructure/scene-generation/FileSceneInputGateway'
+import { CanvasArrangementMigration } from '@main/scenes/canvas/adapters/migration/CanvasArrangementMigration'
+import { SCENE_CANVAS_ARRANGEMENT_FORMAT_VERSION } from '@main/scenes/canvas/SceneCanvasArrangementDocument'
 import { arrangementPath } from '@infrastructure/scene-canvas/sceneCanvasPaths'
 import {
   documentBodyPath,
@@ -42,7 +40,7 @@ import {
 import { useWorkbenchSessionStore } from '@presentation/features/workbench-session/workbenchSession.store'
 import { promptReferenceFailureOf } from '@presentation/features/workbench-session/promptReferences'
 import { failureOf, requireSuccess, type FailureState } from '@presentation/feedback/failure'
-import type { AjaxResult } from '@common/contracts/AjaxResult'
+import type { AjaxResult } from '@shared/result'
 
 vi.mock('sonner', () => ({
   toast: vi.fn()
@@ -83,7 +81,7 @@ function loggerOf(): { logger: LoggerGateway; calls: LogCall[] } {
   }
 }
 
-function arrangement(references: readonly string[] = []): SceneCanvasArrangementVO {
+function arrangement(references: readonly string[] = []): SceneCanvasArrangementView {
   return {
     projectId: 'project-1',
     sceneId: 'scene-1',
@@ -110,7 +108,7 @@ function arrangement(references: readonly string[] = []): SceneCanvasArrangement
   }
 }
 
-function startWorkbenchSession(value: SceneCanvasArrangementVO = arrangement()): void {
+function startWorkbenchSession(value: SceneCanvasArrangementView = arrangement()): void {
   const store = useWorkbenchSessionStore.getState()
   store.reset()
   store.startSession({
@@ -122,15 +120,15 @@ function startWorkbenchSession(value: SceneCanvasArrangementVO = arrangement()):
   store.setArrangement(value)
 }
 
-function canvasController(logger: LoggerGateway): SceneCanvasController {
-  return new SceneCanvasController(
+function canvasController(logger: LoggerGateway): SceneCanvasHandlers {
+  return new SceneCanvasHandlers(
     new EditSceneCanvas({} as unknown as SceneCanvasApplicationDependencies),
-    new IpcExceptionHandler(logger, new IpcErrorMapper())
+    new IpcExceptionHandler(logger)
   )
 }
 
-function canvasClient(controller: SceneCanvasController): SceneCanvasClientImpl {
-  return new SceneCanvasClientImpl({
+function canvasClient(controller: SceneCanvasHandlers): SceneCanvasClient {
+  return new SceneCanvasClient({
     saveSceneCanvasArrangement: (request) =>
       controller.saveSceneCanvasArrangement(request, {
         trusted: true,
@@ -150,7 +148,7 @@ function failureFrom(result: AjaxResult<unknown>): FailureState {
   return failureOf(caught)
 }
 
-function generationRequest(): StartSceneGenerationDTO {
+function generationRequest(): StartSceneGeneration {
   return {
     projectId: 'project-1',
     sceneId: 'scene-1',
@@ -167,7 +165,7 @@ async function generationFailure(error: AppException): Promise<{
   calls: LogCall[]
 }> {
   const { logger, calls } = loggerOf()
-  const handler = new IpcExceptionHandler(logger, new IpcErrorMapper())
+  const handler = new IpcExceptionHandler(logger)
   const services = {
     launch: {
       startSceneGeneration: async () => {
@@ -175,10 +173,10 @@ async function generationFailure(error: AppException): Promise<{
       }
     }
   } as unknown as SceneGenerationApplicationGateway
-  const controller = new SceneGenerationController(services, handler)
+  const controller = new SceneGenerationHandlers(services, handler)
   const request = generationRequest()
   const result = await controller.start(request, { trusted: true, requestId: 'r19-4101' })
-  const client = new SceneGenerationClientImpl({
+  const client = new SceneGenerationClient({
     startSceneGeneration: async () => result
   } as unknown as DesktopBridge)
   const parsed = await client.start(request)
@@ -262,7 +260,7 @@ async function generationInputError(options: {
   const root = await writeFixtureProject(options)
   const backupRoot = `${root}-migration`
   directories.push(backupRoot)
-  const gateway = new SceneInputGatewayImpl(
+  const gateway = new FileSceneInputGateway(
     [
       {
         source: {
@@ -418,15 +416,15 @@ describe('R19 提示词引用失败整链基线', () => {
       code: 4402,
       msg: '提示词引用必须是当前画布中的其他卡片'
     }
-    const canvas = new SceneCanvasClientImpl({
+    const canvas = new SceneCanvasClient({
       saveSceneCanvasArrangement: async () => legacy
     } as unknown as DesktopBridge)
     const parsedCanvas = await canvas.saveSceneCanvasArrangement(
-      {} as SaveSceneCanvasArrangementDTO
+      {} as SaveSceneCanvasArrangement
     )
     expect(parsedCanvas).toEqual(legacy)
 
-    const generation = new SceneGenerationClientImpl({
+    const generation = new SceneGenerationClient({
       startSceneGeneration: async () => ({
         code: ErrorCodes.invalidRequest,
         msg: '提示词引用的卡片不在当前画布或无法读取'

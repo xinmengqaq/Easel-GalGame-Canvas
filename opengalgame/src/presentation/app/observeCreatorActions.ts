@@ -1,4 +1,4 @@
-import type { ProjectInputSourceSummaryVO } from '@application/project-files/vo/ProjectInputSourceVO'
+import type { ProjectInputSourceSummaryView } from '@shared/project-files'
 
 import {
   GUIDE_MEDIA_KINDS,
@@ -117,16 +117,16 @@ export function createCreatorActionObservation(
   let boundMediaImport: GuideMediaImportAction | null = null
   let availabilityCache: {
     status: WorkspaceLoadStatus | null
-    sources: readonly ProjectInputSourceSummaryVO[]
+    sources: readonly ProjectInputSourceSummaryView[]
     value: InputCatalogMediaAvailability
   } | null = null
 
   // 目录未读定时不构造空数组；同一引用用于缓存命中。
-  const emptySources: readonly ProjectInputSourceSummaryVO[] = []
+  const emptySources: readonly ProjectInputSourceSummaryView[] = []
 
   function readMediaAvailability(
     status: WorkspaceLoadStatus | null,
-    sources: readonly ProjectInputSourceSummaryVO[]
+    sources: readonly ProjectInputSourceSummaryView[]
   ): InputCatalogMediaAvailability {
     if (
       availabilityCache !== null &&

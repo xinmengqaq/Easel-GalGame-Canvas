@@ -2,17 +2,17 @@ import { expect, it } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { createSceneGeneration } from '@bootstrap/sceneGeneration'
-import { OpenSceneGenerationCandidatePreviewUseCase } from '@application/scene-generation/services/impl/OpenSceneGenerationCandidatePreviewUseCase'
+import { createSceneGeneration } from '@main/scenes/generation/create'
+import { OpenCandidatePreview } from '@main/scenes/generation/interaction/candidatePreview'
 import {
   readDurableEffects,
   writeDurableEffect
-} from '@infrastructure/workflow/execution/durableEffect'
+} from '@main/scenes/generation/workflow/execution/durableEffect'
 import {
   generationFixture,
   request,
   validScript
-} from '../../../../harness/acceptance/support/generationFixture'
+} from '../../support/generationFixture'
 import { clarificationAnswerFixture } from './scene-generation-clarification-fixture'
 
 const entryPath = 'game/scene/start.txt'
@@ -389,7 +389,7 @@ it('接受前正式场景被改动时保留候选与用户内容，不覆盖', a
   expect(await readFile(join(f.projectRoot, entryPath), 'utf8')).toBe('say:用户后来修改;')
   // 冲突后可只读重新核对候选，再结束本次；正式内容保持作者修改。
   const opened: string[] = []
-  const preview = new OpenSceneGenerationCandidatePreviewUseCase(
+  const preview = new OpenCandidatePreview(
     {
       deps: {
         history: { listHistory: async () => ({ branches: [], checkpoints: [] }) }
@@ -605,7 +605,7 @@ it('修改后旧修订按原检查点只读预览，未登记修订仍拒绝', a
     revised.candidateSnapshotId
   ])
   const opened: string[] = []
-  const preview = new OpenSceneGenerationCandidatePreviewUseCase(
+  const preview = new OpenCandidatePreview(
     {
       deps: {
         history: { listHistory: async () => ({ branches: [], checkpoints: [] }) }

@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
-import type { SceneGenerationRenderStatusVO } from '@application/scene-generation/vo/SceneGenerationRenderVO'
+import type { SceneGenerationRenderStatus } from '@shared/sceneGenerationRender'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
 import {
   parseSceneGenerationHistoryResult,
   parseSceneGenerationStatusResult
-} from '@interfaces/scene-generation/contracts/SceneGenerationResponseSchema'
-import { replySceneGenerationSchema } from '@interfaces/scene-generation/ipc/SceneGenerationRequestSchema'
+} from '@client/SceneGenerationResponseSchema'
+import { replySceneGenerationSchema } from '@main/scenes/generation/ipc/SceneGenerationRequestSchema'
 
 function status(
-  overrides: Partial<SceneGenerationRenderStatusVO> = {}
-): SceneGenerationRenderStatusVO {
+  overrides: Partial<SceneGenerationRenderStatus> = {}
+): SceneGenerationRenderStatus {
   return {
     projectId: 'project-1',
     sceneId: 'scene-1',

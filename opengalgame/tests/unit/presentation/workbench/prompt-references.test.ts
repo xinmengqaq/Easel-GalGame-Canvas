@@ -1,17 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 
-import type { SaveSceneCanvasArrangementDTO } from '@application/scene-canvas/dto/SceneCanvasDTO'
 import type {
-  SceneCanvasArrangementVO,
-  SceneCanvasPromptCardVO
-} from '@application/scene-canvas/vo/SceneCanvasArrangementVO'
-import type { AjaxResult } from '@common/contracts/AjaxResult'
+  SaveSceneCanvasArrangement,
+  SceneCanvasArrangementView,
+  SceneCanvasPromptCardView
+} from '@shared/scene-canvas'
+import type { AjaxResult } from '@shared/result'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import { FailureReasons } from '@common/errors/FailureReasons'
-import { SceneCanvasErrorCodes } from '@common/errors/SceneCanvasErrorCodes'
-import type { SceneCanvasClient } from '@interfaces/scene-canvas/client/SceneCanvasClient'
+import { FailureReasons } from '@shared/failureReasons'
+import { SceneCanvasErrorCodes } from '@shared/sceneCanvasErrorCodes'
+import type { SceneCanvasClient } from '@client/SceneCanvasClient'
 import { failureOf } from '@presentation/feedback/failure'
 import {
   createWorkbenchCommands,
@@ -115,7 +115,7 @@ function cards(): SessionCard[] {
   ]
 }
 
-function arrangement(): SceneCanvasArrangementVO {
+function arrangement(): SceneCanvasArrangementView {
   return {
     projectId: 'p-01',
     sceneId: 'scene-1',
@@ -140,7 +140,7 @@ function startSession(): void {
 function promptCardOf(
   stateCards: readonly SessionCard[],
   cardId = 'prompt'
-): SceneCanvasPromptCardVO {
+): SceneCanvasPromptCardView {
   const card = stateCards.find((item) => item.cardId === cardId)
   if (!card || card.kind !== 'prompt') throw new Error('提示词卡不存在')
   return card
@@ -164,12 +164,12 @@ function createFakeClient(options?: {
   promptReason?: string
 }): {
   client: SceneCanvasClient
-  calls: { editPromptBody: number; save: SaveSceneCanvasArrangementDTO[] }
+  calls: { editPromptBody: number; save: SaveSceneCanvasArrangement[] }
 } {
-  const calls = { editPromptBody: 0, save: [] as SaveSceneCanvasArrangementDTO[] }
+  const calls = { editPromptBody: 0, save: [] as SaveSceneCanvasArrangement[] }
   const client = {
     editPromptBody: async (request: {
-      arrangement: SceneCanvasArrangementVO
+      arrangement: SceneCanvasArrangementView
       cardId: string
       body: string
     }) => {
@@ -190,7 +190,7 @@ function createFakeClient(options?: {
       )
       return ok(next)
     },
-    saveSceneCanvasArrangement: async (request: SaveSceneCanvasArrangementDTO) => {
+    saveSceneCanvasArrangement: async (request: SaveSceneCanvasArrangement) => {
       calls.save.push(request)
       if (options?.saveCode !== undefined) {
         return {
@@ -481,9 +481,9 @@ describe('提示词 @ 卡片引用', () => {
         text: '同一提示词不能重复引用同一卡片。'
       })
       expect(duplicate?.text).not.toMatch(/4401|4402|4101/)
-      expect(
-        promptFailureOf(4402, FailureReasons.promptReferenceTargetMissing)?.text
-      ).toBe('提示词引用必须是当前画布中的其他卡片。')
+      expect(promptFailureOf(4402, FailureReasons.promptReferenceTargetMissing)?.text).toBe(
+        '提示词引用必须是当前画布中的其他卡片。'
+      )
       expect(promptFailureOf(4401)).toBeNull()
       expect(promptFailureOf(4101, FailureReasons.promptReferenceTargetMissing)?.text).toBe(
         '提示词引用的卡片不在当前画布或无法读取。'
@@ -517,7 +517,7 @@ describe('提示词 @ 卡片引用', () => {
       const prompt = legacy.cards.find((card) => card.cardId === 'prompt')
       if (!prompt) throw new Error('提示词卡不存在')
       delete prompt.references
-      const draft = arrangementDraftOf(legacy as unknown as SceneCanvasArrangementVO)
+      const draft = arrangementDraftOf(legacy as unknown as SceneCanvasArrangementView)
       expect(promptCardOf(draft.cards).references).toEqual([])
     })
   })

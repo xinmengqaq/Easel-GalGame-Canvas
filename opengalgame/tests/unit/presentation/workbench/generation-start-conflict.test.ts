@@ -2,8 +2,8 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
-import { SCENE_GENERATION_START_CONFLICT_MESSAGE } from '@application/scene-generation/policies/SceneGenerationStartConflict'
-import type { SceneGenerationRenderStatusVO } from '@application/scene-generation/vo/SceneGenerationRenderVO'
+import { SCENE_GENERATION_START_CONFLICT_MESSAGE } from '@main/scenes/generation/policies'
+import type { SceneGenerationRenderStatus } from '@shared/sceneGenerationRender'
 import { GenerationConversation } from '@presentation/pages/workbench/drawer/generation/GenerationConversation'
 import {
   emptyDraft,
@@ -17,7 +17,7 @@ const conflictFailure: GenerationActionFailure = {
   code: 4103
 }
 
-function status(): SceneGenerationRenderStatusVO {
+function status(): SceneGenerationRenderStatus {
   return {
     projectId: 'project-1',
     sceneId: 'scene-1',
@@ -48,7 +48,7 @@ function status(): SceneGenerationRenderStatusVO {
 }
 
 function renderConversation(
-  renderStatus: SceneGenerationRenderStatusVO | null,
+  renderStatus: SceneGenerationRenderStatus | null,
   actionError: GenerationActionFailure | null,
   startBlockedReason: string | null = null
 ): string {

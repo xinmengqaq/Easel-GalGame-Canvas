@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 
-import { recoverLegacyUserDirectory } from '@bootstrap/devUserDirectoryRecovery'
+import { recoverLegacyUserDirectory } from '@dev/server/userDirectoryRecovery'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
 
 const directories: string[] = []

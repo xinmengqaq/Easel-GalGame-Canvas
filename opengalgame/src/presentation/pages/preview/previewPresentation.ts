@@ -1,25 +1,20 @@
-import type { DialogueTextEditDTO } from '@application/scene-preview/dto/DialogueSaveDTO'
-import { ErrorCodes } from '@common/errors/ErrorCodes'
 import type {
-  DialogueSaveSettlementVO,
-  PreviewUpdateVO
-} from '@application/scene-preview/vo/DialogueSaveVO'
-import type {
+  DialogueTextEdit,
+  DialogueSaveSettlement,
+  PreviewUpdate,
   PreviewErrorCode,
-  PreviewErrorVO,
-  PreviewRecoveryAction
-} from '@application/scene-preview/vo/PreviewErrorVO'
-import type {
+  PreviewError,
+  PreviewRecoveryAction,
   PreviewDraftUnavailableReason,
   PreviewPhase,
-  PreviewPositionVO
-} from '@application/scene-preview/vo/PreviewRuntimeVO'
-import type {
-  SceneDialogueVO,
+  PreviewPosition,
+  SceneDialogue,
   ScenePreviewIssueCode,
-  ScenePreviewIssueVO,
+  ScenePreviewIssue,
   ScenePreviewLockState
-} from '@application/scene-preview/vo/ScenePreviewSessionVO'
+} from '@shared/scene-preview'
+
+import { ErrorCodes } from '@common/errors/ErrorCodes'
 
 export type PreviewFailureView = {
   readonly code: PreviewErrorCode | null
@@ -137,7 +132,7 @@ export const draftUnavailableLabels: Record<PreviewDraftUnavailableReason, strin
   dialogueNotMounted: '这句台词暂时无法在舞台上定位。'
 }
 
-export function failureFromError(error: PreviewErrorVO): PreviewFailureView {
+export function failureFromError(error: PreviewError): PreviewFailureView {
   return {
     code: error.code,
     message: previewFailureMessages[error.code],
@@ -146,7 +141,7 @@ export function failureFromError(error: PreviewErrorVO): PreviewFailureView {
   }
 }
 
-export function previewIssueList(issues: readonly ScenePreviewIssueVO[]): readonly {
+export function previewIssueList(issues: readonly ScenePreviewIssue[]): readonly {
   readonly key: string
   readonly label: string
   readonly message: string
@@ -167,7 +162,7 @@ export function previewIssueList(issues: readonly ScenePreviewIssueVO[]): readon
 }
 
 export function dialogueNumber(
-  dialogues: readonly SceneDialogueVO[],
+  dialogues: readonly SceneDialogue[],
   dialogueId: string
 ): number | null {
   const index = dialogues.findIndex((dialogue) => dialogue.dialogueId === dialogueId)
@@ -175,8 +170,8 @@ export function dialogueNumber(
 }
 
 export function positionTextOf(
-  position: PreviewPositionVO,
-  dialogues: readonly SceneDialogueVO[]
+  position: PreviewPosition,
+  dialogues: readonly SceneDialogue[]
 ): string {
   if (position.kind === 'dialogue') {
     const number = dialogueNumber(dialogues, position.dialogueId)
@@ -190,7 +185,7 @@ export function positionTextOf(
 export function phaseStatusOf(options: {
   readonly stage: 'preparing' | 'ready' | 'failed'
   readonly phase: PreviewPhase
-  readonly position: PreviewPositionVO
+  readonly position: PreviewPosition
 }): { readonly label: string; readonly tone: PreviewStageTone } {
   const { stage, phase, position } = options
   if (stage === 'failed') return { label: '无法试玩', tone: 'error' }
@@ -262,7 +257,7 @@ export function historyHint(options: {
 
 export function mergeCommittedEdits(
   baseline: Readonly<Record<string, string>>,
-  edits: readonly DialogueTextEditDTO[]
+  edits: readonly DialogueTextEdit[]
 ): Record<string, string> {
   const next = { ...baseline }
   for (const edit of edits) next[edit.dialogueId] = edit.text
@@ -281,7 +276,7 @@ export function normalizeDrafts(
 }
 
 export function previewUpdateCopy(
-  update: PreviewUpdateVO,
+  update: PreviewUpdate,
   targetNumber: number | null
 ): {
   readonly tone: 'ok' | 'warning' | 'quiet'
@@ -385,7 +380,7 @@ export function selectFailureAction(failure: PreviewFailureView): 'locate' | 're
   return 'locate'
 }
 
-export function settlementCopy(settlement: DialogueSaveSettlementVO): {
+export function settlementCopy(settlement: DialogueSaveSettlement): {
   readonly tone: 'ok' | 'error' | 'busy'
   readonly message: string
 } {
@@ -415,36 +410,36 @@ export function settlementPendingQueryNote(now: Date): string {
   return `已于 ${queryClock(now)} 重新查询，仍在核对`
 }
 
-export type SettlementQueryResultVO = {
+export type SettlementQueryResult = {
   readonly code: number
-  readonly data?: DialogueSaveSettlementVO
+  readonly data?: DialogueSaveSettlement
 }
 
 export type SettlementQueryOutcome =
   | {
       readonly kind: 'saved'
-      readonly settlement: Extract<DialogueSaveSettlementVO, { status: 'saved' }>
+      readonly settlement: Extract<DialogueSaveSettlement, { status: 'saved' }>
     }
   | {
       readonly kind: 'unchanged'
-      readonly settlement: Extract<DialogueSaveSettlementVO, { status: 'unchanged' }>
+      readonly settlement: Extract<DialogueSaveSettlement, { status: 'unchanged' }>
     }
   | {
       readonly kind: 'pending'
-      readonly settlement: Extract<DialogueSaveSettlementVO, { status: 'pendingVerification' }>
+      readonly settlement: Extract<DialogueSaveSettlement, { status: 'pendingVerification' }>
       readonly queryNote: string
     }
   | { readonly kind: 'error'; readonly queryNote: string }
   | {
       readonly kind: 'settled'
       readonly settlement: Extract<
-        DialogueSaveSettlementVO,
+        DialogueSaveSettlement,
         { status: 'notCommitted' | 'conflict' | 'notFound' }
       >
     }
 
 export function settlementQueryOutcome(
-  result: SettlementQueryResultVO,
+  result: SettlementQueryResult,
   now: Date
 ): SettlementQueryOutcome {
   if (result.code !== ErrorCodes.success || result.data === undefined) {

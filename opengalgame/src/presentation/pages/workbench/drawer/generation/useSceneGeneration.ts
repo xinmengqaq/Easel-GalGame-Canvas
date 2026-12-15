@@ -1,8 +1,8 @@
 import { useRef } from 'react'
 
-import type { SceneGenerationRenderStatusVO } from '@application/scene-generation/vo/SceneGenerationRenderVO'
-import type { ProjectClient } from '@interfaces/client/ProjectClient'
-import type { SceneGenerationClient } from '@interfaces/scene-generation/client/SceneGenerationClient'
+import type { SceneGenerationRenderStatus } from '@shared/sceneGenerationRender'
+import type { ProjectClient } from '@client/ProjectClient'
+import type { SceneGenerationClient } from '@client/SceneGenerationClient'
 import type { WorkbenchSaveState } from '@presentation/features/workbench-session/workbenchSession.types'
 
 import {
@@ -52,14 +52,14 @@ export type UseSceneGenerationOptions = {
   onCandidateDiscarded?: (event: { operationId: string; candidateSnapshotId: string }) => void
 }
 
-export type SceneGenerationController = {
-  status: SceneGenerationRenderStatusVO | null
+export type SceneGenerationHandlers = {
+  status: SceneGenerationRenderStatus | null
   phase: GenerationPhase
   loading: boolean
   loadError: string | null
   unavailableReason: string | null
   /** 需要作者处理的操作（无检查点遗留或带检查点待核对）；只读，选择不会自动恢复。 */
-  unfinished: readonly SceneGenerationRenderStatusVO[]
+  unfinished: readonly SceneGenerationRenderStatus[]
   pending: GenerationActionKind | null
   startPhase: 'saving' | 'preparing' | null
   actionError: GenerationActionFailure | null
@@ -99,7 +99,7 @@ export type SceneGenerationController = {
   selectUnfinished: (operationId: string) => boolean
 }
 
-export function useSceneGeneration(options: UseSceneGenerationOptions): SceneGenerationController {
+export function useSceneGeneration(options: UseSceneGenerationOptions): SceneGenerationHandlers {
   const {
     projectClient,
     client,
@@ -117,7 +117,7 @@ export function useSceneGeneration(options: UseSceneGenerationOptions): SceneGen
   } = options
 
   // 唯一实例：status 写入，draft/actions 只读；pending 由 actions 自己的请求登记表持有。
-  const statusRef = useRef<SceneGenerationRenderStatusVO | null>(null)
+  const statusRef = useRef<SceneGenerationRenderStatus | null>(null)
 
   const draftEditing = useGenerationDraft({ statusRef })
   const status = useGenerationStatus({

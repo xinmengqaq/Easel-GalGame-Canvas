@@ -3,11 +3,11 @@ import {
   createSceneGenerationFixture,
   generationRequest
 } from '../../unit/application/scene-generation/sceneGenerationFixture'
-import type { SceneGenerationWorkflowProgress } from '@application/scene-generation/models/SceneGenerationExecution'
+import type { SceneGenerationWorkflowProgress } from '@main/scenes/generation/state'
 import {
   generationFixture,
   request
-} from '../../../../harness/acceptance/support/generationFixture'
+} from '../../support/generationFixture'
 
 it('终态写入后迟到的进度发布不改变 step、live 和 budget', async () => {
   const fixture = createSceneGenerationFixture()

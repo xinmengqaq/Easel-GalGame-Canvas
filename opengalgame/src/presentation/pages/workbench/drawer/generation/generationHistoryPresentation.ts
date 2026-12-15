@@ -1,10 +1,10 @@
 import type {
-  SceneGenerationFailureReasonVO,
+  SceneGenerationFailureReason,
   SceneGenerationHistoryBoundary,
-  SceneGenerationHistorySummaryVO,
+  SceneGenerationHistorySummary,
   SceneGenerationRenderStage,
-  SceneGenerationRenderStatusVO
-} from '@application/scene-generation/vo/SceneGenerationRenderVO'
+  SceneGenerationRenderStatus
+} from '@shared/sceneGenerationRender'
 
 import {
   failureClassOfLegacyReason,
@@ -190,7 +190,7 @@ export function historyStageLabel(stage: SceneGenerationRenderStage): string {
   return stageLabels[stage]
 }
 
-export function nextHistoryCursor(page: readonly SceneGenerationHistorySummaryVO[]): string | null {
+export function nextHistoryCursor(page: readonly SceneGenerationHistorySummary[]): string | null {
   return page.at(-1)?.checkpointId ?? null
 }
 
@@ -199,12 +199,12 @@ export function historyHasMore(pageLength: number, limit = historyPageSize): boo
 }
 
 export function mergeHistoryPage(
-  current: readonly SceneGenerationHistorySummaryVO[],
-  page: readonly SceneGenerationHistorySummaryVO[],
+  current: readonly SceneGenerationHistorySummary[],
+  page: readonly SceneGenerationHistorySummary[],
   scope: { projectId: string; sceneId: string }
-): readonly SceneGenerationHistorySummaryVO[] {
+): readonly SceneGenerationHistorySummary[] {
   const seen = new Set(current.map((item) => item.checkpointId))
-  const appended: SceneGenerationHistorySummaryVO[] = []
+  const appended: SceneGenerationHistorySummary[] = []
   for (const item of page) {
     if (item.projectId !== scope.projectId || item.sceneId !== scope.sceneId) continue
     if (seen.has(item.checkpointId)) continue
@@ -248,7 +248,7 @@ export function historySecondTime(value: string): string {
 }
 
 export function historyFailureReasonLabel(
-  reason: SceneGenerationFailureReasonVO | null | undefined
+  reason: SceneGenerationFailureReason | null | undefined
 ): string | null {
   if (!reason) return null
   const failureClass = failureClassOfLegacyReason(reason)
@@ -274,7 +274,7 @@ export type HistoryDetailView = {
   readonlyNote: string
 }
 
-function isPendingVerification(record: SceneGenerationHistorySummaryVO): boolean {
+function isPendingVerification(record: SceneGenerationHistorySummary): boolean {
   return (
     record.boundary === 'failed' &&
     !record.failureReason &&
@@ -282,7 +282,7 @@ function isPendingVerification(record: SceneGenerationHistorySummaryVO): boolean
   )
 }
 
-export function historyRowViewOf(record: SceneGenerationHistorySummaryVO): HistoryRowView {
+export function historyRowViewOf(record: SceneGenerationHistorySummary): HistoryRowView {
   const pendingVerification = isPendingVerification(record)
   return {
     time: historyClock(record.createdAt),
@@ -294,7 +294,7 @@ export function historyRowViewOf(record: SceneGenerationHistorySummaryVO): Histo
   }
 }
 
-export function historyDetailViewOf(record: SceneGenerationHistorySummaryVO): HistoryDetailView {
+export function historyDetailViewOf(record: SceneGenerationHistorySummary): HistoryDetailView {
   const pendingVerification = isPendingVerification(record)
   return {
     clock: historyClock(record.createdAt),
@@ -335,7 +335,7 @@ const activeHistoryTones: Record<GenerationTone, HistoryBoundaryTone> = {
 }
 
 export function activeHistoryRowViewOf(
-  status: SceneGenerationRenderStatusVO | null | undefined
+  status: SceneGenerationRenderStatus | null | undefined
 ): ActiveHistoryRowView | null {
   if (!status) return null
   const phase = generationPhaseOf(status)
@@ -366,7 +366,7 @@ export type UnfinishedOperationRowView = {
  * 不用历史时间或当前时间补造。
  */
 export function unfinishedOperationRowViewOf(
-  status: SceneGenerationRenderStatusVO
+  status: SceneGenerationRenderStatus
 ): UnfinishedOperationRowView {
   const pill = statusPillOf(status)
   return {

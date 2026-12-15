@@ -8,29 +8,28 @@ import { readFile, readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { createSceneGeneration, type SceneGenerationServices } from '@bootstrap/sceneGeneration'
-import type { SceneGenerationScopeDTO } from '@application/scene-generation/dto/SceneGenerationDTO'
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
-import { toRenderStatusVO } from '@application/scene-generation/mapping/SceneGenerationRenderProjection'
-import { SceneGenerationWriteOutcomeUnknown } from '@application/scene-generation/errors/SceneGenerationWriteOutcomeUnknown'
-import { safeFailureWithDiagnosticRef } from '@application/scene-generation/services/impl/SceneGenerationFailureFacts'
-import { AiProjectFileSystemImpl } from '@infrastructure/ai/filesystem/AiProjectFileSystemImpl'
-import type { LoggerGateway } from '@common/logging/LoggerGateway'
+import { createSceneGeneration, type SceneGenerationServices } from '@main/scenes/generation/create'
+import type { SceneGenerationScope } from '@shared/sceneGenerationRequest'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
+import { toRenderStatus } from '@main/scenes/generation/query/renderProjection'
+import { SceneGenerationWriteOutcomeUnknown } from '@main/scenes/generation/errors'
+import { safeFailureWithDiagnosticRef } from '@main/scenes/generation/failureFacts'
+import { AiProjectFileSystem } from '@infrastructure/ai/AiProjectFileSystem'
+import type { LoggerGateway } from '@main/logging/LoggerGateway'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { DesktopBridge } from '@interfaces/client/DesktopBridge'
-import { IpcErrorMapper } from '@interfaces/ipc/errors/IpcErrorMapper'
-import { IpcExceptionHandler } from '@interfaces/ipc/errors/IpcExceptionHandler'
+import type { DesktopBridge } from '@client/DesktopBridge'
+import { IpcExceptionHandler } from '@main/ipc'
 import {
-  SceneGenerationController,
+  SceneGenerationHandlers,
   type SceneGenerationApplicationGateway
-} from '@interfaces/scene-generation/ipc/SceneGenerationController'
-import { SceneGenerationClientImpl } from '@interfaces/scene-generation/client/SceneGenerationClientImpl'
+} from '@main/scenes/generation/ipc/SceneGenerationHandlers'
+import { SceneGenerationClient } from '@client/SceneGenerationClient'
 import {
   generationFixture,
   request,
   validScript,
   type GenerationFixture
-} from '../../../../harness/acceptance/support/generationFixture'
+} from '../../support/generationFixture'
 
 const access = { trusted: true, requestId: 'recovery-entry-test' }
 
@@ -44,10 +43,7 @@ type Reopened = {
   run: () => Promise<void>
 }
 
-async function reopen(
-  base: GenerationFixture,
-  fetcher?: typeof fetch
-): Promise<Reopened> {
+async function reopen(base: GenerationFixture, fetcher?: typeof fetch): Promise<Reopened> {
   const jobs: Array<() => Promise<void>> = []
   const app = await createSceneGeneration({
     ...base.config,
@@ -77,8 +73,8 @@ function logger(): LoggerGateway {
   }
 }
 
-function controllerFor(app: SceneGenerationServices): SceneGenerationController {
-  return new SceneGenerationController(
+function controllerFor(app: SceneGenerationServices): SceneGenerationHandlers {
+  return new SceneGenerationHandlers(
     {
       launch: app.launch,
       renderQuery: app.renderQuery,
@@ -87,18 +83,18 @@ function controllerFor(app: SceneGenerationServices): SceneGenerationController 
       preview: app.candidatePreview,
       generation: app.generation
     } as unknown as SceneGenerationApplicationGateway,
-    new IpcExceptionHandler(logger(), new IpcErrorMapper())
+    new IpcExceptionHandler(logger())
   )
 }
 
-function clientFor(controller: SceneGenerationController): SceneGenerationClientImpl {
-  return new SceneGenerationClientImpl({
+function clientFor(controller: SceneGenerationHandlers): SceneGenerationClient {
+  return new SceneGenerationClient({
     resumeSceneGeneration: (value: unknown) => controller.resume(value, access),
     cancelSceneGeneration: (value: unknown) => controller.cancel(value, access)
   } as unknown as DesktopBridge)
 }
 
-function identityOf(execution: SceneGenerationExecution): SceneGenerationScopeDTO & {
+function identityOf(execution: SceneGenerationExecution): SceneGenerationScope & {
   threadId: string
   branchId: string
 } {
@@ -113,7 +109,7 @@ function identityOf(execution: SceneGenerationExecution): SceneGenerationScopeDT
 
 async function readExecution(
   app: SceneGenerationServices,
-  scope: SceneGenerationScopeDTO
+  scope: SceneGenerationScope
 ): Promise<SceneGenerationExecution> {
   const execution = await app.ports.executions.readExecution(scope)
   if (!execution) throw new Error('执行记录不存在')
@@ -180,9 +176,7 @@ async function effectsSnapshot(
     execution.operationId,
     'effects'
   )
-  const names = (await readdir(directory).catch(() => [])).filter((name) =>
-    name.endsWith('.json')
-  )
+  const names = (await readdir(directory).catch(() => [])).filter((name) => name.endsWith('.json'))
   const values = await Promise.all(
     names.sort().map(async (name) => `${name}:${await readFile(join(directory, name), 'utf8')}`)
   )
@@ -308,7 +302,9 @@ it('[B1] 修复输入物化后首写前崩溃：公开入口按原工作区复�
   expect(settled.checkpointId).toBeDefined()
   expect(settled.repairInputSnapshotId).toBe(materialized.candidateSnapshotId)
   expect(base.bodies.length).toBeGreaterThan(modelCallsBefore)
-  expect(await readFile(workspaceEntry(base.config.userStateRoot, settled), 'utf8')).toBe(validScript)
+  expect(await readFile(workspaceEntry(base.config.userStateRoot, settled), 'utf8')).toBe(
+    validScript
+  )
   expect(prove).toHaveBeenCalled()
   expect(materialize).not.toHaveBeenCalled()
   expect(createWorkspace).not.toHaveBeenCalled()
@@ -341,10 +337,7 @@ it('[B1] 分叉首写前无检查点崩溃：公开入口从来源候选继续�
   expect(fork.state).toBe('pending')
   expect(fork.checkpointId).toBeUndefined()
   expect(fork.forkRequest).toBeDefined()
-  const workspace = await base.app.ports.workspace.restoreWorkspace(
-    fork,
-    fork.candidateSnapshotId
-  )
+  const workspace = await base.app.ports.workspace.restoreWorkspace(fork, fork.candidateSnapshotId)
   const running = await base.app.ports.executions.writeExecution({
     ...fork,
     state: 'running',
@@ -405,11 +398,8 @@ it('[B1] 分叉首写已落盘但无检查点：公开入口从实际字节继�
   }
   const fork = await readExecution(base.app, scope)
   expect(fork.state).toBe('pending')
-  const restored = await base.app.ports.workspace.restoreWorkspace(
-    fork,
-    fork.candidateSnapshotId
-  )
-  const files = new AiProjectFileSystemImpl(base.config.userStateRoot)
+  const restored = await base.app.ports.workspace.restoreWorkspace(fork, fork.candidateSnapshotId)
+  const files = new AiProjectFileSystem(base.config.userStateRoot)
   const workspace = files.locateWorkspace(fork)
   const written = validScript.replace('我们明天见', '我们改天再见')
   await files.writeFile(workspace, 'game/scene/start.txt', Buffer.from(written, 'utf8'))
@@ -457,7 +447,7 @@ it('[B1] 伪造、过时与已有检查点的请求被拒绝，不写记录也�
   const base = await generationFixture()
   const source = await generateReviewed(base)
   const controller = controllerFor(base.app)
-  const client = new SceneGenerationClientImpl({
+  const client = new SceneGenerationClient({
     resumeSceneGeneration: (value: unknown) => controller.resume(value, access)
   } as unknown as DesktopBridge)
   const identity = identityOf(source)
@@ -521,18 +511,16 @@ it('[B3] 写入待核对现场拒绝普通取消和自动清理，实际文件�
     cancellationRequested: false,
     sequence: waiting.sequence + 1
   })
-  const entryBefore = await readFile(workspaceEntry(base.config.userStateRoot, writeUnknown), 'utf8')
+  const entryBefore = await readFile(
+    workspaceEntry(base.config.userStateRoot, writeUnknown),
+    'utf8'
+  )
   const effectsBefore = await effectsSnapshot(base.config.userStateRoot, writeUnknown)
   const candidateBefore = await base.app.ports.artifacts.readCandidate(
     writeUnknown,
     writeUnknown.candidateSnapshotId!
   )
-  const projected = toRenderStatusVO(
-    writeUnknown,
-    false,
-    { resume: true, pause: true },
-    false
-  )
+  const projected = toRenderStatus(writeUnknown, false, { resume: true, pause: true }, false)
   expect(projected.canCancel).toBe(false)
   expect(projected.canResume).toBe(false)
   expect(projected.stageMessage).toContain('待核对')
@@ -582,9 +570,9 @@ it('[B3] 写入待核对现场拒绝普通取消和自动清理，实际文件�
     entryBefore
   )
   expect(await effectsSnapshot(base.config.userStateRoot, afterAuto)).toBe(effectsBefore)
-  expect(await base.app.ports.artifacts.readCandidate(afterAuto, afterAuto.candidateSnapshotId!)).toEqual(
-    candidateBefore
-  )
+  expect(
+    await base.app.ports.artifacts.readCandidate(afterAuto, afterAuto.candidateSnapshotId!)
+  ).toEqual(candidateBefore)
   expect(await officialFacts(base)).toEqual(official)
 })
 
@@ -609,7 +597,7 @@ it('[B3] 提交待核对现场同样拒绝普通取消与自动清理，保留�
     'utf8'
   )
   const effectsBefore = await effectsSnapshot(base.config.userStateRoot, commitUnknown)
-  const projected = toRenderStatusVO(commitUnknown, false, { resume: true, pause: true }, false)
+  const projected = toRenderStatus(commitUnknown, false, { resume: true, pause: true }, false)
   expect(projected.canCancel).toBe(false)
   expect(projected.canResume).toBe(false)
   expect(projected.stageMessage).toContain('待核对')

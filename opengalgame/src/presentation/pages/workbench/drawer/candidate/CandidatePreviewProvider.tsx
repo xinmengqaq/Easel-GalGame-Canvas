@@ -1,7 +1,7 @@
 import { useMemo, type ReactElement, type ReactNode } from 'react'
 
-import type { SceneGenerationClient } from '@interfaces/scene-generation/client/SceneGenerationClient'
-import type { ScenePreviewClient } from '@interfaces/scene-preview/client/ScenePreviewClient'
+import type { SceneGenerationClient } from '@client/SceneGenerationClient'
+import type { ScenePreviewClient } from '@client/ScenePreviewClient'
 import {
   CandidatePreviewContext,
   type CandidatePreviewTabController

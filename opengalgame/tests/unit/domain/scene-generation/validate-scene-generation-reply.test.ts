@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { SceneGenerationDomainServiceImpl } from '@domain/scene-generation/services/impl/SceneGenerationDomainServiceImpl'
-import type { ReplySceneGenerationInteractionDTO } from '@application/scene-generation/dto/SceneGenerationDTO'
+import { SceneGenerationDomain } from '@main/scenes/generation/run/domain'
+import type { ReplySceneGenerationInteraction } from '@shared/sceneGenerationRequest'
 import {
   canPreviewPublishedCandidate,
   canRequestSceneGenerationPause,
@@ -12,7 +12,7 @@ import {
   type SceneGenerationReplyExecution,
   type SceneGenerationReplyInteraction,
   type SceneGenerationReplyRequest
-} from '@domain/scene-generation/services/validateSceneGenerationReply'
+} from '@main/scenes/generation/interaction/replyRules'
 
 const decisionOptions = [
   { id: 'rain', label: '雨夜离开', description: '角色在雨中离开车站' },
@@ -105,7 +105,7 @@ function questionGroup(count: number): SceneGenerationReplyInteraction {
 function groupReply(
   interaction: SceneGenerationReplyInteraction,
   bodies: readonly string[] = []
-): ReplySceneGenerationInteractionDTO {
+): ReplySceneGenerationInteraction {
   return {
     ...request(),
     reply: {
@@ -118,7 +118,7 @@ function groupReply(
     }
   }
 }
-const domain = new SceneGenerationDomainServiceImpl()
+const domain = new SceneGenerationDomain()
 
 describe('validateSceneGenerationReply', () => {
   it('选择回复带回选项标题、说明和去除空白的自由文本', () => {

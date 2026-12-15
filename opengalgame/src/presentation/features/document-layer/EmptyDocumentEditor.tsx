@@ -5,7 +5,7 @@ import { clsx } from 'clsx'
 import { useEffect, useState, type ReactElement } from 'react'
 import { createPortal } from 'react-dom'
 
-import type { CreateProjectTextFileDTO } from '@application/project-files/dto/ProjectFilesDTO'
+import type { CreateProjectTextFile } from '@shared/project-files'
 import { Button } from '../../components/Button'
 import { TextInput } from '../../components/FormField'
 import { Select } from '../../components/Select'
@@ -21,7 +21,7 @@ interface EmptyDocumentEditorProps {
   onClose: () => void
   onSave: (
     request: Omit<
-      CreateProjectTextFileDTO,
+      CreateProjectTextFile,
       'projectId' | 'operationId' | 'expectedCatalogVersion' | 'parentFolderId'
     >
   ) => Promise<void>

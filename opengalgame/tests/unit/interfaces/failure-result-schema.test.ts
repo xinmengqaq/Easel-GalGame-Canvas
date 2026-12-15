@@ -2,28 +2,28 @@ import { describe, expect, it } from 'vitest'
 
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import { FailureReasons } from '@common/errors/FailureReasons'
-import { SceneCanvasErrorCodes } from '@common/errors/SceneCanvasErrorCodes'
+import { FailureReasons } from '@shared/failureReasons'
+import { SceneCanvasErrorCodes } from '@shared/sceneCanvasErrorCodes'
 import {
   parseInstallUpdateResult,
   parseUpdateCheckResult,
   parseUpdateStatusResult
-} from '@interfaces/app-update/contracts/AppUpdateResponseSchema'
-import { isAjaxResult } from '@interfaces/contracts/AjaxResultSchema'
-import { failureResultSchema } from '@interfaces/contracts/FailureResultSchema'
-import { isProjectListResult } from '@interfaces/contracts/ProjectResponseSchema'
-import { isResponse } from '@interfaces/contracts/ResponseSchema'
-import { IpcErrorMapper } from '@interfaces/ipc/errors/IpcErrorMapper'
-import { parseProjectFileNullResult } from '@interfaces/project-files/contracts/ProjectFilesResponseSchema'
-import { parseVersionHistoryClearResult } from '@interfaces/project-versioning/contracts/ProjectVersioningResponseSchema'
-import { parseSceneCanvasSaveResult } from '@interfaces/scene-canvas/contracts/SceneCanvasResponseSchema'
+} from '@client/AppUpdateResponseSchema'
+import { isAjaxResult } from '@client/AjaxResultSchema'
+import { failureResultSchema } from '@client/FailureResultSchema'
+import { isProjectListResult } from '@client/ProjectResponseSchema'
+import { isResponse } from '@client/ResponseSchema'
+import { toFailureResult } from '@main/ipc'
+import { parseProjectFileNullResult } from '@client/ProjectFilesResponseSchema'
+import { parseVersionHistoryClearResult } from '@client/ProjectVersioningResponseSchema'
+import { parseSceneCanvasSaveResult } from '@client/SceneCanvasResponseSchema'
 import {
   parseLatestSavedSceneVersionResult,
   parseSceneExportResult
-} from '@interfaces/scene-export/contracts/SceneExportResponseSchema'
-import { parseSceneGenerationNullResult } from '@interfaces/scene-generation/contracts/SceneGenerationResponseSchema'
-import { parseScenePreviewNullResult } from '@interfaces/scene-preview/contracts/ScenePreviewResponseSchema'
-import { parseOpenDirectoryResult } from '@interfaces/system-path/contracts/SystemPathResponseSchema'
+} from '@client/SceneExportResponseSchema'
+import { parseSceneGenerationNullResult } from '@client/SceneGenerationResponseSchema'
+import { parseScenePreviewNullResult } from '@client/ScenePreviewResponseSchema'
+import { parseOpenDirectoryResult } from '@client/SystemPathResponseSchema'
 
 type FailureEnvelope = { code: number; msg: string; reason?: string; data?: unknown }
 
@@ -158,8 +158,7 @@ describe('R18 失败码与失败 schema 冻结', () => {
   })
 })
 
-describe('IpcErrorMapper 失败投影冻结', () => {
-  const mapper = new IpcErrorMapper()
+describe('失败投影冻结', () => {
 
   it('4401/4402/4416/4417 保留数字码与可见文案', () => {
     const failures = [
@@ -170,12 +169,12 @@ describe('IpcErrorMapper 失败投影冻结', () => {
     ] as const
 
     for (const [code, msg] of failures) {
-      expect(mapper.map(new AppException({ code, msg }))).toEqual({ code, msg })
+      expect(toFailureResult(new AppException({ code, msg }))).toEqual({ code, msg })
     }
   })
 
   it('结构化 reason 原样投影，不写进失败消息', () => {
-    const duplicate = mapper.map(
+    const duplicate = toFailureResult(
       new AppException({
         code: SceneCanvasErrorCodes.identityConflict,
         msg: '同一提示词不能重复引用同一卡片',
@@ -188,7 +187,7 @@ describe('IpcErrorMapper 失败投影冻结', () => {
       reason: FailureReasons.promptReferenceDuplicate
     })
 
-    const missing = mapper.map(
+    const missing = toFailureResult(
       new AppException({
         code: SceneCanvasErrorCodes.targetMissing,
         msg: '提示词引用必须是当前画布中的其他卡片',
@@ -203,13 +202,13 @@ describe('IpcErrorMapper 失败投影冻结', () => {
   })
 
   it('没有 reason 的 AppException 不产生 reason 键', () => {
-    const result = mapper.map(new AppException({ code: 4416, msg: '编排内容损坏' }))
+    const result = toFailureResult(new AppException({ code: 4416, msg: '编排内容损坏' }))
     expect(result).toEqual({ code: 4416, msg: '编排内容损坏' })
     expect('reason' in result).toBe(false)
   })
 
   it('带路径的 AppException 只替换消息，不用系统码覆盖业务码，reason 仍保留', () => {
-    const result = mapper.map(
+    const result = toFailureResult(
       new AppException({
         code: 4416,
         msg: 'D:\\projects\\secret\\canvas.json',
@@ -227,7 +226,7 @@ describe('IpcErrorMapper 失败投影冻结', () => {
     const error = new Error('C:\\Users\\secret\\api-key.txt')
     error.stack = 'Error: C:\\Users\\secret\\api-key.txt\n    at readSecret'
 
-    const result = mapper.map(error)
+    const result = toFailureResult(error)
     expect(result).toEqual({ code: 5103, msg: '系统异常，操作未完成' })
     expect(JSON.stringify(result)).not.toContain('secret')
     expect(JSON.stringify(result)).not.toContain('api-key')
@@ -242,7 +241,6 @@ describe('IpcErrorMapper 失败投影冻结', () => {
 })
 
 describe('R18 失败原因 mapper→schema 往返', () => {
-  const mapper = new IpcErrorMapper()
 
   it('提示词引用 reason 经真实 mapper 投影后，所有通道失败信封都保留它', () => {
     const failures = [
@@ -260,7 +258,7 @@ describe('R18 失败原因 mapper→schema 往返', () => {
 
     for (const [channel, parse] of channelFailureParsers) {
       for (const error of failures) {
-        const mapped = mapper.map(error)
+        const mapped = toFailureResult(error)
         const parsed = parse(mapped)
         expect(parsed, channel).not.toBeNull()
         expect(parsed, channel).toMatchObject({
@@ -274,7 +272,7 @@ describe('R18 失败原因 mapper→schema 往返', () => {
 
   it('旧无 reason 失败经 mapper 后在所有通道仍合法，且不伪造 reason', () => {
     for (const [channel, parse] of channelFailureParsers) {
-      const mapped = mapper.map(new AppException({ code: 4416, msg: '编排内容损坏' }))
+      const mapped = toFailureResult(new AppException({ code: 4416, msg: '编排内容损坏' }))
       const parsed = parse(mapped)
       expect(parsed, channel).not.toBeNull()
       expect(parsed, channel).toMatchObject({ code: 4416, msg: '编排内容损坏' })

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 
-import type { AjaxResult } from '@common/contracts/AjaxResult'
+import type { AjaxResult } from '@shared/result'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { ProjectFilesClient } from '@interfaces/project-files/client/ProjectFilesClient'
+import type { ProjectFilesClient } from '@client/ProjectFilesClient'
 import {
   canvasCardOpenAction,
   openCanvasSourceFile

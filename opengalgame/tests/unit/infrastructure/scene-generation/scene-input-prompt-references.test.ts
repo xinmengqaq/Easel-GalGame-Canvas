@@ -4,19 +4,19 @@ import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import { FailureReasons } from '@common/errors/FailureReasons'
-import { SceneCanvasErrorCodes } from '@common/errors/SceneCanvasErrorCodes'
-import { ProjectFileErrorCodes } from '@domain/project-files/errors/ProjectFileErrorCodes'
-import { SceneInputGatewayImpl } from '@infrastructure/scene-generation/inputs/SceneInputGatewayImpl'
-import { CanvasArrangementMigration } from '@infrastructure/scene-canvas/migration/CanvasArrangementMigration'
-import { planCanvasArrangementMigration } from '@infrastructure/scene-canvas/migration/canvasArrangementMigrationPlan'
-import { SCENE_CANVAS_ARRANGEMENT_FORMAT_VERSION } from '@infrastructure/scene-canvas/documents/SceneCanvasArrangementDocument'
-import { PROJECT_ARRANGEMENT_FORMAT_VERSION } from '@infrastructure/scene-canvas/migration/legacy/documents/LegacySceneCanvasArrangementDocument'
+import { FailureReasons } from '@shared/failureReasons'
+import { SceneCanvasErrorCodes } from '@shared/sceneCanvasErrorCodes'
+import { ProjectFileErrorCodes } from '@shared/project-files'
+import { FileSceneInputGateway } from '@infrastructure/scene-generation/FileSceneInputGateway'
+import { CanvasArrangementMigration } from '@main/scenes/canvas/adapters/migration/CanvasArrangementMigration'
+import { planCanvasArrangementMigration } from '@main/scenes/canvas/adapters/migration/canvasArrangementMigrationPlan'
+import { SCENE_CANVAS_ARRANGEMENT_FORMAT_VERSION } from '@main/scenes/canvas/SceneCanvasArrangementDocument'
+import { PROJECT_ARRANGEMENT_FORMAT_VERSION } from '@main/scenes/canvas/adapters/migration/legacy/documents/LegacySceneCanvasArrangementDocument'
 import {
   documentBodyPath,
   encodeStorageKey,
   sourceDescriptorPath
-} from '@infrastructure/project-files/public/projectFileStorage'
+} from '@main/project-files/projectFileStorage'
 import { arrangementPath } from '@infrastructure/scene-canvas/sceneCanvasPaths'
 
 const PNG = Buffer.from(
@@ -730,10 +730,10 @@ describe('旧 v4 生成输入错误码与引用顺序（R11）', () => {
   })
 })
 
-function gateway(root: string): SceneInputGatewayImpl {
+function gateway(root: string): FileSceneInputGateway {
   const backupRoot = `${root}-migration`
   directories.push(backupRoot)
-  return new SceneInputGatewayImpl(
+  return new FileSceneInputGateway(
     [{ source: source(root) }],
     new CanvasArrangementMigration({ backupRoot })
   )

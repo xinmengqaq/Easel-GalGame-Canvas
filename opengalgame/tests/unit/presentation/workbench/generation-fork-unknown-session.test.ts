@@ -5,14 +5,14 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
 
 import type {
-  SceneGenerationForkVO,
-  SceneGenerationHistorySummaryVO,
-  SceneGenerationRenderStatusVO
-} from '@application/scene-generation/vo/SceneGenerationRenderVO'
-import type { AjaxResult } from '@common/contracts/AjaxResult'
+  SceneGenerationFork,
+  SceneGenerationHistorySummary,
+  SceneGenerationRenderStatus
+} from '@shared/sceneGenerationRender'
+import type { AjaxResult } from '@shared/result'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { ProjectClient } from '@interfaces/client/ProjectClient'
-import type { SceneGenerationClient } from '@interfaces/scene-generation/client/SceneGenerationClient'
+import type { ProjectClient } from '@client/ProjectClient'
+import type { SceneGenerationClient } from '@client/SceneGenerationClient'
 import type { WorkbenchSaveState } from '@presentation/features/workbench-session/workbenchSession.types'
 import {
   historyForkAcknowledgeAction,
@@ -23,7 +23,7 @@ import {
 import { GenerationHistory } from '@presentation/pages/workbench/drawer/generation/GenerationHistory'
 import {
   useSceneGeneration,
-  type SceneGenerationController,
+  type SceneGenerationHandlers,
   type UseSceneGenerationOptions
 } from '@presentation/pages/workbench/drawer/generation/useSceneGeneration'
 import { useForkUnknownRegistry } from '@presentation/pages/workbench/drawer/generation/useForkUnknownRegistry'
@@ -84,7 +84,7 @@ async function waitFor(predicate: () => boolean): Promise<void> {
   throw new Error('等待条件没有在限定轮次内成立')
 }
 
-function summaryOf(operationId: string, message: string): SceneGenerationHistorySummaryVO {
+function summaryOf(operationId: string, message: string): SceneGenerationHistorySummary {
   return {
     projectId,
     sceneId,
@@ -99,7 +99,7 @@ function summaryOf(operationId: string, message: string): SceneGenerationHistory
   }
 }
 
-function statusOf(operationId: string): SceneGenerationRenderStatusVO {
+function statusOf(operationId: string): SceneGenerationRenderStatus {
   return {
     projectId,
     sceneId,
@@ -155,9 +155,9 @@ type Scope = { projectId: string; sceneId: string }
 
 interface Host {
   readonly container: HTMLElement
-  readonly controller: () => SceneGenerationController
+  readonly controller: () => SceneGenerationHandlers
   readonly forkSpy: Mock
-  readonly forkDeferreds: Array<Deferred<AjaxResult<SceneGenerationForkVO>>>
+  readonly forkDeferreds: Array<Deferred<AjaxResult<SceneGenerationFork>>>
   setShowHistory: (show: boolean) => Promise<void>
   setScope: (scope: Scope) => Promise<void>
   unmount: () => Promise<void>
@@ -166,18 +166,14 @@ interface Host {
 const mounted: Host[] = []
 
 async function mountHost(): Promise<Host> {
-  const forkDeferreds: Array<Deferred<AjaxResult<SceneGenerationForkVO>>> = []
+  const forkDeferreds: Array<Deferred<AjaxResult<SceneGenerationFork>>> = []
   const client = {
-    listHistory: vi.fn(async () =>
-      ok({ items: [sourceA, sourceB], unfinished: [] })
-    ),
-    status: vi.fn(async (request: { operationId: string }) =>
-      ok(statusOf(request.operationId))
-    ),
+    listHistory: vi.fn(async () => ok({ items: [sourceA, sourceB], unfinished: [] })),
+    status: vi.fn(async (request: { operationId: string }) => ok(statusOf(request.operationId))),
     latest: vi.fn(async () => ok(null)),
     start: vi.fn(async () => failed(ErrorCodes.internalError, '测试没有配置启动')),
     fork: vi.fn(() => {
-      const pending = deferred<AjaxResult<SceneGenerationForkVO>>()
+      const pending = deferred<AjaxResult<SceneGenerationFork>>()
       forkDeferreds.push(pending)
       return pending.promise
     }),
@@ -197,7 +193,7 @@ async function mountHost(): Promise<Host> {
     saveCanvas: async () => ({ ok: true as const })
   }
 
-  let current: SceneGenerationController | null = null
+  let current: SceneGenerationHandlers | null = null
   let pageState = { options, showHistory: true, scope: { projectId, sceneId } }
   const PageHost = (): ReactElement => {
     const controller = useSceneGeneration({ ...pageState.options, ...pageState.scope })
@@ -288,9 +284,7 @@ async function forkUnknown(host: Host, source: string, message: string): Promise
     pending.resolve(failed(ErrorCodes.communicationFailed, message))
   })
   await flush()
-  await waitFor(
-    () => (host.container.textContent ?? '').includes(historyForkUnconfirmedTitle)
-  )
+  await waitFor(() => (host.container.textContent ?? '').includes(historyForkUnconfirmedTitle))
   await click(host.container, historyForkViewListAction)
 }
 
@@ -327,9 +321,9 @@ describe('未知分叉的页面级会话', () => {
     expect(remountedBanner).toContain('来源 B')
     expect(host.forkSpy).toHaveBeenCalledTimes(2)
 
-    const itemA = Array.from(
-      host.container.querySelectorAll('.wb-hist__fork-unknown-item')
-    ).find((item) => item.textContent?.includes('来源 A'))
+    const itemA = Array.from(host.container.querySelectorAll('.wb-hist__fork-unknown-item')).find(
+      (item) => item.textContent?.includes('来源 A')
+    )
     if (!itemA) throw new Error('没有找到来源 A 的未知横幅项')
     const ackA = Array.from(itemA.querySelectorAll('button')).find(
       (button) => button.textContent?.trim() === historyForkAcknowledgeAction

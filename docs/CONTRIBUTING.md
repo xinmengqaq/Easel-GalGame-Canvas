@@ -24,31 +24,37 @@
 环境要求：Node.js >= 22.19.0、npm 和 Git。
 
 ```bash
-git clone --recurse-submodules https://github.com/xinmengqaq/Open-GalGame.git
+git clone https://github.com/xinmengqaq/Open-GalGame.git
 cd opengalgame
-npm run build:md-blockkit
 npm ci
 npm run dev
 ```
 
-`md-blockkit` 没发到 npm，而是通过 Git submodule 指向 [md-blockkit](https://github.com/xinmengqaq/md-blockkit)，主应用用 `file:` 依赖引用它，所以首次启动前必须先构建它的 `dist/`。如果克隆时忘了加 `--recurse-submodules`，先在仓库根目录跑一次 `git submodule update --init --recursive`，再回到 `opengalgame/` 执行 `npm run build:md-blockkit` 和 `npm ci`。
+`md-blockkit` 使用 [npm 包](https://www.npmjs.com/package/md-blockkit)，不需要子模块或额外构建。
 
 其余脚本可以看 `opengalgame/package.json`。
 
 ## 项目结构
 
-应用源码在 `opengalgame/src`，按五层划分：
+应用源码在 `opengalgame/src`。业务代码按功能就近放置：一个功能的规则、读取、写入和错误处理尽量放在同一处；主进程业务在 `src/main/`，两端共享的无特权类型、结果、通道和协议在 `src/shared/`，渲染侧桌面调用与响应归一在 `src/client/`，桌面桥在 `src/preload/`，主进程入口与逐模块装配在 `src/main/`（渲染入口、HTML 和静态资源根仍在 `src/bootstrap/`），开发服务端、浏览器开发桥和夹具在 `src/dev/`，页面在 `src/presentation/`。`src/infrastructure/` 只保留既有受保护入口，`src/common/errors/` 只保留公共错误基础；同一职责不要在两处并存。
 
+大多数改动按这条路线走：
 
-| 目录             | 职责                          |
-| ---------------- | ----------------------------- |
-| `presentation`   | 页面、画布和交互              |
-| `interfaces`     | IPC/客户端接口与协议校验      |
-| `application`    | 用例编排、DTO/VO、端口        |
-| `domain`         | 业务模型和规则                |
-| `infrastructure` | 文件、Git、模型、WebGAL、日志 |
+1. 从页面、IPC 通道或调用方反向找到业务动作和负责文件。
+2. 先确认成功、失败和恢复路径，再改规则或读写。
+3. 只改本动作需要的文件；不为一个函数补一整套接口、实现和映射器。
+4. 在 `opengalgame/` 跑相关检查，按改动范围由窄到宽验证。
 
-`bootstrap` 负责把各层装起来。写新代码时尽量放在对应的层里；涉及跨层改动，或者需要新增文件、命令、IPC 入口时，先在 Issue 里说明用途和边界。渲染进程不直接碰磁盘也不保存密钥，需要文件或模型能力时，统一通过 preload 暴露的固定接口进主进程。
+常用命令：
+
+```bash
+npm run typecheck
+npm run lint
+npm test
+npm run test:e2e:home   # 按涉及页面选择
+```
+
+新增桌面权限、IPC 通道、磁盘格式或跨模块行为，先在 Issue 里说明用途、输入和拒绝条件；普通内部文件拆分、改名或函数内聚不需要按新增桌面能力审批。模块边界、依赖限制和源码上限以仓库维护者的正式架构与编码约束为准；公开快照不包含这些内部文档，外部贡献者以代码现状和本指南为准。渲染进程不直接碰磁盘也不保存密钥，需要文件或模型能力时，统一通过 preload 暴露的固定接口进主进程。
 
 测试在 `opengalgame/tests/` 下，分 `unit`、`integration` 和 `e2e` 三类。
 
@@ -73,11 +79,15 @@ npm run dev
 
 可以用 AI 工具辅助写代码、测试或文档，但提 PR 前请自己看懂代码、跑通验证，不要把没验证过的生成内容直接丢过来。
 
-如果你用 AI agent 辅助开发，除了上面的通用要求，再按下面这些更严格的标准自查：
+如果你用 AI agent 辅助开发，除了上面的通用要求，再按下面这些标准自查：
 
 - 界面：复用现有组件和图标；纯图标控件要有可访问名称，同一操作能用键盘完成，焦点可见；动效只表达真实状态变化，并支持减少动态效果；不要交付占位、空壳或只靠静态截图证明的界面。
-- 代码：复用已有 DTO/VO 和端口；同层用短相对路径，跨层用现有别名，不建桶文件；代码自解释，不写复述实现的注释；单文件超过 1000 行按职责拆分；只在信任边界校验未知输入，失败要明确返回或抛出。
-- 测试：领域规则独立测试，应用编排用端口替身，基础设施用集成测试；不要保留源码字符串或导入检查、私有字段检查、简单转发、重复正常路径、只锁文案或实现默认值的测试。
+- 先读业务设计、调用方和现有失败路径，再改代码；不凭猜测补接口或分层。
+- 规则和读写放在同一个业务动作里；没有实例状态时优先导出具名函数，不为一个实现配套接口、实现类和映射器。
+- 注释解释不变量、兼容原因和危险顺序，不复述实现；只在信任边界校验未知输入，失败要明确返回或抛出。
+- 单文件上限、依赖限制、命名和错误规则以仓库维护者的正式架构与编码约束为准；公开快照不包含这些内部文档。
+- 测试先保护可观察行为，再改实现；不写源码字符串检查、私有字段检查、简单转发或重复正常路径的测试。
+- 涉及作品写入、回滚或恢复时，以真实工程结果和持久事实为准，不用候选、夹具或测试通过代替真实写入验证。
 - PR：禁止把大量改动一次性提成 PR；大改动先拆成小 PR，逐个验证和提交。
 
 ## 不要提交这些内容

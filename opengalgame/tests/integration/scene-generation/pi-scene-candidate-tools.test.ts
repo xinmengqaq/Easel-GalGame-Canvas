@@ -11,15 +11,12 @@ import {
   fauxToolCall,
   type FauxProviderHandle
 } from '@earendil-works/pi-ai/providers/faux'
-import { ExecutionBudget } from '@infrastructure/ai/execution/ExecutionBudget'
-import type { AgentProgressEvent } from '@infrastructure/ai/execution/AgentProgress'
-import { PiAgentExecutor } from '@infrastructure/ai/pi/PiAgentExecutor'
-import type { PiModelRuntime } from '@infrastructure/ai/pi/PiModelFactory'
-import type { AgentStreamEvent } from '@infrastructure/ai/streaming/AgentStreamEvent'
-import {
-  SceneCandidateToolbox,
-  readSceneDraft
-} from '@infrastructure/scene-generation/pi/SceneCandidateToolbox'
+import { ExecutionBudget } from '@main/ai/execution/ExecutionBudget'
+import type { AgentProgressEvent } from '@main/ai/execution/AgentProgress'
+import { PiAgentExecutor } from '@main/ai/pi/PiAgentExecutor'
+import type { PiModelRuntime } from '@main/ai/pi/PiModelFactory'
+import type { AgentStreamEvent } from '@main/ai/streaming/AgentStreamEvent'
+import { SceneCandidateToolbox, readSceneDraft } from '@main/scenes/generation/run/pi/toolbox'
 
 const fsGate = vi.hoisted(() => ({
   readFile: undefined as ((path: string) => Promise<void>) | undefined

@@ -1,9 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import {
-  defaultStreamIdleTimeoutMs,
-  guardStreamIdle
-} from '@infrastructure/ai/models/streamIdleGuard'
+import { defaultStreamIdleTimeoutMs, guardStreamIdle } from '@main/ai/pi/streamIdleGuard'
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()

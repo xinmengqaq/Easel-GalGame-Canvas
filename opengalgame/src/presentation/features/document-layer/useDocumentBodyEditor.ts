@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
-import type { ProjectInputSourceVO } from '@application/project-files/vo/ProjectInputSourceVO'
-import type { ProjectFilesClient } from '@interfaces/project-files/client/ProjectFilesClient'
+import type { ProjectInputSourceView } from '@shared/project-files'
+import type { ProjectFilesClient } from '@client/ProjectFilesClient'
 import { DOCUMENT_BODY_CHANGED_CODE, workbenchFeedback } from '../../feedback/workbenchFeedback'
 import { failureOf, requireSuccess } from '../../feedback/failure'
 import { useWorkbenchSessionStore } from '../workbench-session/workbenchSession.store'
@@ -47,7 +47,7 @@ export function useDocumentBodyEditor(
   client: ProjectFilesClient,
   card: SessionDocumentCard,
   view: DocumentBodyView,
-  detail?: ProjectInputSourceVO
+  detail?: ProjectInputSourceView
 ): DocumentBodyEditor {
   const detailFormat =
     detail && detail.contentKind === 'text' ? detail.importInfo.format : undefined
@@ -95,8 +95,7 @@ export function useDocumentBodyEditor(
       return
     }
     const operationId = crypto.randomUUID()
-    const stillCurrent = (): boolean =>
-      useWorkbenchSessionStore.getState().projectId === projectId
+    const stillCurrent = (): boolean => useWorkbenchSessionStore.getState().projectId === projectId
     savingRef.current = true
     setSaving(true)
     setError(null)

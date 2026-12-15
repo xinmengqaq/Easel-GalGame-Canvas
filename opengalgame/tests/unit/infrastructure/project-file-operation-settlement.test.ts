@@ -1,12 +1,12 @@
+import type { ManageProjectVersioning } from '@main/project-versioning/ManageProjectVersioning'
 import { describe, expect, it } from 'vitest'
 
-import type { ProjectVersioningApplicationService } from '@application/project-versioning/services/ProjectVersioningApplicationService'
-import type { VersionSettlementVO } from '@application/project-versioning/vo/ProjectVersioningVO'
-import { LocalProjectWorkVersionGatewayImpl } from '@infrastructure/project-files/LocalProjectWorkVersionGatewayImpl'
+import type { VersionSettlementResult } from '@main/project-versioning/types'
+import { LocalProjectWorkVersionGateway } from '@main/project-files/adapters/LocalProjectWorkVersionGateway'
 
 const project = { projectId: 'project-1', location: { directory: 'D:/works/project-1' } }
 
-function gateway(settlement: VersionSettlementVO): LocalProjectWorkVersionGatewayImpl {
+function gateway(settlement: VersionSettlementResult): LocalProjectWorkVersionGateway {
   const versioning = {
     readCallerOperation: async () => ({
       projectId: project.projectId,
@@ -15,8 +15,8 @@ function gateway(settlement: VersionSettlementVO): LocalProjectWorkVersionGatewa
       operationId: 'version-op-1'
     }),
     readOperationSettlement: async () => ({ ...settlement, operationId: 'version-op-1' })
-  } as ProjectVersioningApplicationService
-  return new LocalProjectWorkVersionGatewayImpl(versioning, async () => 'catalog-v1')
+  } as ManageProjectVersioning
+  return new LocalProjectWorkVersionGateway(versioning, async () => 'catalog-v1')
 }
 
 describe('工程文件操作事实', () => {

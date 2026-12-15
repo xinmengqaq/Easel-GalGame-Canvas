@@ -2,10 +2,10 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
 
-import { estimateTokens } from '@infrastructure/ai/context/contextBudget'
-import { FilePromptLoader } from '@infrastructure/ai/prompts/FilePromptLoader'
-import { FileSkillLoader } from '@infrastructure/ai/skills/FileSkillLoader'
-import { composeSystemPrompt } from '@infrastructure/scene-generation/pi/PiSceneGenerationSupport'
+import { estimateTokens } from '@main/ai/context/contextBudget'
+import { FilePromptLoader } from '@main/ai/prompts/FilePromptLoader'
+import { FileSkillLoader } from '@main/ai/skills/FileSkillLoader'
+import { composeSystemPrompt } from '@main/scenes/generation/run/pi/support'
 
 const opengalgameRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
 

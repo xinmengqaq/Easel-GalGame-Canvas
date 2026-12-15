@@ -1,4 +1,4 @@
-import type { AjaxResult } from '@common/contracts/AjaxResult'
+import type { AjaxResult } from '@shared/result'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes, errorMessages } from '@common/errors/ErrorCodes'
 

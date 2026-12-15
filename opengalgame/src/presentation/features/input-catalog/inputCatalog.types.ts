@@ -1,13 +1,12 @@
-import type { DragEvent } from 'react'
+import type {
+  DragEvent } from 'react'
 
 import type {
-  ProjectFolderDeletionPlanVO,
-  ProjectFolderVO
-} from '@application/project-files/vo/ProjectInputCatalogVO'
-import type {
+  ProjectFolderDeletionPlan,
+  ProjectFolderView,
   ProjectFileAssetKind,
-  ProjectInputSourceSummaryVO
-} from '@application/project-files/vo/ProjectInputSourceVO'
+  ProjectInputSourceSummaryView
+} from '@shared/project-files'
 import type { FailureState } from '../../feedback/failure'
 import type { ImportedSourceAction } from '../workbench-session/workbenchActionObservers'
 import type { WorkspaceLoadStatus } from '../workbench-session/workbenchSession.types'
@@ -49,17 +48,17 @@ export type CatalogNameDialog =
   | null
 
 export type CatalogTreeEntry =
-  | { kind: 'folder'; folder: ProjectFolderVO; path: string }
-  | { kind: 'source'; source: ProjectInputSourceSummaryVO; path: string }
+  | { kind: 'folder'; folder: ProjectFolderView; path: string }
+  | { kind: 'source'; source: ProjectInputSourceSummaryView; path: string }
 
 export interface UseInputCatalog {
   query: string
   group: CatalogGroup
   type: CatalogTypeFilter
-  folders: readonly ProjectFolderVO[]
-  sources: readonly ProjectInputSourceSummaryVO[]
+  folders: readonly ProjectFolderView[]
+  sources: readonly ProjectInputSourceSummaryView[]
   currentFolderId: CatalogFolderId
-  breadcrumbs: readonly ProjectFolderVO[]
+  breadcrumbs: readonly ProjectFolderView[]
   entries: CatalogTreeEntry[]
   searching: boolean
   status: WorkspaceLoadStatus
@@ -69,8 +68,8 @@ export interface UseInputCatalog {
   menu: CatalogMenuState
   nameDialog: CatalogNameDialog
   createChooserOpen: boolean
-  deleteTarget: ProjectInputSourceSummaryVO | null
-  folderDeletionPlan: ProjectFolderDeletionPlanVO | null
+  deleteTarget: ProjectInputSourceSummaryView | null
+  folderDeletionPlan: ProjectFolderDeletionPlan | null
   clipboard: CatalogClipboard | null
   pasteEnabled: boolean
   clearClipboard: () => void
@@ -78,10 +77,10 @@ export interface UseInputCatalog {
   setGroup: (value: CatalogGroup) => void
   setType: (value: CatalogTypeFilter) => void
   openFolder: (folderId: CatalogFolderId) => void
-  beginSourceDrag: (event: DragEvent, source: ProjectInputSourceSummaryVO) => boolean
+  beginSourceDrag: (event: DragEvent, source: ProjectInputSourceSummaryView) => boolean
   openFileMenu: (
     event: { clientX: number; clientY: number },
-    source: ProjectInputSourceSummaryVO
+    source: ProjectInputSourceSummaryView
   ) => void
   openFolderMenu: (event: { clientX: number; clientY: number }, folderId: string) => void
   openBlankMenu: (event: { clientX: number; clientY: number }) => void

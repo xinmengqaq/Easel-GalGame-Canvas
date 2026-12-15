@@ -8,11 +8,11 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
-import type { SceneGenerationRepairSource } from '@application/scene-generation/vo/SceneGenerationVO'
-import { AiProjectFileSystemImpl } from '@infrastructure/ai/filesystem/AiProjectFileSystemImpl'
-import { WebGalSceneGenerationWorkspaceGatewayImpl } from '@infrastructure/scene-generation/artifacts/WebGalSceneGenerationWorkspaceGatewayImpl'
-import { readCommitFiles } from '@infrastructure/git/objects/gitTree'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
+import type { SceneGenerationRepairSource } from '@shared/sceneGenerationView'
+import { AiProjectFileSystem } from '@infrastructure/ai/AiProjectFileSystem'
+import { WebGalSceneGenerationWorkspaceGateway } from '@main/scenes/generation/run/workspace'
+import { readCommitFiles } from '@main/git/gitTree'
 
 const roots: string[] = []
 
@@ -29,8 +29,8 @@ const SCRIPT = 'changeBg:station.svg;\n林:末班车快到了。;\nend;'
 type Fixture = {
   root: string
   projectRoot: string
-  files: AiProjectFileSystemImpl
-  gateway: WebGalSceneGenerationWorkspaceGatewayImpl
+  files: AiProjectFileSystem
+  gateway: WebGalSceneGenerationWorkspaceGateway
   source: SceneGenerationRepairSource
   sourceRevision: string
   sourceFiles: Array<{ relativePath: string; bytes: Uint8Array }>
@@ -41,8 +41,8 @@ async function sourceFixture(): Promise<Fixture> {
   roots.push(root)
   const projectRoot = join(root, 'project')
   await mkdir(projectRoot, { recursive: true })
-  const files = new AiProjectFileSystemImpl(root)
-  const gateway = new WebGalSceneGenerationWorkspaceGatewayImpl(files)
+  const files = new AiProjectFileSystem(root)
+  const gateway = new WebGalSceneGenerationWorkspaceGateway(files)
   const sourceWorkspace = await files.createWorkspace({
     projectId: 'project-repair',
     threadId: 'thread-source',
@@ -52,10 +52,7 @@ async function sourceFixture(): Promise<Fixture> {
   })
   await files.writeFile(sourceWorkspace, ENTRY, Buffer.from(SCRIPT, 'utf8'))
   const { revisionId } = await files.saveRevision(sourceWorkspace)
-  const sourceFiles = await readCommitFiles(
-    { gitdir: sourceWorkspace.revisionGitDir },
-    revisionId
-  )
+  const sourceFiles = await readCommitFiles({ gitdir: sourceWorkspace.revisionGitDir }, revisionId)
   return {
     root,
     projectRoot,
@@ -111,8 +108,8 @@ it('[P5] 已发布修复输入在重开后复用同一修订，不重复建目�
   expect(await entryOf(first.rootDirectory)).toBe(SCRIPT)
 
   // 模拟重开：新文件系统与网关实例，只依赖持久修订、工作区引用和真实字节。
-  const reopenedFiles = new AiProjectFileSystemImpl(fixture.root)
-  const reopened = new WebGalSceneGenerationWorkspaceGatewayImpl(reopenedFiles)
+  const reopenedFiles = new AiProjectFileSystem(fixture.root)
+  const reopened = new WebGalSceneGenerationWorkspaceGateway(reopenedFiles)
   const create = vi.spyOn(reopenedFiles, 'createWorkspace')
   const discard = vi.spyOn(reopenedFiles, 'discardWorkspace')
   const proven = await reopened.proveRepairInput(execution, fixture.source)
@@ -169,9 +166,9 @@ it('[P5] 既有工作区与来源草稿不一致：保留现场并拒绝，不�
   vi.spyOn(files, 'createWorkspace')
   vi.spyOn(files, 'discardWorkspace')
 
-  await expect(
-    fixture.gateway.materializeRepairInput(execution, fixture.source)
-  ).rejects.toThrow('已保留现场待核对')
+  await expect(fixture.gateway.materializeRepairInput(execution, fixture.source)).rejects.toThrow(
+    '已保留现场待核对'
+  )
   expect(files.createWorkspace).not.toHaveBeenCalled()
   expect(files.discardWorkspace).not.toHaveBeenCalled()
   expect(await entryOf(partial.rootDirectory)).toBe(wrong)
@@ -191,8 +188,8 @@ it('[P5] 输入修订已持久化但工作区丢失：只从不可变修订恢�
   })
   await rm(first.rootDirectory, { recursive: true, force: true })
 
-  const reopenedFiles = new AiProjectFileSystemImpl(fixture.root)
-  const reopened = new WebGalSceneGenerationWorkspaceGatewayImpl(reopenedFiles)
+  const reopenedFiles = new AiProjectFileSystem(fixture.root)
+  const reopened = new WebGalSceneGenerationWorkspaceGateway(reopenedFiles)
   const create = vi.spyOn(reopenedFiles, 'createWorkspace')
   const discard = vi.spyOn(reopenedFiles, 'discardWorkspace')
   const restored = await reopened.materializeRepairInput(pinned, fixture.source)
@@ -216,9 +213,9 @@ it('[P5] 未完成草稿不能借“工作区已存在”跳过来源校验', as
   })
   await mkdir(join(partial.rootDirectory, 'game'), { recursive: true })
   await writeFile(join(partial.rootDirectory, 'game/extra.txt'), 'not from source\n', 'utf8')
-  await expect(
-    fixture.gateway.materializeRepairInput(execution, fixture.source)
-  ).rejects.toThrow('已保留现场待核对')
+  await expect(fixture.gateway.materializeRepairInput(execution, fixture.source)).rejects.toThrow(
+    '已保留现场待核对'
+  )
   expect(await readFile(join(partial.rootDirectory, 'game/extra.txt'), 'utf8')).toBe(
     'not from source\n'
   )

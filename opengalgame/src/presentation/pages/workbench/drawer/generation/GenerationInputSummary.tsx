@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import { useId, type ReactElement } from 'react'
 
-import type { SceneGenerationRenderStatusVO } from '@application/scene-generation/vo/SceneGenerationRenderVO'
+import type { SceneGenerationRenderStatus } from '@shared/sceneGenerationRender'
 import { Popover, PopoverContent, PopoverTrigger } from '@presentation/components/ui/popover'
 import { ContentKindIcon } from '@presentation/features/workbench-session/ContentKindIcon'
 import { presetLabelOf } from '@presentation/features/workbench-session/webgalPreset'
@@ -515,7 +515,7 @@ function MissingPurposeNotice({
 }
 
 export interface GenerationInputSummaryViewProps {
-  status: SceneGenerationRenderStatusVO | null
+  status: SceneGenerationRenderStatus | null
   cards: readonly SessionCard[]
   loading?: boolean
   loadError?: string | null
@@ -625,7 +625,7 @@ export type GenerationInputSummaryCount = InputSummaryEntry & {
 }
 
 function entriesOf(
-  status: SceneGenerationRenderStatusVO | null,
+  status: SceneGenerationRenderStatus | null,
   cards: readonly SessionCard[]
 ): readonly GenerationInputSummaryCount[] {
   if (status !== null) {
@@ -688,7 +688,7 @@ export function GenerationInputSummaryPopover({
 }
 
 export interface GenerationInputSummaryBarProps {
-  status: SceneGenerationRenderStatusVO | null
+  status: SceneGenerationRenderStatus | null
   cards: readonly SessionCard[]
   open: boolean
   onOpenChange: (open: boolean) => void

@@ -1,62 +1,68 @@
-import type { SceneGenerationMemoryService } from '@application/scene-generation/services/SceneGenerationMemoryService'
-import type { SceneGenerationCandidateEditService } from '@application/scene-generation/services/SceneGenerationCandidateEditService'
-import type { SceneGenerationHistoryQueryService } from '@application/scene-generation/services/SceneGenerationHistoryQueryService'
-import type { SceneGenerationStatusQueryService } from '@application/scene-generation/services/SceneGenerationStatusQueryService'
-import type { SceneGenerationApplicationService } from '@application/scene-generation/services/SceneGenerationApplicationService'
 import {
   SceneGenerationCoordinator,
   type SceneGenerationDependencies,
   type SceneGenerationDispatchIdentity
-} from '@application/scene-generation/services/impl/SceneGenerationCoordinator'
-import { RunSceneGeneration } from '@application/scene-generation/services/impl/RunSceneGeneration'
-import { ControlSceneGeneration } from '@application/scene-generation/services/impl/ControlSceneGeneration'
-import { ClearSceneGenerationMemory } from '@application/scene-generation/services/impl/ClearSceneGenerationMemory'
-import { EditSceneGenerationCandidate } from '@application/scene-generation/services/impl/EditSceneGenerationCandidate'
-import { QuerySceneGenerationHistory } from '@application/scene-generation/services/impl/QuerySceneGenerationHistory'
-import { QuerySceneGenerationStatus } from '@application/scene-generation/services/impl/QuerySceneGenerationStatus'
-import type { SceneGenerationWorkspaceGateway } from '@application/scene-generation/ports/SceneGenerationWorkspaceGateway'
+} from '@main/scenes/generation/run/coordinator'
+import { RunSceneGeneration } from '@main/scenes/generation/run/application'
+import { ControlSceneGeneration } from '@main/scenes/generation/interaction/control'
+import { ClearSceneGenerationMemory } from '@main/scenes/generation/query/memory'
+import { EditSceneGenerationCandidate } from '@main/scenes/generation/interaction/candidateEdit'
+import { QuerySceneGenerationHistory } from '@main/scenes/generation/query/history'
+import { QuerySceneGenerationStatus } from '@main/scenes/generation/query/status'
 import type {
+  SceneGenerationWorkspaceGateway,
   ForkSourceEvidence,
   ForkSourceVerification,
-  SceneGenerationForkSourceEvidence
-} from '@application/scene-generation/ports/SceneGenerationForkSourceEvidence'
+  SceneGenerationForkSourceEvidence,
+  SceneGenerationMemoryGateway,
+  SceneGenerationHistoryReader,
+  SceneGenerationSceneHistoryReader,
+  SceneArtifactGateway,
+  SceneGenerationWorkflow,
+  SceneInputGateway,
+  SceneVersionGateway
+} from '@main/scenes/generation/contracts'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import { SceneGenerationDomainServiceImpl } from '@domain/scene-generation/services/impl/SceneGenerationDomainServiceImpl'
-import type { SceneGenerationDomainService } from '@domain/scene-generation/services/SceneGenerationDomainService'
-import type { SceneGenerationMemoryGateway } from '@application/scene-generation/ports/SceneGenerationMemoryGateway'
-import type { SceneGenerationHistoryReader } from '@application/scene-generation/ports/SceneGenerationHistoryReader'
-import type { SceneGenerationSceneHistoryReader } from '@application/scene-generation/ports/SceneGenerationSceneHistoryReader'
+import { SceneGenerationDomain } from '@main/scenes/generation/run/domain'
 import { vi, type Mocked } from 'vitest'
 import { createHash } from 'node:crypto'
 
-import type { GenerateSceneDTO } from '@application/scene-generation/dto/SceneGenerationDTO'
+import type { GenerateScene } from '@shared/sceneGenerationRequest'
 import type {
   SceneGenerationCandidate,
-  SceneGenerationCheckpoint,
   SceneGenerationCommitState,
   SceneGenerationExecution,
   SceneGenerationRuntime,
   SceneGenerationWorkflowOutcome
-} from '@application/scene-generation/models/SceneGenerationExecution'
-import type { SceneArtifactGateway } from '@application/scene-generation/ports/SceneArtifactGateway'
-import type { SceneGenerationWorkflow } from '@application/scene-generation/ports/SceneGenerationWorkflow'
+} from '@main/scenes/generation/state'
 import {
   isPiReviewCheckpointId,
   piReviewCheckpointId
-} from '@infrastructure/scene-generation/workflow/piReviewCheckpoint'
-import type { SceneInputGateway } from '@application/scene-generation/ports/SceneInputGateway'
-import type { SceneVersionGateway } from '@application/scene-generation/ports/SceneVersionGateway'
-import type { SceneGenerationProgressVO } from '@application/scene-generation/vo/SceneGenerationVO'
-import { phaseOf } from '@application/scene-generation/mapping/SceneGenerationStateProjection'
+} from '@main/scenes/generation/run/pi/reviewCheckpoint'
+import type { SceneGenerationProgress } from '@shared/sceneGenerationView'
+import { phaseOf } from '@main/scenes/generation/query/stateProjection'
 
-type TestServices = SceneGenerationApplicationService &
-  SceneGenerationStatusQueryService &
-  SceneGenerationHistoryQueryService &
-  SceneGenerationCandidateEditService &
-  SceneGenerationMemoryService
+type TestServices = Pick<
+  RunSceneGeneration,
+  | 'generateScene'
+  | 'cancelSceneGeneration'
+  | 'replySceneGenerationInteraction'
+  | 'resumeSceneGeneration'
+  | 'forkSceneGeneration'
+> &
+  Pick<QuerySceneGenerationStatus, 'getSceneGenerationStatus'> &
+  Pick<
+    QuerySceneGenerationHistory,
+    | 'listSceneGenerationHistory'
+    | 'readSceneGenerationCheckpoint'
+    | 'readSceneGenerationHistoryDetail'
+    | 'listSceneGenerationHistoryForScene'
+  > &
+  Pick<EditSceneGenerationCandidate, 'editSceneGenerationCandidate'> &
+  Pick<ClearSceneGenerationMemory, 'clearSceneGenerationMemory'>
 
-export const generationRequest: GenerateSceneDTO = {
+export const generationRequest: GenerateScene = {
   projectId: 'project-1',
   sceneId: 'scene-1',
   operationId: 'operation-1',
@@ -111,7 +117,7 @@ export interface SceneGenerationTestFixture {
   commits: Map<string, SceneGenerationCommitState>
   jobs: (() => Promise<void>)[]
   dispatches: SceneGenerationDispatchIdentity[]
-  progress: SceneGenerationProgressVO[]
+  progress: SceneGenerationProgress[]
   candidate: SceneGenerationCandidate
   ready: SceneGenerationWorkflowOutcome
   advanceTime: (milliseconds: number) => void
@@ -170,7 +176,10 @@ function createStatefulForkSourceEvidence(): SceneGenerationForkSourceEvidence {
           msg: '来源候选修订与分叉记录不一致'
         })
       const inputSnapshotDigest = digestOf(checkpoint.execution.inputSnapshot)
-      if (!execution.forkRequest.inputChanges && digestOf(execution.inputSnapshot) !== inputSnapshotDigest)
+      if (
+        !execution.forkRequest.inputChanges &&
+        digestOf(execution.inputSnapshot) !== inputSnapshotDigest
+      )
         throw new AppException({
           code: ErrorCodes.operationConflict,
           msg: '分叉输入与来源输入不一致'
@@ -215,8 +224,7 @@ function createStatefulForkSourceEvidence(): SceneGenerationForkSourceEvidence {
     },
     async verify(execution, revisionId): Promise<ForkSourceVerification> {
       const evidence = records.get(execution.operationId)
-      if (evidence === undefined)
-        return { ok: false, reason: '分叉来源证据缺失，已保留现场待核对' }
+      if (evidence === undefined) return { ok: false, reason: '分叉来源证据缺失，已保留现场待核对' }
       const fork = execution.fork
       if (
         !fork ||
@@ -237,13 +245,13 @@ function createStatefulForkSourceEvidence(): SceneGenerationForkSourceEvidence {
 }
 
 export function createSceneGenerationFixture(
-  domain: SceneGenerationDomainService = new SceneGenerationDomainServiceImpl()
+  domain: SceneGenerationDomain = new SceneGenerationDomain()
 ): SceneGenerationTestFixture {
   const executions = new Map<string, SceneGenerationExecution>()
   const commits = new Map<string, SceneGenerationCommitState>()
   const jobs: (() => Promise<void>)[] = []
   const dispatches: SceneGenerationDispatchIdentity[] = []
-  const progress: SceneGenerationProgressVO[] = []
+  const progress: SceneGenerationProgress[] = []
   let nextIdentity = 0
   let currentTime = 1000
   const candidate: SceneGenerationCandidate = {
@@ -577,7 +585,7 @@ export function createSceneGenerationFixture(
       jobs.push(job)
       dispatches.push(identity)
     },
-    publishProgress: (event: SceneGenerationProgressVO): void => {
+    publishProgress: (event: SceneGenerationProgress): void => {
       progress.push(event)
     }
   }

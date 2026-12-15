@@ -12,7 +12,7 @@ import { HomeVisual } from './HomeVisual'
 import { useHomeMotion } from './useHomeMotion'
 import type { AppUpdateFlow } from '../../features/app-update/useAppUpdate'
 import type { SettingsSectionId } from '../../features/settings/settingsNavigation'
-import type { ProjectClient } from '@interfaces/client/ProjectClient'
+import type { ProjectClient } from '@client/ProjectClient'
 
 interface HomePageProps {
   projectClient: ProjectClient

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { ExecutionBudget } from '@infrastructure/ai/execution/ExecutionBudget'
+import { ExecutionBudget } from '@main/ai/execution/ExecutionBudget'
 import {
   beginReadLedger,
   candidateReadFacts,
   noteCandidateRead,
   readLedgerBlock
-} from '@infrastructure/ai/execution/ReadLedger'
+} from '@main/ai/execution/ReadLedger'
 
 function budget(): ExecutionBudget {
   return new ExecutionBudget({ modelAttempts: 8, toolCalls: 8, activeMs: 900000 })
@@ -25,13 +25,25 @@ describe('候选回读账本', () => {
     beginReadLedger(current)
 
     expect(
-      noteCandidateRead(current, { path: 'note.txt', start: 0, end: 10, version: 'v1' }, '0123456789')
+      noteCandidateRead(
+        current,
+        { path: 'note.txt', start: 0, end: 10, version: 'v1' },
+        '0123456789'
+      )
     ).toBe('first')
     expect(
-      noteCandidateRead(current, { path: 'note.txt', start: 0, end: 10, version: 'v1' }, '0123456789')
+      noteCandidateRead(
+        current,
+        { path: 'note.txt', start: 0, end: 10, version: 'v1' },
+        '0123456789'
+      )
     ).toBe('unchanged')
     expect(
-      noteCandidateRead(current, { path: 'note.txt', start: 0, end: 10, version: 'v2' }, 'abcdefghij')
+      noteCandidateRead(
+        current,
+        { path: 'note.txt', start: 0, end: 10, version: 'v2' },
+        'abcdefghij'
+      )
     ).toBe('changed')
 
     const changed = candidateReadFacts(current)
@@ -41,14 +53,22 @@ describe('候选回读账本', () => {
     const changedDigest = changed[0]?.digest
 
     expect(
-      noteCandidateRead(current, { path: 'note.txt', start: 0, end: 10, version: 'v2' }, 'ABCDEFGHIJ')
+      noteCandidateRead(
+        current,
+        { path: 'note.txt', start: 0, end: 10, version: 'v2' },
+        'ABCDEFGHIJ'
+      )
     ).toBe('changed')
     expect(candidateReadFacts(current)[0]?.digest).not.toBe(changedDigest)
 
     beginReadLedger(current)
     expect(candidateReadFacts(current)).toHaveLength(0)
     expect(
-      noteCandidateRead(current, { path: 'note.txt', start: 0, end: 10, version: 'v1' }, '0123456789')
+      noteCandidateRead(
+        current,
+        { path: 'note.txt', start: 0, end: 10, version: 'v1' },
+        '0123456789'
+      )
     ).toBe('first')
   })
 
@@ -62,11 +82,7 @@ describe('候选回读账本', () => {
         `content-${index}`
       )
     }
-    noteCandidateRead(
-      current,
-      { path: 'note.txt', start: 60, end: 70, version: 'v1' },
-      'content-6'
-    )
+    noteCandidateRead(current, { path: 'note.txt', start: 60, end: 70, version: 'v1' }, 'content-6')
 
     const lines = readLedgerBlock(current).split('\n')
     expect(lines).toHaveLength(5)

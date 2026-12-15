@@ -1,6 +1,6 @@
 import { toast } from 'sonner'
 
-import type { SceneCanvasClient } from '@interfaces/scene-canvas/client/SceneCanvasClient'
+import type { SceneCanvasClient } from '@client/SceneCanvasClient'
 import { failureOf, requireSuccess } from '../../feedback/failure'
 import type { WorkbenchActionScope } from './workbenchActionObservers'
 import { promptReferenceFailureOf } from './promptReferences'
@@ -66,7 +66,11 @@ export function createWorkbenchPromptEdits(deps: WorkbenchPromptEditDeps): Workb
       const state = store.getState()
       const card = state.cards.find((item) => item.cardId === cardId)
       if (!card || card.kind !== 'prompt') return
-      if (state.projectId.length === 0 || state.sceneId.length === 0 || state.canvasId.length === 0) {
+      if (
+        state.projectId.length === 0 ||
+        state.sceneId.length === 0 ||
+        state.canvasId.length === 0
+      ) {
         return
       }
       const body = card.body

@@ -1,7 +1,10 @@
-import { useEffect, type ReactElement } from 'react'
+import {
+  useEffect,
+  type ReactElement } from 'react'
 
-import type { ProjectFolderDeletionPlanVO } from '@application/project-files/vo/ProjectInputCatalogVO'
-import type { ProjectInputSourceSummaryVO } from '@application/project-files/vo/ProjectInputSourceVO'
+import type { ProjectFolderDeletionPlan,
+  ProjectInputSourceSummaryView
+} from '@shared/project-files'
 import { Button } from '../../components/Button'
 import { DangerAction } from '../../components/DangerAction'
 import { Dialog } from '../../components/Dialog'
@@ -167,7 +170,7 @@ export function CatalogCreateDialog({
 }
 
 interface DeleteFileDialogProps {
-  target: ProjectInputSourceSummaryVO | null
+  target: ProjectInputSourceSummaryView | null
   busy: boolean
   onCancel: () => void
   onConfirm: () => void
@@ -224,7 +227,7 @@ export function CatalogDeleteFileDialog({
 }
 
 interface DeleteFolderDialogProps {
-  plan: ProjectFolderDeletionPlanVO | null
+  plan: ProjectFolderDeletionPlan | null
   busy: boolean
   onCancel: () => void
   onConfirm: () => void

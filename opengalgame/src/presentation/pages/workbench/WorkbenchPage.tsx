@@ -3,15 +3,15 @@ import { clsx } from 'clsx'
 import { Clapperboard, Package } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 
-import type { SceneGenerationRenderStatusVO } from '@application/scene-generation/vo/SceneGenerationRenderVO'
-import type { ProjectClient } from '@interfaces/client/ProjectClient'
-import type { ProjectFilesClient } from '@interfaces/project-files/client/ProjectFilesClient'
-import type { ProjectVersioningClient } from '@interfaces/project-versioning/client/ProjectVersioningClient'
-import type { SceneCanvasClient } from '@interfaces/scene-canvas/client/SceneCanvasClient'
-import type { SceneExportClient } from '@interfaces/scene-export/client/SceneExportClient'
-import type { SceneGenerationClient } from '@interfaces/scene-generation/client/SceneGenerationClient'
-import type { ScenePreviewClient } from '@interfaces/scene-preview/client/ScenePreviewClient'
-import type { SystemPathClient } from '@interfaces/system-path/client/SystemPathClient'
+import type { SceneGenerationRenderStatus } from '@shared/sceneGenerationRender'
+import type { ProjectClient } from '@client/ProjectClient'
+import type { ProjectFilesClient } from '@client/ProjectFilesClient'
+import type { ProjectVersioningClient } from '@client/ProjectVersioningClient'
+import type { SceneCanvasClient } from '@client/SceneCanvasClient'
+import type { SceneExportClient } from '@client/SceneExportClient'
+import type { SceneGenerationClient } from '@client/SceneGenerationClient'
+import type { ScenePreviewClient } from '@client/ScenePreviewClient'
+import type { SystemPathClient } from '@client/SystemPathClient'
 import { DocumentLayer } from '../../features/document-layer/DocumentLayer'
 import { InputCatalogPanel } from '../../features/input-catalog/InputCatalogPanel'
 import type { UseInputCatalog } from '../../features/input-catalog/inputCatalog.types'
@@ -71,7 +71,7 @@ import styles from './WorkbenchPage.module.css'
 
 const COMPACT_ACTIONS_WIDTH = 1180
 
-function drawerToneOf(status: SceneGenerationRenderStatusVO | null): DrawerTabTone | null {
+function drawerToneOf(status: SceneGenerationRenderStatus | null): DrawerTabTone | null {
   if (status === null) return null
   if (status.failure?.unverified === true) return 'pendingVerification'
   switch (generationPhaseOf(status)) {

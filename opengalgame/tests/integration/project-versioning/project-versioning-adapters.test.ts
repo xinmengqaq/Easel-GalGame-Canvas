@@ -2,24 +2,31 @@ import * as fs from 'node:fs'
 import { mkdtemp, mkdir, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as git from 'isomorphic-git'
 
-import { ManageProjectVersioning } from '@application/project-versioning/services/impl/ManageProjectVersioning'
-import type { VersionContentGateway } from '@application/project-versioning/ports/VersionContentGateway'
-import { createProjectServices } from '@bootstrap/projects'
-import { AiProjectFileSystemImpl } from '@infrastructure/ai/filesystem/AiProjectFileSystemImpl'
-import { readRetainedBlob } from '@infrastructure/project-versioning/FileVersionContentGateway'
-import { resolveProjectWorkRoot } from '@infrastructure/project-versioning/projectWorkRoot'
+import { ManageProjectVersioning } from '@main/project-versioning/ManageProjectVersioning'
+import type {
+  VersionContentGateway,
+  VersionOperationRecordReadPort
+} from '@main/project-versioning/contracts'
+import type { PreparedVersionOperation } from '@main/project-versioning/types'
+import { createProjectServices } from '@main/projects/create'
+import { AiProjectFileSystem } from '@infrastructure/ai/AiProjectFileSystem'
+import { FileVersionOperationRecordGateway } from '@main/project-versioning/records/FileVersionOperationRecordGateway'
+import { listCallerIntentsAt } from '@main/project-versioning/records/callerLinks'
+import { readVersionOperation } from '@main/project-versioning/records/operationRecords'
+import { readRetainedBlob } from '@main/project-versioning/content'
+import { resolveProjectWorkRoot } from '@main/projects/projectWorkRoot'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import { ProjectVersioningErrorCodes } from '@domain/project-versioning/errors/ProjectVersioningErrorCodes'
+import { ProjectVersioningErrorCodes } from '@common/errors/ProjectVersioningErrorCodes'
 import { realGitEffects, type GitEffects } from '@infrastructure/git/gitEffects'
-import { readStageOids } from '@infrastructure/git/repository/WorkBaseline'
-import { repairPublishedMetadata } from '@infrastructure/git/transaction/LimitedCommit'
-import { assessOperation } from '@infrastructure/git/transaction/OperationQuery'
-import { LocalProjectWorkVersionGatewayImpl } from '@infrastructure/project-files/LocalProjectWorkVersionGatewayImpl'
-import { GitVersionTransactionGateway } from '@infrastructure/project-versioning/GitVersionTransactionGateway'
+import { readStageOids } from '@main/git/workBaseline'
+import { repairPublishedMetadata } from '@main/git/commitRecovery'
+import { assessOperation } from '@main/git/operationQuery'
+import { LocalProjectWorkVersionGateway } from '@main/project-files/adapters/LocalProjectWorkVersionGateway'
+import { GitVersionTransactionGateway } from '@main/project-versioning/transaction/GitVersionTransactionGateway'
 import { createProjectVersioningGateways } from '@infrastructure/project-versioning/createProjectVersioningGateways'
 import { writeProjectRegistrations } from '@infrastructure/projects/projectRegistrations'
 
@@ -240,6 +247,37 @@ describe('版本基础设施适配', () => {
     expect(visible.entries[0]).toMatchObject({ historyId: 'hist-1', state: '已回退' })
   })
 
+  it('工作区先写入新内容时，回退恢复到前向提交基线而不是已写入内容', async () => {
+    const world = await seededProject('原始')
+    const versioning = serviceFor(world.userDirectory, ['op-prewritten', 'hist-prewritten'])
+    const prepared = await versioning.prepareOperation({
+      projectId: 'project-1',
+      sourceModule: 'scene-canvas',
+      targets: [{ kind: 'scene', id: 'scene-1' }],
+      changePaths: ['story.txt'],
+      watchedPaths: []
+    })
+    await writeFile(join(world.projectRoot, 'story.txt'), '工作区已写')
+    const committed = await commitStory(
+      versioning,
+      'op-prewritten',
+      prepared.baselineRef,
+      '工作区已写'
+    )
+    expect(committed.state).toBe('已提交')
+    await expect(readFile(join(world.projectRoot, 'story.txt'), 'utf8')).resolves.toBe('工作区已写')
+
+    const rolled = await versioning.rollbackOperation({
+      projectId: 'project-1',
+      operationId: 'op-prewritten'
+    })
+    expect(rolled.state).toBe('已回退')
+    await expect(readFile(join(world.projectRoot, 'story.txt'), 'utf8')).resolves.toBe('原始')
+    await expect(
+      versioning.readOperationSettlement({ projectId: 'project-1', operationId: 'op-prewritten' })
+    ).resolves.toMatchObject({ state: '已回退' })
+  })
+
   it('项目文件显式回退先完整备份，只恢复记录路径', async () => {
     const world = await seededProject('原始')
     const operationId = 'op-rollback-backup'
@@ -278,13 +316,62 @@ describe('版本基础设施适配', () => {
     ).resolves.toMatchObject({ state: '已回退' })
   })
 
+  it('回退只恢复本操作路径，无关未提交修改和暂存条目保持原样', async () => {
+    const world = await seededProject('原始')
+    const baselineStage = await readStageOids(world.projectRoot, ['story.txt', 'watch.txt'])
+    const operationId = 'op-rollback-preserve-unrelated'
+    const versioning = serviceFor(world.userDirectory, [
+      operationId,
+      'hist-rollback-preserve-unrelated'
+    ])
+    await commitProjectFile(versioning, operationId, '新章节')
+    await writeFile(join(world.projectRoot, 'watch.txt'), '无关未提交修改')
+    await writeFile(join(world.projectRoot, 'staged-unrelated.txt'), '暂存旁路')
+    await git.add({ fs, dir: world.projectRoot, filepath: 'staged-unrelated.txt' })
+    const before = await readStageOids(world.projectRoot, [
+      'story.txt',
+      'watch.txt',
+      'staged-unrelated.txt'
+    ])
+
+    const rolled = await versioning.rollbackOperation({ projectId: 'project-1', operationId })
+    expect(rolled.state).toBe('已回退')
+    await expect(readFile(join(world.projectRoot, 'story.txt'), 'utf8')).resolves.toBe('原始')
+    await expect(readFile(join(world.projectRoot, 'watch.txt'), 'utf8')).resolves.toBe(
+      '无关未提交修改'
+    )
+    await expect(readFile(join(world.projectRoot, 'staged-unrelated.txt'), 'utf8')).resolves.toBe(
+      '暂存旁路'
+    )
+    const after = await readStageOids(world.projectRoot, [
+      'story.txt',
+      'watch.txt',
+      'staged-unrelated.txt'
+    ])
+    expect(after.get('story.txt')).toBe(baselineStage.get('story.txt'))
+    expect(after.get('watch.txt')).toBe(before.get('watch.txt'))
+    expect(after.get('staged-unrelated.txt')).toBe(before.get('staged-unrelated.txt'))
+    expect(await committedPaths(world.projectRoot, rolled.revisionRef)).toEqual(['story.txt'])
+    expect((await git.log({ fs, dir: world.projectRoot })).length).toBe(3)
+
+    const again = await versioning.rollbackOperation({ projectId: 'project-1', operationId })
+    expect(again).toMatchObject({ state: '已回退', revisionRef: rolled.revisionRef })
+    expect((await git.log({ fs, dir: world.projectRoot })).length).toBe(3)
+    await expect(readFile(join(world.projectRoot, 'watch.txt'), 'utf8')).resolves.toBe(
+      '无关未提交修改'
+    )
+    expect(
+      (await readStageOids(world.projectRoot, ['staged-unrelated.txt'])).get('staged-unrelated.txt')
+    ).toBe(before.get('staged-unrelated.txt'))
+  })
+
   it('回退父基于后续已提交修改时允许备份回退并保留无关提交/暂存', async () => {
     const world = await seededProject('原始')
     const operationId = 'op-rollback-successor-parent'
-    const versioning = serviceFor(
-      world.userDirectory,
-      [operationId, 'hist-rollback-successor-parent']
-    )
+    const versioning = serviceFor(world.userDirectory, [
+      operationId,
+      'hist-rollback-successor-parent'
+    ])
     await commitProjectFile(versioning, operationId, '新章节')
     const record = JSON.parse(
       await readFile(operationRecordPath(world.projectRoot, operationId), 'utf8')
@@ -327,9 +414,9 @@ describe('版本基础设施适配', () => {
     )
     expect((await git.log({ fs, dir: world.projectRoot })).length).toBe(4)
     expect(record.forwardCommitId).not.toBe(successor)
-    await expect(
-      assessOperation(world.projectRoot, operationId)
-    ).resolves.toMatchObject({ state: 'rolledBack' })
+    await expect(assessOperation(world.projectRoot, operationId)).resolves.toMatchObject({
+      state: 'rolledBack'
+    })
 
     const restarted = serviceFor(world.userDirectory, [])
     await restarted.recoverProject('project-1', 'project-files')
@@ -342,10 +429,10 @@ describe('版本基础设施适配', () => {
   it('回退提交内容、身份或父祖先不符时硬错误且不写阶段结算', async () => {
     const world = await seededProject('原始')
     const operationId = 'op-rollback-proof-conflict'
-    const versioning = serviceFor(
-      world.userDirectory,
-      [operationId, 'hist-rollback-proof-conflict']
-    )
+    const versioning = serviceFor(world.userDirectory, [
+      operationId,
+      'hist-rollback-proof-conflict'
+    ])
     await commitProjectFile(versioning, operationId, '新章节')
     const recordPath = operationRecordPath(world.projectRoot, operationId)
     const baseRecord = JSON.parse(await readFile(recordPath, 'utf8')) as Record<string, unknown>
@@ -546,10 +633,7 @@ describe('版本基础设施适配', () => {
     ) as Record<string, unknown>
     missing.phase = 'published'
     missing.rollbackCommitId = null
-    await writeFile(
-      operationRecordPath(world.projectRoot, operationId),
-      JSON.stringify(missing)
-    )
+    await writeFile(operationRecordPath(world.projectRoot, operationId), JSON.stringify(missing))
     await rm(settlementPath(world.projectRoot, operationId), { force: true })
 
     const restarted = serviceFor(world.userDirectory, [])
@@ -674,10 +758,10 @@ describe('版本基础设施适配', () => {
   it('回退记录标识或提交证据冲突时查询硬错误且只读', async () => {
     const world = await seededProject('原始')
     const operationId = 'op-rollback-query-conflict'
-    const versioning = serviceFor(
-      world.userDirectory,
-      [operationId, 'hist-rollback-query-conflict']
-    )
+    const versioning = serviceFor(world.userDirectory, [
+      operationId,
+      'hist-rollback-query-conflict'
+    ])
     await commitProjectFile(versioning, operationId, '新章节')
     await versioning.rollbackOperation({ projectId: 'project-1', operationId })
     const recordPath = operationRecordPath(world.projectRoot, operationId)
@@ -772,10 +856,9 @@ describe('版本基础设施适配', () => {
       watchedPaths: []
     })
     const committed = await commitStory(versioning, 'op-ref', prepared.baselineRef, '新章节')
-    await rm(
-      join(world.projectRoot, '.git', 'refs', 'opengalgame', 'operations', 'op-ref'),
-      { force: true }
-    )
+    await rm(join(world.projectRoot, '.git', 'refs', 'opengalgame', 'operations', 'op-ref'), {
+      force: true
+    })
 
     const restarted = serviceFor(world.userDirectory, [])
     await expect(
@@ -792,9 +875,9 @@ describe('版本基础设施适配', () => {
         ref: 'refs/opengalgame/operations/op-ref'
       })
     ).rejects.toBeTruthy()
-    await expect(
-      commitStory(restarted, 'op-ref', prepared.baselineRef, '新章节')
-    ).resolves.toEqual(committed)
+    await expect(commitStory(restarted, 'op-ref', prepared.baselineRef, '新章节')).resolves.toEqual(
+      committed
+    )
     expect((await git.log({ fs, dir: world.projectRoot })).length).toBe(2)
   })
 
@@ -809,13 +892,7 @@ describe('版本基础设施适配', () => {
       watchedPaths: []
     })
     const committed = await commitStory(versioning, 'op-phase', prepared.baselineRef, '新章节')
-    const recordPath = join(
-      world.projectRoot,
-      '.git',
-      'opengalgame',
-      'operations',
-      'op-phase.json'
-    )
+    const recordPath = join(world.projectRoot, '.git', 'opengalgame', 'operations', 'op-phase.json')
     const record = JSON.parse(await readFile(recordPath, 'utf8')) as { phase: string }
     record.phase = 'object-written'
     await writeFile(recordPath, JSON.stringify(record))
@@ -882,11 +959,7 @@ describe('版本基础设施适配', () => {
         return realGitEffects.writeOperationRef(projectRoot, operationId, oid)
       }
     }
-    const versioning = serviceFor(
-      world.userDirectory,
-      ['op-ref-fail', 'hist-ref-fail'],
-      effects
-    )
+    const versioning = serviceFor(world.userDirectory, ['op-ref-fail', 'hist-ref-fail'], effects)
     const prepared = await versioning.prepareOperation({
       projectId: 'project-1',
       sourceModule: 'project-files',
@@ -895,12 +968,7 @@ describe('版本基础设施适配', () => {
       watchedPaths: []
     })
 
-    const committed = await commitStory(
-      versioning,
-      'op-ref-fail',
-      prepared.baselineRef,
-      '新章节'
-    )
+    const committed = await commitStory(versioning, 'op-ref-fail', prepared.baselineRef, '新章节')
     expect(committed.state).toBe('已提交')
     await expect(readFile(join(world.projectRoot, 'story.txt'), 'utf8')).resolves.toBe('新章节')
     expect(referenceWrites).toBeGreaterThanOrEqual(2)
@@ -996,14 +1064,7 @@ describe('版本基础设施适配', () => {
         await realGitEffects.updateBranch(...args)
         await rm(recordPath, { force: true })
         await rm(
-          join(
-            world.projectRoot,
-            '.git',
-            'refs',
-            'opengalgame',
-            'operations',
-            operationId
-          ),
+          join(world.projectRoot, '.git', 'refs', 'opengalgame', 'operations', operationId),
           { force: true }
         )
       },
@@ -1347,7 +1408,11 @@ describe('版本基础设施适配', () => {
           await writeFile(join(world.projectRoot, 'story.txt'), '备份后变化')
           return
         }
-        if (!absolutePath.includes('compensation-backups') && absolutePath.endsWith('story.txt') && !writeFailed) {
+        if (
+          !absolutePath.includes('compensation-backups') &&
+          absolutePath.endsWith('story.txt') &&
+          !writeFailed
+        ) {
           writeFailed = true
           throw new Error('首次写入失败')
         }
@@ -1370,9 +1435,7 @@ describe('版本基础设施适配', () => {
     await expect(
       commitStory(versioning, 'op-backup-race', prepared.baselineRef, '新故事')
     ).rejects.toBeInstanceOf(AppException)
-    await expect(readFile(join(world.projectRoot, 'story.txt'), 'utf8')).resolves.toBe(
-      '备份后变化'
-    )
+    await expect(readFile(join(world.projectRoot, 'story.txt'), 'utf8')).resolves.toBe('备份后变化')
     expect((await git.log({ fs, dir: world.projectRoot })).length).toBe(1)
   })
 
@@ -1422,9 +1485,7 @@ describe('版本基础设施适配', () => {
       ])
     ).rejects.toBeInstanceOf(AppException)
     await expect(readFile(join(world.projectRoot, 'story.txt'), 'utf8')).resolves.toBe('新故事')
-    await expect(readFile(join(world.projectRoot, 'watch.txt'), 'utf8')).resolves.toBe(
-      '备份后变化'
-    )
+    await expect(readFile(join(world.projectRoot, 'watch.txt'), 'utf8')).resolves.toBe('备份后变化')
     const stage = await readStageOids(world.projectRoot, ['story.txt', 'watch.txt'])
     expect(stage.get('story.txt')).toBe(originalStage.get('story.txt'))
     expect(stage.get('watch.txt')).toBe(originalStage.get('watch.txt'))
@@ -1476,8 +1537,9 @@ describe('版本基础设施适配', () => {
         'utf8'
       )
     ) as { paths: Array<{ relativePath: string; intendedStageOid?: string | null }> }
-    const watchIntended = record.paths.find((path) => path.relativePath === 'watch.txt')
-      ?.intendedStageOid
+    const watchIntended = record.paths.find(
+      (path) => path.relativePath === 'watch.txt'
+    )?.intendedStageOid
     const stage = await readStageOids(world.projectRoot, ['story.txt', 'watch.txt'])
     expect(stage.get('story.txt')).toBe(originalStage.get('story.txt'))
     expect(stage.get('watch.txt')).toBe(watchIntended)
@@ -1564,9 +1626,7 @@ describe('版本基础设施适配', () => {
         { relativePath: 'watch.txt', content: '新观察' }
       ])
     ).rejects.toBeInstanceOf(AppException)
-    await expect(readFile(join(world.projectRoot, 'watch.txt'), 'utf8')).resolves.toBe(
-      '外部修改'
-    )
+    await expect(readFile(join(world.projectRoot, 'watch.txt'), 'utf8')).resolves.toBe('外部修改')
     expect(await backupAttempts(world.projectRoot, 'op-scene-external')).toHaveLength(0)
     expect((await git.log({ fs, dir: world.projectRoot })).length).toBe(1)
   })
@@ -1792,11 +1852,7 @@ describe('版本基础设施适配', () => {
         throw new Error('分支更新失败')
       }
     }
-    const versioning = serviceFor(
-      world.userDirectory,
-      [operationId, 'hist-branch-fail'],
-      effects
-    )
+    const versioning = serviceFor(world.userDirectory, [operationId, 'hist-branch-fail'], effects)
     const prepared = await versioning.prepareOperation({
       projectId: 'project-1',
       sourceModule: 'project-files',
@@ -1843,9 +1899,7 @@ describe('版本基础设施适配', () => {
     await expect(
       services.versioning.readOperationSettlement({ projectId: 'project-1', operationId })
     ).resolves.toEqual({ operationId, state: '未提交' })
-    expect(await backupAttempts(world.projectRoot, operationId)).toHaveLength(
-      attemptsBefore.length
-    )
+    expect(await backupAttempts(world.projectRoot, operationId)).toHaveLength(attemptsBefore.length)
     const recordStat = (await stat(operationRecordPath(world.projectRoot, operationId))).mtimeMs
     const settlementStat = (await stat(settlementPath(world.projectRoot, operationId))).mtimeMs
     await services.projects.openProject({ id: 'project-1' })
@@ -1855,9 +1909,7 @@ describe('版本基础设施适配', () => {
     expect((await stat(settlementPath(world.projectRoot, operationId))).mtimeMs).toBe(
       settlementStat
     )
-    expect(await backupAttempts(world.projectRoot, operationId)).toHaveLength(
-      attemptsBefore.length
-    )
+    expect(await backupAttempts(world.projectRoot, operationId)).toHaveLength(attemptsBefore.length)
     await services.close()
   })
 
@@ -1933,10 +1985,7 @@ describe('版本基础设施适配', () => {
   it('真实工程文件消费者读取证据冲突时抛出技术错误而不是 unsettled', async () => {
     const world = await seededProject('原始')
     const versioning = serviceFor(world.userDirectory, ['version-consumer', 'hist-consumer'])
-    const gateway = new LocalProjectWorkVersionGatewayImpl(
-      versioning,
-      async () => 'catalog-v1'
-    )
+    const gateway = new LocalProjectWorkVersionGateway(versioning, async () => 'catalog-v1')
     const project = { projectId: 'project-1', location: { directory: world.projectRoot } }
     await gateway.publish({
       project,
@@ -2211,7 +2260,7 @@ describe('版本基础设施适配', () => {
 
   it('场景候选凭据绑定工程、操作和指纹，重启后仍读到同一内容', async () => {
     const world = await seededProject('原稿')
-    const files = new AiProjectFileSystemImpl(world.userDirectory)
+    const files = new AiProjectFileSystem(world.userDirectory)
     const workspace = await files.createWorkspace({
       projectId: 'project-1',
       threadId: 'thread-1',
@@ -2270,7 +2319,7 @@ describe('版本基础设施适配', () => {
 
   it('无法证明的候选引用和错绑的工程、操作或指纹不能形成凭据', async () => {
     const world = await seededProject('原稿')
-    const files = new AiProjectFileSystemImpl(world.userDirectory)
+    const files = new AiProjectFileSystem(world.userDirectory)
     const workspace = await files.createWorkspace({
       projectId: 'project-1',
       threadId: 'thread-1',
@@ -2409,6 +2458,124 @@ describe('版本基础设施适配', () => {
     await expect(readFile(join(outside, 'secret.txt'), 'utf8')).resolves.toBe('secret')
     expect((await git.log({ fs, dir: world.projectRoot })).length).toBe(1)
   })
+
+  it('窄读端口复用操作记录读取，并保持缺失、损坏、工程身份和参数约束', async () => {
+    const world = await seededProject('原始')
+    const versioning = serviceFor(world.userDirectory, ['op-read-port'])
+    const prepared = await versioning.prepareOrClaimCallerOperation({
+      projectId: 'project-1',
+      sourceModule: 'scene-generation',
+      callerOperationId: 'caller-read-port',
+      targets: [{ kind: 'scene', id: 'scene-1' }],
+      changePaths: ['story.txt'],
+      watchedPaths: []
+    })
+    const reader: VersionOperationRecordReadPort = new FileVersionOperationRecordGateway(
+      world.userDirectory
+    )
+
+    await expect(reader.read('project-1', prepared.operationId)).resolves.toEqual(
+      await readVersionOperation(world.projectRoot, prepared.operationId)
+    )
+    await expect(reader.read('project-1', 'op-absent')).resolves.toBeNull()
+    await expect(readVersionOperation(world.projectRoot, 'op-absent')).resolves.toBeNull()
+    await expect(reader.read('project-1', '../story')).rejects.toMatchObject({
+      code: ProjectVersioningErrorCodes.invalidOperationIdentity
+    })
+    await expect(reader.read('missing-project', prepared.operationId)).rejects.toMatchObject({
+      code: ErrorCodes.invalidRequest
+    })
+
+    const otherRoot = await temporaryDirectory('opengalgame-version-other-')
+    await git.init({ fs, dir: otherRoot, defaultBranch: 'main' })
+    await mkdir(join(otherRoot, '.git', 'opengalgame', 'version-operations'), {
+      recursive: true
+    })
+    await writeFile(
+      join(otherRoot, '.git', 'opengalgame', 'version-operations', `${prepared.operationId}.json`),
+      await readFile(versionOperationPath(world.projectRoot, prepared.operationId))
+    )
+    await writeProjectRegistrations(world.userDirectory, [
+      { id: 'project-1', directory: world.projectRoot, operationId: 'op-register' },
+      { id: 'project-2', directory: otherRoot, operationId: 'op-register-other' }
+    ])
+    await expect(readVersionOperation(otherRoot, prepared.operationId)).resolves.toMatchObject({
+      projectId: 'project-1'
+    })
+    await expect(reader.read('project-2', prepared.operationId)).rejects.toMatchObject({
+      code: ProjectVersioningErrorCodes.gitQueryFailed
+    })
+
+    await writeFile(versionOperationPath(world.projectRoot, prepared.operationId), '{')
+    await expect(reader.read('project-1', prepared.operationId)).rejects.toMatchObject({
+      code: ProjectVersioningErrorCodes.gitQueryFailed
+    })
+    await expect(
+      readVersionOperation(world.projectRoot, prepared.operationId)
+    ).rejects.toMatchObject({ code: ProjectVersioningErrorCodes.gitQueryFailed })
+  })
+
+  it('按工程与来源读取调用方链接，不扫描全项目记录', async () => {
+    const world = await seededProject('原始')
+    const versioning = serviceFor(world.userDirectory, ['op-gen-a', 'op-gen-b', 'op-preview-c'])
+    const prepareCaller = (
+      sourceModule: string,
+      callerOperationId: string
+    ): Promise<PreparedVersionOperation> =>
+      versioning.prepareOrClaimCallerOperation({
+        projectId: 'project-1',
+        sourceModule,
+        callerOperationId,
+        targets: [{ kind: 'scene', id: 'scene-1' }],
+        changePaths: ['story.txt'],
+        watchedPaths: []
+      })
+    await prepareCaller('scene-generation', 'caller-gen-a')
+    await prepareCaller('scene-generation', 'caller-gen-b')
+    await prepareCaller('scene-preview', 'caller-preview-c')
+
+    const records = new FileVersionOperationRecordGateway(world.userDirectory)
+    const reader: VersionOperationRecordReadPort = records
+    const expected = await listCallerIntentsAt(world.projectRoot, 'project-1', 'scene-generation')
+    const links = await reader.listCallerOperations('project-1', 'scene-generation')
+    expect(links).toEqual(expected)
+    expect(links.map((link) => link.callerOperationId).sort()).toEqual([
+      'caller-gen-a',
+      'caller-gen-b'
+    ])
+    expect(
+      links.every(
+        (link) =>
+          link.projectId === 'project-1' &&
+          link.sourceModule === 'scene-generation' &&
+          link.state === 'pending'
+      )
+    ).toBe(true)
+    await expect(reader.listCallerOperations('project-1', '../bad')).rejects.toMatchObject({
+      code: ProjectVersioningErrorCodes.gitQueryFailed
+    })
+
+    const listByProject = vi
+      .spyOn(records, 'listByProject')
+      .mockRejectedValue(new Error('不应扫描全项目记录'))
+    await expect(reader.listCallerOperations('project-1', 'scene-generation')).resolves.toEqual(
+      expected
+    )
+    expect(listByProject).not.toHaveBeenCalled()
+    listByProject.mockRestore()
+
+    await writeFile(versionOperationPath(world.projectRoot, 'op-gen-a'), '{')
+    await writeFile(versionOperationPath(world.projectRoot, 'op-preview-c'), '{')
+    await writeFile(callerLinkPath(world.projectRoot, 'scene-preview', 'caller-preview-c'), '{')
+    await expect(reader.listCallerOperations('project-1', 'scene-generation')).resolves.toEqual(
+      expected
+    )
+
+    await writeFile(callerLinkPath(world.projectRoot, 'scene-generation', 'caller-gen-b'), '{')
+    await expect(
+      reader.listCallerOperations('project-1', 'scene-generation')
+    ).rejects.toMatchObject({ code: ProjectVersioningErrorCodes.gitQueryFailed })
+  })
 })
 
 async function temporaryDirectory(prefix: string): Promise<string> {
@@ -2538,23 +2705,26 @@ function operationRecordPath(projectRoot: string, operationId: string): string {
 }
 
 function versionOperationPath(projectRoot: string, operationId: string): string {
+  return join(projectRoot, '.git', 'opengalgame', 'version-operations', `${operationId}.json`)
+}
+
+function callerLinkPath(
+  projectRoot: string,
+  sourceModule: string,
+  callerOperationId: string
+): string {
   return join(
     projectRoot,
     '.git',
     'opengalgame',
-    'version-operations',
-    `${operationId}.json`
+    'version-caller-links',
+    sourceModule,
+    `${callerOperationId}.json`
   )
 }
 
 function settlementPath(projectRoot: string, operationId: string): string {
-  return join(
-    projectRoot,
-    '.git',
-    'opengalgame',
-    'version-settlements',
-    `${operationId}.json`
-  )
+  return join(projectRoot, '.git', 'opengalgame', 'version-settlements', `${operationId}.json`)
 }
 
 function compensationBackupRoot(projectRoot: string, operationId: string): string {

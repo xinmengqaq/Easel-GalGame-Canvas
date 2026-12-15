@@ -2,14 +2,16 @@ import { describe, expect, it } from 'vitest'
 
 import type {
   SceneGenerationCandidate,
-  SceneGenerationExecution
-} from '@application/scene-generation/models/SceneGenerationExecution'
-import type { SceneValidationReport } from '@domain/scene-generation/models/SceneValidationReport'
-import { estimateTokens } from '@infrastructure/ai/context/contextBudget'
-import { ExecutionBudget } from '@infrastructure/ai/execution/ExecutionBudget'
-import { recordWrittenFile } from '@infrastructure/ai/execution/writtenFileLedger'
-import { runStateBlock } from '@infrastructure/scene-generation/agents/context/SceneGenerationRunState'
-import { SceneGenerationContextAssemblerImpl } from '@infrastructure/scene-generation/agents/context/SceneGenerationContextAssemblerImpl'
+  SceneGenerationExecution,
+  SceneValidationReport
+} from '@main/scenes/generation/state'
+import { estimateTokens } from '@main/ai/context/contextBudget'
+import { ExecutionBudget } from '@main/ai/execution/ExecutionBudget'
+import { recordWrittenFile } from '@main/ai/execution/writtenFileLedger'
+import {
+  runStateBlock,
+  SceneGenerationContextAssembler
+} from '@main/scenes/generation/run/context'
 
 const ENTRY = 'game/scene/start.txt'
 const CANDIDATE_BODY_MARKER = '候选正文不该进入事实'
@@ -98,10 +100,10 @@ function freshBudget(): ExecutionBudget {
   return new ExecutionBudget({ modelAttempts: 10, toolCalls: 10, activeMs: 60_000 })
 }
 
-describe('SceneGenerationContextAssemblerImpl 修复上下文事实', () => {
+describe('SceneGenerationContextAssembler 修复上下文事实', () => {
   it('修复重跑事实带源候选坐标与失败上下文，不带候选正文', () => {
     const assembled = JSON.parse(
-      new SceneGenerationContextAssemblerImpl().assemble({
+      new SceneGenerationContextAssembler().assemble({
         mode: 'repair',
         execution: repairExecution(),
         candidate: candidateWithBodyMarker(),
@@ -186,7 +188,7 @@ describe('SceneGenerationContextAssemblerImpl 修复上下文事实', () => {
     candidate.preview.validationReport = enriched
 
     const assembled = JSON.parse(
-      new SceneGenerationContextAssemblerImpl().assemble({
+      new SceneGenerationContextAssembler().assemble({
         mode: 'repair',
         execution,
         candidate
@@ -224,7 +226,7 @@ describe('SceneGenerationContextAssemblerImpl 修复上下文事实', () => {
       }
     })
     const assembled = JSON.parse(
-      new SceneGenerationContextAssemblerImpl().assemble({ mode: 'repair', execution })
+      new SceneGenerationContextAssembler().assemble({ mode: 'repair', execution })
     ) as { repair: Record<string, unknown> }
 
     expect(assembled.repair).toEqual({
@@ -240,7 +242,7 @@ describe('SceneGenerationContextAssemblerImpl 修复上下文事实', () => {
 
   it('旧记录没有修复上下文时不输出 repair 块', () => {
     const assembled = JSON.parse(
-      new SceneGenerationContextAssemblerImpl().assemble({
+      new SceneGenerationContextAssembler().assemble({
         mode: 'generate',
         execution: repairExecution({
           repairContext: undefined,
@@ -255,7 +257,7 @@ describe('SceneGenerationContextAssemblerImpl 修复上下文事实', () => {
 
   it('继续修改仍输出候选文件、摘要与已确认回复', () => {
     const assembled = JSON.parse(
-      new SceneGenerationContextAssemblerImpl().assemble({
+      new SceneGenerationContextAssembler().assemble({
         mode: 'repair',
         execution: repairExecution({
           repairContext: undefined,
@@ -293,7 +295,7 @@ describe('SceneGenerationContextAssemblerImpl 修复上下文事实', () => {
   it('事实快照只给素材类别和稳定引用，不含用途、默认目录或提示词角色', () => {
     const assetUsage = { targetIds: [] }
     const assembled = JSON.parse(
-      new SceneGenerationContextAssemblerImpl().assemble({
+      new SceneGenerationContextAssembler().assemble({
         mode: 'generate',
         execution: repairExecution({
           mode: 'generate',

@@ -1,5 +1,7 @@
-import type { ProjectFolderVO } from '@application/project-files/vo/ProjectInputCatalogVO'
-import type { ProjectInputSourceSummaryVO } from '@application/project-files/vo/ProjectInputSourceVO'
+import type {
+  ProjectFolderView,
+  ProjectInputSourceSummaryView
+} from '@shared/project-files'
 
 import { filterInputSources } from './inputCatalogFilters'
 import type {
@@ -9,37 +11,37 @@ import type {
   CatalogTypeFilter
 } from './inputCatalog.types'
 
-export function sortFolders(folders: readonly ProjectFolderVO[]): ProjectFolderVO[] {
+export function sortFolders(folders: readonly ProjectFolderView[]): ProjectFolderView[] {
   return [...folders].sort((left, right) => left.name.localeCompare(right.name, 'zh'))
 }
 
 export function sortSources(
-  sources: readonly ProjectInputSourceSummaryVO[]
-): ProjectInputSourceSummaryVO[] {
+  sources: readonly ProjectInputSourceSummaryView[]
+): ProjectInputSourceSummaryView[] {
   return [...sources].sort((left, right) => left.name.localeCompare(right.name, 'zh'))
 }
 
 export function childFolders(
-  folders: readonly ProjectFolderVO[],
+  folders: readonly ProjectFolderView[],
   parentFolderId: CatalogFolderId
-): ProjectFolderVO[] {
+): ProjectFolderView[] {
   return sortFolders(folders.filter((folder) => folder.parentFolderId === parentFolderId))
 }
 
 export function childSources(
-  sources: readonly ProjectInputSourceSummaryVO[],
+  sources: readonly ProjectInputSourceSummaryView[],
   parentFolderId: CatalogFolderId
-): ProjectInputSourceSummaryVO[] {
+): ProjectInputSourceSummaryView[] {
   return sortSources(sources.filter((source) => source.parentFolderId === parentFolderId))
 }
 
 export function breadcrumbFolders(
-  folders: readonly ProjectFolderVO[],
+  folders: readonly ProjectFolderView[],
   folderId: CatalogFolderId
-): ProjectFolderVO[] {
+): ProjectFolderView[] {
   if (folderId === null) return []
   const byId = new Map(folders.map((folder) => [folder.folderId, folder]))
-  const chain: ProjectFolderVO[] = []
+  const chain: ProjectFolderView[] = []
   const seen = new Set<string>()
   let current: CatalogFolderId = folderId
   while (current) {
@@ -54,7 +56,7 @@ export function breadcrumbFolders(
 }
 
 export function pruneFolderTrail(
-  folders: readonly ProjectFolderVO[],
+  folders: readonly ProjectFolderView[],
   trail: readonly string[]
 ): string[] {
   const ids = new Set(folders.map((folder) => folder.folderId))
@@ -64,7 +66,7 @@ export function pruneFolderTrail(
 }
 
 export function folderPathLabel(
-  folders: readonly ProjectFolderVO[],
+  folders: readonly ProjectFolderView[],
   folderId: CatalogFolderId
 ): string {
   const names = breadcrumbFolders(folders, folderId).map((folder) => folder.name)
@@ -72,8 +74,8 @@ export function folderPathLabel(
 }
 
 export function currentFolderEntries(
-  folders: readonly ProjectFolderVO[],
-  sources: readonly ProjectInputSourceSummaryVO[],
+  folders: readonly ProjectFolderView[],
+  sources: readonly ProjectInputSourceSummaryView[],
   parentFolderId: CatalogFolderId
 ): CatalogTreeEntry[] {
   const path = folderPathLabel(folders, parentFolderId)
@@ -92,8 +94,8 @@ export function currentFolderEntries(
 }
 
 export function searchCatalogEntries(
-  folders: readonly ProjectFolderVO[],
-  sources: readonly ProjectInputSourceSummaryVO[],
+  folders: readonly ProjectFolderView[],
+  sources: readonly ProjectInputSourceSummaryView[],
   query: string,
   group: CatalogGroup,
   type: CatalogTypeFilter
@@ -116,7 +118,7 @@ export function searchCatalogEntries(
 }
 
 export function isForbiddenFolderCopyTarget(
-  folders: readonly ProjectFolderVO[],
+  folders: readonly ProjectFolderView[],
   folderId: string,
   targetFolderId: CatalogFolderId
 ): boolean {

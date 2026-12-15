@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
-import type { SceneGenerationRenderStatusVO } from '@application/scene-generation/vo/SceneGenerationRenderVO'
+import type { SceneGenerationRenderStatus } from '@shared/sceneGenerationRender'
 import { GenerationOutcomeBubble } from '@presentation/pages/workbench/drawer/generation/GenerationConversation'
 import { generationRunViewOf } from '@presentation/pages/workbench/drawer/generation/generationRunView'
 
@@ -19,8 +19,8 @@ type FailureClass =
   | 'internal'
 
 function status(
-  overrides: Partial<SceneGenerationRenderStatusVO> = {}
-): SceneGenerationRenderStatusVO {
+  overrides: Partial<SceneGenerationRenderStatus> = {}
+): SceneGenerationRenderStatus {
   return {
     projectId: 'project-1',
     sceneId: 'scene-1',
@@ -54,8 +54,8 @@ function status(
 
 function failedStatus(
   failureClass: FailureClass,
-  overrides: Partial<SceneGenerationRenderStatusVO> = {}
-): SceneGenerationRenderStatusVO {
+  overrides: Partial<SceneGenerationRenderStatus> = {}
+): SceneGenerationRenderStatus {
   return status({
     failure: {
       code: 4101,
@@ -76,7 +76,7 @@ function failedStatus(
 }
 
 function renderOutcome(
-  statusValue: SceneGenerationRenderStatusVO,
+  statusValue: SceneGenerationRenderStatus,
   handlers: Record<string, () => void> = {}
 ): string {
   const view = generationRunViewOf(statusValue)
@@ -108,7 +108,7 @@ const baseHandlers = {
   onVerifyResult: () => undefined
 }
 
-function withPrevious(statusValue: SceneGenerationRenderStatusVO): SceneGenerationRenderStatusVO {
+function withPrevious(statusValue: SceneGenerationRenderStatus): SceneGenerationRenderStatus {
   return {
     ...statusValue,
     candidateSnapshotId: 'candidate-1',

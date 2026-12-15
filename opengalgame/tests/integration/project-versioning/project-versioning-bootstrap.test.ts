@@ -10,14 +10,14 @@ import * as git from 'isomorphic-git'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
-import type { ProjectFileDialogGateway } from '@application/projects/ports/ProjectFileDialogGateway'
-import type { SceneCanvasArrangementVO } from '@application/scene-canvas/vo/SceneCanvasArrangementVO'
-import { createProjectServices } from '@bootstrap/projects'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
+import type { ProjectFileDialogGateway } from '@main/projects/ports/ProjectFileDialogGateway'
+import type { SceneCanvasArrangementView } from '@shared/scene-canvas'
+import { createProjectServices } from '@main/projects/create'
 import { documentBodyPath } from '@infrastructure/project-files/projectFilePaths'
 import { arrangementPath } from '@infrastructure/scene-canvas/sceneCanvasPaths'
 import { writeProjectRegistrations } from '@infrastructure/projects/projectRegistrations'
-import { SceneVersionGatewayImpl } from '@infrastructure/scene-generation/versions/SceneVersionGatewayImpl'
+import { ProjectSceneVersionGateway } from '@infrastructure/scene-generation/ProjectSceneVersionGateway'
 
 const directories: string[] = []
 const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
@@ -143,7 +143,7 @@ describe('版本后端装配', () => {
       dialogs: dialogs(),
       logger
     })
-    const versions = new SceneVersionGatewayImpl(services.versioning, {
+    const versions = new ProjectSceneVersionGateway(services.versioning, {
       ensureProjectWorkspace: async () => {
         throw new Error('版本装配测试不启动工作区核对')
       }
@@ -182,7 +182,7 @@ function dialogs(): ProjectFileDialogGateway {
   }
 }
 
-function emptyArrangement(projectId: string): SceneCanvasArrangementVO {
+function emptyArrangement(projectId: string): SceneCanvasArrangementView {
   return {
     projectId,
     sceneId: 'scene-1',

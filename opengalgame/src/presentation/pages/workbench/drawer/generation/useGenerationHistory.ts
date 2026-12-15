@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import type { SceneGenerationHistorySummaryVO } from '@application/scene-generation/vo/SceneGenerationRenderVO'
+import type { SceneGenerationHistorySummary } from '@shared/sceneGenerationRender'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { SceneGenerationClient } from '@interfaces/scene-generation/client/SceneGenerationClient'
+import type { SceneGenerationClient } from '@client/SceneGenerationClient'
 import {
   historyHasMore,
   historyPageSize,
@@ -23,8 +23,7 @@ type UseGenerationHistoryOptions = {
 }
 
 export type GenerationHistoryReloadResult =
-  | { ok: true }
-  | { ok: false; message: string; cancelled?: boolean }
+  { ok: true } | { ok: false; message: string; cancelled?: boolean }
 
 type PendingHistoryReload = {
   scope: string
@@ -32,7 +31,7 @@ type PendingHistoryReload = {
 }
 
 export type GenerationHistoryController = {
-  items: readonly SceneGenerationHistorySummaryVO[]
+  items: readonly SceneGenerationHistorySummary[]
   view: HistoryViewState
   loading: boolean
   loadingMore: boolean
@@ -50,7 +49,7 @@ export function useGenerationHistory({
   sceneId,
   refreshKey
 }: UseGenerationHistoryOptions): GenerationHistoryController {
-  const [items, setItems] = useState<readonly SceneGenerationHistorySummaryVO[]>([])
+  const [items, setItems] = useState<readonly SceneGenerationHistorySummary[]>([])
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState<string | null>(null)

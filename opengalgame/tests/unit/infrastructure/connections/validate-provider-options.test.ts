@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { validateProviderOptions } from '@infrastructure/connections/validateProviderOptions'
+import { validateProviderOptions } from '@main/connections/validateProviderOptions'
 
 const secret = 'session-secret-value'
 

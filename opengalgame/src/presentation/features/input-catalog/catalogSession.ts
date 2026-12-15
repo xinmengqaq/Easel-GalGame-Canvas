@@ -1,9 +1,8 @@
-import { type QueryClient } from '@tanstack/react-query'
+import type { QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
-import type { ProjectInputCatalogVO } from '@application/project-files/vo/ProjectInputCatalogVO'
-import type { ProjectInputSourceSummaryVO } from '@application/project-files/vo/ProjectInputSourceVO'
-import type { ProjectFilesClient } from '@interfaces/project-files/client/ProjectFilesClient'
+import type { ProjectInputCatalogView, ProjectInputSourceSummaryView } from '@shared/project-files'
+import type { ProjectFilesClient } from '@client/ProjectFilesClient'
 import { failureOf, requireSuccess } from '../../feedback/failure'
 import { workbenchFeedback } from '../../feedback/workbenchFeedback'
 import { useWorkbenchSessionStore } from '../workbench-session/workbenchSession.store'
@@ -18,7 +17,7 @@ export async function fetchProjectInputSources(
   client: ProjectFilesClient,
   queryClient: QueryClient,
   projectId: string
-): Promise<readonly ProjectInputSourceSummaryVO[]> {
+): Promise<readonly ProjectInputSourceSummaryView[]> {
   const catalog = await queryClient.fetchQuery({
     queryKey: projectInputSourcesQueryKey(projectId),
     queryFn: async () => requireSuccess(await client.listProjectInputSources({ projectId })),
@@ -29,7 +28,7 @@ export async function fetchProjectInputSources(
 
 export function catalogVersion(queryClient: QueryClient, projectId: string): string {
   return (
-    queryClient.getQueryData<ProjectInputCatalogVO>(projectInputSourcesQueryKey(projectId))
+    queryClient.getQueryData<ProjectInputCatalogView>(projectInputSourcesQueryKey(projectId))
       ?.catalogVersion ?? ''
   )
 }
@@ -50,7 +49,7 @@ export async function reloadCatalog(
   } catch (error) {
     if (!stillCurrentProject(projectId)) return
     const failure = failureOf(error)
-    const cached = queryClient.getQueryData<ProjectInputCatalogVO>(
+    const cached = queryClient.getQueryData<ProjectInputCatalogView>(
       projectInputSourcesQueryKey(projectId)
     )
     if (cached) {

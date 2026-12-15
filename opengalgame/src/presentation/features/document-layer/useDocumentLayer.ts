@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
-import type { ProjectInputSourceVO } from '@application/project-files/vo/ProjectInputSourceVO'
-import type { ProjectFilesClient } from '@interfaces/project-files/client/ProjectFilesClient'
+import type { ProjectInputSourceView } from '@shared/project-files'
+import type { ProjectFilesClient } from '@client/ProjectFilesClient'
 import { failureOf, requireSuccess } from '../../feedback/failure'
 import { sourceFactsOf } from '../workbench-session/workbenchSessionSelectors'
 import { useWorkbenchSessionStore } from '../workbench-session/workbenchSession.store'
@@ -19,9 +19,7 @@ export type DocumentBodyView = {
 }
 
 /** 只有加载完成且正文非空时，文档层才真正向用户显示了可读内容。 */
-export function documentBodyDisplayable(
-  view: Pick<DocumentBodyView, 'status' | 'body'>
-): boolean {
+export function documentBodyDisplayable(view: Pick<DocumentBodyView, 'status' | 'body'>): boolean {
   return view.status === 'ready' && view.body.trim().length > 0
 }
 
@@ -38,7 +36,7 @@ type DocumentLoadKey = {
   sourceId: string
   attempt: number
   refresh: boolean
-  detail: ProjectInputSourceVO | undefined
+  detail: ProjectInputSourceView | undefined
 }
 
 export function useDocumentBody(

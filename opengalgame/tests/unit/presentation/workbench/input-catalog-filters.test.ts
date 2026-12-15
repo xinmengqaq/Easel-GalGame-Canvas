@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import { filterInputSources } from '@presentation/features/input-catalog/inputCatalogFilters'
-import type { ProjectInputSourceSummaryVO } from '@application/project-files/vo/ProjectInputSourceVO'
+import type { ProjectInputSourceSummaryView } from '@shared/project-files'
 
-const sources: ProjectInputSourceSummaryVO[] = [
+const sources: ProjectInputSourceSummaryView[] = [
   {
     sourceId: 'd1',
     name: '角色设定',

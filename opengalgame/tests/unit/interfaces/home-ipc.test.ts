@@ -1,13 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { DesktopBridge } from '@interfaces/client/DesktopBridge'
-import { ProjectClientImpl } from '@interfaces/client/ProjectClientImpl'
-import { desktopBridgeChannels } from '@interfaces/contracts/desktopBridgeChannels'
-import { ConnectionSettingsController } from '@interfaces/settings/connections/ipc/ConnectionSettingsController'
-import { ProjectController } from '@interfaces/ipc/controllers/ProjectController'
-import { IpcErrorMapper } from '@interfaces/ipc/errors/IpcErrorMapper'
-import { IpcExceptionHandler } from '@interfaces/ipc/errors/IpcExceptionHandler'
-import { createDesktopBridge } from '@interfaces/preload/DesktopBridge'
+import type { DesktopBridge } from '@client/DesktopBridge'
+import { ProjectClient } from '@client/ProjectClient'
+import { desktopBridgeChannels } from '@shared/channels'
+import { ConnectionSettingsHandlers } from '@main/connections/ipc'
+import { ProjectHandlers } from '@main/projects/ipc'
+import { IpcExceptionHandler } from '@main/ipc'
+import { createDesktopBridge } from '@preload/DesktopBridge'
 
 vi.mock('electron', () => ({
   webUtils: { getPathForFile: (file: { path?: string }) => file.path ?? '' }
@@ -20,7 +19,10 @@ describe('首页 IPC 与客户端', () => {
       chooseSaveLocation: vi.fn(async () => null),
       clearSaveLocation: vi.fn()
     }
-    const controller = new ProjectController(projects as never, new IpcExceptionHandler(logger, new IpcErrorMapper()))
+    const controller = new ProjectHandlers(
+      projects as never,
+      new IpcExceptionHandler(logger)
+    )
     expect(
       await controller.chooseSaveLocation(
         { directory: 'C:/secret' },
@@ -54,7 +56,10 @@ describe('首页 IPC 与客户端', () => {
       })),
       importProject: vi.fn()
     }
-    const controller = new ProjectController(projects, new IpcExceptionHandler(logger, new IpcErrorMapper()))
+    const controller = new ProjectHandlers(
+      projects,
+      new IpcExceptionHandler(logger)
+    )
     const forbidden = await controller.createProject(
       { operationId: 'o', name: 'n' },
       { trusted: false, requestId: 'r' }
@@ -91,7 +96,7 @@ describe('首页 IPC 与客户端', () => {
         throw new Error('ipc offline')
       }
     } as DesktopBridge
-    const result = await new ProjectClientImpl(bridge).importProject(
+    const result = await new ProjectClient(bridge).importProject(
       { operationId: 'mine' },
       callback
     )
@@ -158,9 +163,9 @@ describe('连接设置扩展 JSON 通道', () => {
       saveSettings: vi.fn(async () => summary),
       listModels: vi.fn(async () => ({ models: ['chosen'] }))
     }
-    const controller = new ConnectionSettingsController(
+    const controller = new ConnectionSettingsHandlers(
       settings as never,
-      new IpcExceptionHandler(logger, new IpcErrorMapper())
+      new IpcExceptionHandler(logger)
     )
     expect(
       await controller.saveSettings({ ...request, extension: { kind: 'drop' } }, access)
@@ -215,7 +220,10 @@ describe('工程工作区核对通道', () => {
 
   it('schema 只接受 projectId，控制器返回工作区身份', async () => {
     const projects = { ensureProjectWorkspace: vi.fn(async () => workspace) }
-    const controller = new ProjectController(projects as never, new IpcExceptionHandler(logger, new IpcErrorMapper()))
+    const controller = new ProjectHandlers(
+      projects as never,
+      new IpcExceptionHandler(logger)
+    )
 
     expect(
       await controller.ensureProjectWorkspace({ projectId: 'p1', directory: 'C:/secret' }, access)
@@ -233,7 +241,10 @@ describe('工程工作区核对通道', () => {
   it('检查只接受 projectId，并原样返回就绪和身份', async () => {
     const inspection = { ready: false, sceneId: 'scene-a', canvasId: 'canvas-a' }
     const projects = { inspectProjectWorkspace: vi.fn(async () => inspection) }
-    const controller = new ProjectController(projects as never, new IpcExceptionHandler(logger, new IpcErrorMapper()))
+    const controller = new ProjectHandlers(
+      projects as never,
+      new IpcExceptionHandler(logger)
+    )
     expect(
       await controller.inspectProjectWorkspace({ projectId: 'p1', directory: 'C:/secret' }, access)
     ).toMatchObject({ code: 4101 })
@@ -245,7 +256,7 @@ describe('工程工作区核对通道', () => {
     })
     const invoke = vi.fn(async () => ({ code: 2000, msg: '工程工作区已检查', data: inspection }))
     const bridge = createDesktopBridge({ invoke, subscribe: vi.fn(() => vi.fn()) })
-    const client = new ProjectClientImpl(bridge)
+    const client = new ProjectClient(bridge)
     expect(await client.inspectProjectWorkspace({ projectId: 'p1' })).toEqual({
       code: 2000,
       msg: '工程工作区已检查',
@@ -260,7 +271,7 @@ describe('工程工作区核对通道', () => {
     await bridge.ensureProjectWorkspace({ projectId: 'p1' })
     expect(invoke).toHaveBeenCalledWith('project:ensure-workspace', { projectId: 'p1' })
 
-    const client = new ProjectClientImpl(bridge)
+    const client = new ProjectClient(bridge)
     expect(await client.ensureProjectWorkspace({ projectId: 'p1' })).toEqual({
       code: 2000,
       msg: '工程工作区已核对',
@@ -289,7 +300,10 @@ describe('项目列表通道与客户端', () => {
 
   it('列表入口先校验来源与分页协议，再原样返回页对象', async () => {
     const projects = { listProjects: vi.fn(async () => page) }
-    const controller = new ProjectController(projects, new IpcExceptionHandler(logger, new IpcErrorMapper()))
+    const controller = new ProjectHandlers(
+      projects,
+      new IpcExceptionHandler(logger)
+    )
 
     const forbidden = await controller.listProjects(query, { trusted: false, requestId: 'r' })
     expect(forbidden.code).toBe(4102)
@@ -310,7 +324,10 @@ describe('项目列表通道与客户端', () => {
   it('无登记时返回成功的空页，不冒充失败', async () => {
     const empty = { entries: [], total: 0, offset: 0, limit: 9 }
     const projects = { listProjects: vi.fn(async () => empty) }
-    const controller = new ProjectController(projects, new IpcExceptionHandler(logger, new IpcErrorMapper()))
+    const controller = new ProjectHandlers(
+      projects,
+      new IpcExceptionHandler(logger)
+    )
 
     expect(await controller.listProjects(query, { trusted: true, requestId: 'r' })).toEqual({
       code: 2000,
@@ -325,7 +342,10 @@ describe('项目列表通道与客户端', () => {
       renameProject: vi.fn(async () => ({ id: 'p1', name: '新名', synopsis: '' })),
       unregisterProject: vi.fn(async () => ({ id: 'p1' }))
     }
-    const controller = new ProjectController(projects, new IpcExceptionHandler(logger, new IpcErrorMapper()))
+    const controller = new ProjectHandlers(
+      projects,
+      new IpcExceptionHandler(logger)
+    )
     const access = { trusted: true, requestId: 'r' }
 
     expect(await controller.openProject({ id: 'p1' }, access)).toMatchObject({
@@ -345,7 +365,7 @@ describe('项目列表通道与客户端', () => {
 
   it('客户端放行完整页对象，结构不符或通信中断都按列表加载失败处理', async () => {
     const listProjects = vi.fn(async () => ({ code: 2000, msg: 'ok', data: page }))
-    const client = new ProjectClientImpl({ listProjects } as unknown as DesktopBridge)
+    const client = new ProjectClient({ listProjects } as unknown as DesktopBridge)
 
     expect(await client.listProjects(query)).toEqual({ code: 2000, msg: 'ok', data: page })
 
@@ -500,9 +520,9 @@ describe('DesktopBridge 单一通道清单基线', () => {
     expect(invokeChannels).toHaveLength(90)
     expect(eventChannels).toHaveLength(7)
     expect(new Set([...invokeChannels, ...eventChannels]).size).toBe(96)
-    expect(invokeChannels.filter((channel) => (eventChannels as readonly string[]).includes(channel))).toEqual([
-      'scene-generation:progress'
-    ])
+    expect(
+      invokeChannels.filter((channel) => (eventChannels as readonly string[]).includes(channel))
+    ).toEqual(['scene-generation:progress'])
   })
 
   it('源通道与冻结协议一致', () => {

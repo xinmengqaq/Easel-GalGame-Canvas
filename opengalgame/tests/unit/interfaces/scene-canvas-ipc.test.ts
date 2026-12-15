@@ -1,16 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { SceneCanvasApplicationService } from '@application/scene-canvas/services/SceneCanvasApplicationService'
-import type { SceneCanvasArrangementVO } from '@application/scene-canvas/vo/SceneCanvasArrangementVO'
+import type { EditSceneCanvas } from '@main/scenes/canvas/services/EditSceneCanvas'
+import type { SceneCanvasArrangementView } from '@shared/scene-canvas'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { LoggerGateway } from '@common/logging/LoggerGateway'
-import { SceneCanvasErrorCodes } from '@common/errors/SceneCanvasErrorCodes'
-import { IpcErrorMapper } from '@interfaces/ipc/errors/IpcErrorMapper'
-import { IpcExceptionHandler } from '@interfaces/ipc/errors/IpcExceptionHandler'
-import { SceneCanvasClientImpl } from '@interfaces/scene-canvas/client/SceneCanvasClientImpl'
-import { SceneCanvasController } from '@interfaces/scene-canvas/ipc/SceneCanvasController'
-import { registerSceneCanvasIpc } from '@interfaces/scene-canvas/ipc/registerSceneCanvasIpc'
+import type { LoggerGateway } from '@main/logging/LoggerGateway'
+import { SceneCanvasErrorCodes } from '@shared/sceneCanvasErrorCodes'
+import { IpcExceptionHandler } from '@main/ipc'
+import { SceneCanvasClient } from '@client/SceneCanvasClient'
+import { SceneCanvasHandlers } from '@main/scenes/canvas/ipc/handlers'
+import { registerSceneCanvasIpc } from '@main/scenes/canvas/ipc/register'
 
 const ipc = vi.hoisted(() => ({
   handlers: new Map<string, unknown>()
@@ -29,7 +28,9 @@ vi.mock('electron', () => ({
 
 const access = { trusted: true, requestId: 'req-1' }
 
-function arrangement(): SceneCanvasArrangementVO {
+type SceneCanvasActions = Pick<EditSceneCanvas, keyof EditSceneCanvas>
+
+function arrangement(): SceneCanvasArrangementView {
   return {
     projectId: 'project-1',
     sceneId: 'scene-1',
@@ -48,8 +49,8 @@ function arrangement(): SceneCanvasArrangementVO {
   }
 }
 
-function createController(service: Partial<SceneCanvasApplicationService>): {
-  controller: SceneCanvasController
+function createController(service: Partial<SceneCanvasActions>): {
+  controller: SceneCanvasHandlers
   calls: string[]
 } {
   const calls: string[] = []
@@ -61,9 +62,9 @@ function createController(service: Partial<SceneCanvasApplicationService>): {
   }
   return {
     calls,
-    controller: new SceneCanvasController(
-      service as SceneCanvasApplicationService,
-      new IpcExceptionHandler(logger, new IpcErrorMapper())
+    controller: new SceneCanvasHandlers(
+      service as SceneCanvasActions,
+      new IpcExceptionHandler(logger)
     )
   }
 }
@@ -171,7 +172,7 @@ describe('场景画布用户接口', () => {
   })
 
   it('响应结构不符和传输中断都不是保存成功', async () => {
-    const client = new SceneCanvasClientImpl({
+    const client = new SceneCanvasClient({
       saveSceneCanvasArrangement: async () => ({
         code: ErrorCodes.success,
         msg: '好',
@@ -187,7 +188,7 @@ describe('场景画布用户接口', () => {
         arrangement: arrangement()
       })
     ).resolves.toMatchObject({ code: ErrorCodes.communicationFailed })
-    const interrupted = new SceneCanvasClientImpl({
+    const interrupted = new SceneCanvasClient({
       saveSceneCanvasArrangement: async () => {
         throw new Error('bridge down')
       }
@@ -205,7 +206,7 @@ describe('场景画布用户接口', () => {
 
   it('注册和注销同一份通道表', () => {
     const detach = registerSceneCanvasIpc({
-      sceneCanvas: {} as SceneCanvasController,
+      sceneCanvas: {} as SceneCanvasHandlers,
       getWindow: () => null,
       rendererUrl: 'http://127.0.0.1:5173/'
     })

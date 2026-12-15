@@ -1,11 +1,11 @@
 import type {
-  ProjectInputSourceSummaryVO,
-  ProjectInputSourceVO
-} from '@application/project-files/vo/ProjectInputSourceVO'
+  ProjectInputSourceSummaryView,
+  ProjectInputSourceView
+} from '@shared/project-files'
 import type {
-  SceneCanvasArrangementVO,
-  SceneCanvasCardVO
-} from '@application/scene-canvas/vo/SceneCanvasArrangementVO'
+  SceneCanvasArrangementView,
+  SceneCanvasCardView
+} from '@shared/scene-canvas'
 import { defaultCardSize } from './contentKindLabel'
 import type {
   SessionCard,
@@ -26,7 +26,7 @@ export type DraftSource = {
   viewport: SessionViewport
 }
 
-export function draftArrangementOf(state: DraftSource): SceneCanvasArrangementVO {
+export function draftArrangementOf(state: DraftSource): SceneCanvasArrangementView {
   return {
     projectId: state.projectId,
     sceneId: state.sceneId,
@@ -95,7 +95,7 @@ export function snapshotFingerprint(snapshot: SessionSnapshot): string {
   return draftFingerprint(snapshot.cards, snapshot.relations, snapshot.viewport)
 }
 
-export function arrangementDraftOf(arrangement: SceneCanvasArrangementVO): SessionSnapshot {
+export function arrangementDraftOf(arrangement: SceneCanvasArrangementView): SessionSnapshot {
   return {
     cards: arrangement.cards.map(cloneCard),
     relations: arrangement.relations.map((relation) => ({ ...relation })),
@@ -109,8 +109,8 @@ export function layoutAt(kind: SessionCardKind, x: number, y: number): SessionCa
 }
 
 export function sourceCardKindOfSource(
-  summary: ProjectInputSourceSummaryVO | undefined,
-  detail: ProjectInputSourceVO | undefined
+  summary: ProjectInputSourceSummaryView | undefined,
+  detail: ProjectInputSourceView | undefined
 ): SessionCardKind | null {
   const contentKind = summary?.contentKind ?? detail?.contentKind
   if (!contentKind) return null
@@ -119,19 +119,19 @@ export function sourceCardKindOfSource(
 }
 
 export function sourceReadable(
-  summary: ProjectInputSourceSummaryVO | undefined,
-  detail: ProjectInputSourceVO | undefined
+  summary: ProjectInputSourceSummaryView | undefined,
+  detail: ProjectInputSourceView | undefined
 ): boolean {
   if (summary) return summary.readable
   return detail !== undefined
 }
 
 export function retainSourceDetails(
-  summaries: readonly ProjectInputSourceSummaryVO[],
-  details: Readonly<Record<string, ProjectInputSourceVO>>
-): Record<string, ProjectInputSourceVO> {
+  summaries: readonly ProjectInputSourceSummaryView[],
+  details: Readonly<Record<string, ProjectInputSourceView>>
+): Record<string, ProjectInputSourceView> {
   const ids = new Set(summaries.map((item) => item.sourceId))
-  const next: Record<string, ProjectInputSourceVO> = {}
+  const next: Record<string, ProjectInputSourceView> = {}
   for (const [sourceId, detail] of Object.entries(details)) {
     if (ids.has(sourceId)) next[sourceId] = detail
   }
@@ -139,8 +139,8 @@ export function retainSourceDetails(
 }
 
 export function sourceNameOf(
-  summary: ProjectInputSourceSummaryVO | undefined,
-  detail: ProjectInputSourceVO | undefined
+  summary: ProjectInputSourceSummaryView | undefined,
+  detail: ProjectInputSourceView | undefined
 ): string {
   if (detail) return detail.contentKind === 'text' ? detail.title : detail.name
   if (!summary) return '来源信息不可用'
@@ -151,7 +151,7 @@ export function sourceNameOf(
 
 export function sourceDocumentFacts(
   card: SessionSourceCard,
-  detail: ProjectInputSourceVO | undefined
+  detail: ProjectInputSourceView | undefined
 ): {
   topics: readonly string[]
   importFormat: 'markdown' | 'plainText' | null
@@ -219,6 +219,6 @@ function serializeCard(card: SessionCard): unknown {
   }
 }
 
-function layoutTuple(card: SceneCanvasCardVO): [number, number, number, number] {
+function layoutTuple(card: SceneCanvasCardView): [number, number, number, number] {
   return [card.layout.x, card.layout.y, card.layout.width, card.layout.height]
 }

@@ -4,13 +4,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type {
   ProjectFileAssetKind,
   ProjectInputContentKind,
-  ProjectInputSourceSummaryVO
-} from '@application/project-files/vo/ProjectInputSourceVO'
-import type { SceneCanvasArrangementVO } from '@application/scene-canvas/vo/SceneCanvasArrangementVO'
-import type { AjaxResult } from '@common/contracts/AjaxResult'
+  ProjectInputSourceSummaryView
+} from '@shared/project-files'
+import type { SceneCanvasArrangementView } from '@shared/scene-canvas'
+import type { AjaxResult } from '@shared/result'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { ProjectFilesClient } from '@interfaces/project-files/client/ProjectFilesClient'
-import type { SceneCanvasClient } from '@interfaces/scene-canvas/client/SceneCanvasClient'
+import type { ProjectFilesClient } from '@client/ProjectFilesClient'
+import type { SceneCanvasClient } from '@client/SceneCanvasClient'
 import { COMMIT_UNCLEAR_CODE } from '@presentation/feedback/projectFilesFeedback'
 import {
   createCreatorActionObservation,
@@ -78,7 +78,7 @@ class FakeNavigation implements CreatorNavigation {
   }
 }
 
-function arrangement(): SceneCanvasArrangementVO {
+function arrangement(): SceneCanvasArrangementView {
   return {
     projectId: 'p-01',
     sceneId: 'scene-1',
@@ -157,7 +157,7 @@ function summary(
   sourceId: string,
   contentKind: ProjectInputContentKind,
   name = `${sourceId}.${candidateExtension[contentKind]}`
-): ProjectInputSourceSummaryVO {
+): ProjectInputSourceSummaryView {
   if (contentKind === 'text') {
     return {
       sourceId,
@@ -582,7 +582,7 @@ describe('工作台命令：只在成功点上报', () => {
     let nextCardId = 0
     const client = {
       createSourceCard: async (request: {
-        arrangement: SceneCanvasArrangementVO
+        arrangement: SceneCanvasArrangementView
         sourceId: string
         layout: { x: number; y: number; width: number; height: number }
       }) => {
@@ -613,7 +613,7 @@ describe('工作台命令：只在成功点上报', () => {
         return ok(next)
       },
       createPromptCard: async (request: {
-        arrangement: SceneCanvasArrangementVO
+        arrangement: SceneCanvasArrangementView
         layout: { x: number; y: number; width: number; height: number }
       }) => {
         calls.createPromptCard += 1
@@ -632,7 +632,7 @@ describe('工作台命令：只在成功点上报', () => {
         return ok(next)
       },
       editPromptBody: async (request: {
-        arrangement: SceneCanvasArrangementVO
+        arrangement: SceneCanvasArrangementView
         cardId: string
         body: string
       }) => {
@@ -651,7 +651,7 @@ describe('工作台命令：只在成功点上报', () => {
         return ok(next)
       },
       editCard: async (request: {
-        arrangement: SceneCanvasArrangementVO
+        arrangement: SceneCanvasArrangementView
         cardId: string
         title?: string
         summary?: string
@@ -675,7 +675,7 @@ describe('工作台命令：只在成功点上报', () => {
         })
         return ok(next)
       },
-      deleteCard: async (request: { arrangement: SceneCanvasArrangementVO; cardId: string }) => {
+      deleteCard: async (request: { arrangement: SceneCanvasArrangementView; cardId: string }) => {
         calls.deleteCard += 1
         const next = structuredClone(request.arrangement)
         next.cards = next.cards.filter((card) => card.cardId !== request.cardId)
@@ -686,7 +686,7 @@ describe('工作台命令：只在成功点上报', () => {
         return ok(next)
       },
       connectCards: async (request: {
-        arrangement: SceneCanvasArrangementVO
+        arrangement: SceneCanvasArrangementView
         fromCardId: string
         toCardId: string
       }) => {
@@ -705,7 +705,7 @@ describe('工作台命令：只在成功点上报', () => {
         return ok(next)
       },
       disconnectCards: async (request: {
-        arrangement: SceneCanvasArrangementVO
+        arrangement: SceneCanvasArrangementView
         relationId: string
       }) => {
         calls.disconnectCards += 1
@@ -716,7 +716,7 @@ describe('工作台命令：只在成功点上报', () => {
         return ok(next)
       },
       editRelationName: async (request: {
-        arrangement: SceneCanvasArrangementVO
+        arrangement: SceneCanvasArrangementView
         relationId: string
         specificName: string
       }) => {
@@ -729,7 +729,7 @@ describe('工作台命令：只在成功点上报', () => {
         )
         return ok(next)
       },
-      saveSceneCanvasArrangement: async (request: { arrangement: SceneCanvasArrangementVO }) => {
+      saveSceneCanvasArrangement: async (request: { arrangement: SceneCanvasArrangementView }) => {
         calls.save += 1
         return ok(structuredClone(request.arrangement))
       }
@@ -1033,9 +1033,9 @@ describe('工作台命令：只在成功点上报', () => {
   it('生产拖入与文件区「在画布中使用」共用建卡成功点并上报 cardCreated', async () => {
     const direct = createCommands()
     useWorkbenchSessionStore.getState().setCatalog([summary('img-1', 'image')])
-    await expect(
-      direct.commands.createSourceCard('img-1', { x: 12, y: 16 })
-    ).resolves.toBe('created')
+    await expect(direct.commands.createSourceCard('img-1', { x: 12, y: 16 })).resolves.toBe(
+      'created'
+    )
     expect(direct.facts.map((fact) => fact.kind)).toEqual(['cardCreated'])
     expect(direct.facts[0]).toMatchObject({ cardKind: 'image' })
     direct.commands.dispose()
@@ -1193,9 +1193,7 @@ describe('目录导入：只在真实成功时回调', () => {
     ])
     expect(outcome).toEqual({
       status: 'imported',
-      sources: [
-        { projectId: 'p-01', sourceId: 'src-1', contentKind: 'text', candidateKind: null }
-      ]
+      sources: [{ projectId: 'p-01', sourceId: 'src-1', contentKind: 'text', candidateKind: null }]
     })
   })
 
@@ -1380,19 +1378,17 @@ describe('按类型导入', () => {
   })
 
   it('用户触发动作把所需类别交给文件区导入并映射结果', async () => {
-    const importFiles = vi.fn(
-      async (): Promise<CatalogImportOutcome> => ({
-        status: 'imported',
-        sources: [
-          {
-            projectId: 'p-01',
-            sourceId: 'src-aud',
-            contentKind: 'audio',
-            candidateKind: 'audio'
-          }
-        ]
-      })
-    )
+    const importFiles = vi.fn(async (): Promise<CatalogImportOutcome> => ({
+      status: 'imported',
+      sources: [
+        {
+          projectId: 'p-01',
+          sourceId: 'src-aud',
+          contentKind: 'audio',
+          candidateKind: 'audio'
+        }
+      ]
+    }))
     const action = guideMediaImportActionOf(importFiles)
     await expect(action('audio')).resolves.toBe('imported')
     expect(importFiles).toHaveBeenCalledWith({ mediaKinds: ['audio'] })

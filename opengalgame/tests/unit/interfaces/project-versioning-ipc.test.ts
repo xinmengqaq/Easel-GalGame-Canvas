@@ -1,19 +1,15 @@
+import type { ManageProjectVersioning } from '@main/project-versioning/ManageProjectVersioning'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { ProjectVersioningApplicationService } from '@application/project-versioning/services/ProjectVersioningApplicationService'
-import type {
-  VersionHistoryEntryVO,
-  VersionHistoryPageVO
-} from '@application/project-versioning/vo/VersionHistoryVO'
-import type { DesktopBridge } from '@interfaces/client/DesktopBridge'
+import type { VersionHistoryEntry, VersionHistoryPage } from '@shared/project-versioning'
+import type { DesktopBridge } from '@client/DesktopBridge'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { LoggerGateway } from '@common/logging/LoggerGateway'
-import { IpcErrorMapper } from '@interfaces/ipc/errors/IpcErrorMapper'
-import { IpcExceptionHandler } from '@interfaces/ipc/errors/IpcExceptionHandler'
-import { ProjectVersioningClientImpl } from '@interfaces/project-versioning/client/ProjectVersioningClientImpl'
-import { ProjectVersioningController } from '@interfaces/project-versioning/ipc/ProjectVersioningController'
-import { registerProjectVersioningIpc } from '@interfaces/project-versioning/ipc/registerProjectVersioningIpc'
+import type { LoggerGateway } from '@main/logging/LoggerGateway'
+import { IpcExceptionHandler } from '@main/ipc'
+import { ProjectVersioningClient } from '@client/ProjectVersioningClient'
+import { ProjectVersioningHandlers } from '@main/project-versioning/ipc/ProjectVersioningHandlers'
+import { registerProjectVersioningIpc } from '@main/project-versioning/ipc/registerProjectVersioningIpc'
 
 const ipc = vi.hoisted(() => ({
   handlers: new Map<string, unknown>()
@@ -32,7 +28,7 @@ vi.mock('electron', () => ({
 
 const access = { trusted: true, requestId: 'req-1' }
 
-function entry(overrides: Partial<VersionHistoryEntryVO> = {}): VersionHistoryEntryVO {
+function entry(overrides: Partial<VersionHistoryEntry> = {}): VersionHistoryEntry {
   return {
     historyId: 'history-1',
     sourceModule: 'scene-canvas',
@@ -49,12 +45,12 @@ function entry(overrides: Partial<VersionHistoryEntryVO> = {}): VersionHistoryEn
   }
 }
 
-function historyPage(): VersionHistoryPageVO {
+function historyPage(): VersionHistoryPage {
   return { entries: [entry()], nextCursor: 'history-1' }
 }
 
-function createController(service: Partial<ProjectVersioningApplicationService>): {
-  controller: ProjectVersioningController
+function createController(service: Partial<ManageProjectVersioning>): {
+  controller: ProjectVersioningHandlers
   calls: string[]
 } {
   const calls: string[] = []
@@ -66,9 +62,9 @@ function createController(service: Partial<ProjectVersioningApplicationService>)
   }
   return {
     calls,
-    controller: new ProjectVersioningController(
-      service as ProjectVersioningApplicationService,
-      new IpcExceptionHandler(logger, new IpcErrorMapper())
+    controller: new ProjectVersioningHandlers(
+      service as ManageProjectVersioning,
+      new IpcExceptionHandler(logger)
     )
   }
 }
@@ -182,7 +178,7 @@ describe('提交与回滚用户接口', () => {
 
 describe('提交与回滚客户端', () => {
   it('校验历史页响应，缺失或多余字段都不是成功', async () => {
-    const valid = new ProjectVersioningClientImpl({
+    const valid = new ProjectVersioningClient({
       listVersionHistory: async () => ({
         code: ErrorCodes.success,
         msg: 'ok',
@@ -193,14 +189,14 @@ describe('提交与回滚客户端', () => {
       valid.listHistory({ projectId: 'project-1', pageSize: 20 })
     ).resolves.toMatchObject({ code: ErrorCodes.success, data: historyPage() })
 
-    const missingData = new ProjectVersioningClientImpl({
+    const missingData = new ProjectVersioningClient({
       listVersionHistory: async () => ({ code: ErrorCodes.success, msg: 'ok' })
     } as unknown as DesktopBridge)
     await expect(
       missingData.listHistory({ projectId: 'project-1', pageSize: 20 })
     ).resolves.toMatchObject({ code: ErrorCodes.communicationFailed })
 
-    const extraField = new ProjectVersioningClientImpl({
+    const extraField = new ProjectVersioningClient({
       listVersionHistory: async () => ({
         code: ErrorCodes.success,
         msg: 'ok',
@@ -211,7 +207,7 @@ describe('提交与回滚客户端', () => {
       extraField.listHistory({ projectId: 'project-1', pageSize: 20 })
     ).resolves.toMatchObject({ code: ErrorCodes.communicationFailed })
 
-    const failureWithData = new ProjectVersioningClientImpl({
+    const failureWithData = new ProjectVersioningClient({
       listVersionHistory: async () => ({
         code: ErrorCodes.internalError,
         msg: '失败',
@@ -224,7 +220,7 @@ describe('提交与回滚客户端', () => {
   })
 
   it('撤销状态和清理数量必须符合协议，传输中断返回通信失败', async () => {
-    const wrongUndo = new ProjectVersioningClientImpl({
+    const wrongUndo = new ProjectVersioningClient({
       undoVersionHistoryEntry: async () => ({
         code: ErrorCodes.success,
         msg: 'ok',
@@ -235,7 +231,7 @@ describe('提交与回滚客户端', () => {
       wrongUndo.undoHistoryEntry({ projectId: 'project-1', historyId: 'history-1' })
     ).resolves.toMatchObject({ code: ErrorCodes.communicationFailed })
 
-    const negativeCount = new ProjectVersioningClientImpl({
+    const negativeCount = new ProjectVersioningClient({
       clearVersionHistory: async () => ({
         code: ErrorCodes.success,
         msg: 'ok',
@@ -249,7 +245,7 @@ describe('提交与回滚客户端', () => {
       })
     ).resolves.toMatchObject({ code: ErrorCodes.communicationFailed })
 
-    const interrupted = new ProjectVersioningClientImpl({
+    const interrupted = new ProjectVersioningClient({
       clearVersionHistory: async () => {
         throw new Error('bridge down')
       }
@@ -266,7 +262,7 @@ describe('提交与回滚客户端', () => {
 describe('提交与回滚通道注册', () => {
   it('注册和注销同一份固定通道表，不暴露内部版本方法', () => {
     const detach = registerProjectVersioningIpc({
-      projectVersioning: {} as ProjectVersioningController,
+      projectVersioning: {} as ProjectVersioningHandlers,
       getWindow: () => null,
       rendererUrl: 'http://127.0.0.1:5173/'
     })

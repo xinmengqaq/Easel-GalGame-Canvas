@@ -3,9 +3,9 @@ import { X } from 'lucide-react'
 import { useCallback, useEffect, useRef, type ReactElement, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
-import type { ProjectVersioningClient } from '@interfaces/project-versioning/client/ProjectVersioningClient'
-import type { SceneGenerationClient } from '@interfaces/scene-generation/client/SceneGenerationClient'
-import type { ScenePreviewClient } from '@interfaces/scene-preview/client/ScenePreviewClient'
+import type { ProjectVersioningClient } from '@client/ProjectVersioningClient'
+import type { SceneGenerationClient } from '@client/SceneGenerationClient'
+import type { ScenePreviewClient } from '@client/ScenePreviewClient'
 import {
   Sheet,
   SheetContent,

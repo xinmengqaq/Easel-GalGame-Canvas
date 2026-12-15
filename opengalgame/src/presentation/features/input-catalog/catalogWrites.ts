@@ -2,14 +2,12 @@ import type { QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
 import type {
-  ProjectFolderDeletionPlanVO,
-  ProjectInputCatalogVO
-} from '@application/project-files/vo/ProjectInputCatalogVO'
-import type {
-  ImportProjectFilesVO,
-  ProjectInputSourceSummaryVO
-} from '@application/project-files/vo/ProjectInputSourceVO'
-import type { ProjectFilesClient } from '@interfaces/project-files/client/ProjectFilesClient'
+  ProjectFolderDeletionPlan,
+  ProjectInputCatalogView,
+  ImportProjectFilesResult,
+  ProjectInputSourceSummaryView
+} from '@shared/project-files'
+import type { ProjectFilesClient } from '@client/ProjectFilesClient'
 import { AppException } from '@common/errors/AppException'
 import { failureOf, requireSuccess, type FailureState } from '../../feedback/failure'
 import {
@@ -227,7 +225,14 @@ export async function chooseAndImport(
     }
     if (chosen === null) return { status: 'cancelled' }
     if (!stillCurrentProject(projectId)) return { status: 'not-started' }
-    return await importLocalPaths(client, queryClient, projectId, parentFolderId, chosen, onImported)
+    return await importLocalPaths(
+      client,
+      queryClient,
+      projectId,
+      parentFolderId,
+      chosen,
+      onImported
+    )
   } catch (error) {
     const failure = failureOf(error)
     if (isUncertainCatalogWrite(failure)) return { status: 'unconfirmed' }
@@ -319,7 +324,7 @@ async function importLocalPaths(
   let pendingError: AppException | null = null
   let outcome: CatalogImportOutcome = { status: 'none' }
   try {
-    const catalog = queryClient.getQueryData<ProjectInputCatalogVO>(
+    const catalog = queryClient.getQueryData<ProjectInputCatalogView>(
       projectInputSourcesQueryKey(projectId)
     )
     const result = requireSuccess(
@@ -369,16 +374,14 @@ async function importLocalPaths(
     await reloadCatalog(client, queryClient, projectId)
     if (recovery) {
       outcome =
-        recovery.pending || recovery.committed > 0
-          ? { status: 'unconfirmed' }
-          : { status: 'none' }
+        recovery.pending || recovery.committed > 0 ? { status: 'unconfirmed' } : { status: 'none' }
     }
   }
   if (pendingError) throw pendingError
   return outcome
 }
 
-function toastImportResult(result: ImportProjectFilesVO): void {
+function toastImportResult(result: ImportProjectFilesResult): void {
   if (result.importedFiles.length > 0) {
     toast(workbenchFeedback.importImported(result.importedFiles.length))
   }
@@ -389,7 +392,7 @@ function toastImportResult(result: ImportProjectFilesVO): void {
 
 function importedSourcesOf(
   projectId: string,
-  result: ImportProjectFilesVO
+  result: ImportProjectFilesResult
 ): readonly CatalogImportedSource[] {
   return result.importedFiles.map((source) => ({
     projectId,
@@ -561,10 +564,10 @@ export async function deleteSourceFile(
   client: ProjectFilesClient,
   queryClient: QueryClient,
   projectId: string,
-  target: ProjectInputSourceSummaryVO | null,
+  target: ProjectInputSourceSummaryView | null,
   busy: boolean,
   setBusy: (value: boolean) => void,
-  setDeleteTarget: (value: ProjectInputSourceSummaryVO | null) => void
+  setDeleteTarget: (value: ProjectInputSourceSummaryView | null) => void
 ): Promise<void> {
   if (!target || projectId.length === 0) return
   if (!beginCatalogWrite(projectId, busy, setBusy)) return
@@ -606,7 +609,7 @@ export async function loadFolderDeletionPlan(
   folderId: string,
   busy: boolean,
   setBusy: (value: boolean) => void,
-  setPlan: (value: ProjectFolderDeletionPlanVO | null) => void
+  setPlan: (value: ProjectFolderDeletionPlan | null) => void
 ): Promise<void> {
   if (projectId.length === 0) return
   if (!beginCatalogWrite(projectId, busy, setBusy)) return
@@ -624,10 +627,10 @@ export async function confirmFolderDeletion(
   client: ProjectFilesClient,
   queryClient: QueryClient,
   projectId: string,
-  plan: ProjectFolderDeletionPlanVO | null,
+  plan: ProjectFolderDeletionPlan | null,
   busy: boolean,
   setBusy: (value: boolean) => void,
-  setPlan: (value: ProjectFolderDeletionPlanVO | null) => void
+  setPlan: (value: ProjectFolderDeletionPlan | null) => void
 ): Promise<void> {
   if (!plan || projectId.length === 0) return
   if (!beginCatalogWrite(projectId, busy, setBusy)) return

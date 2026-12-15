@@ -3,11 +3,11 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
 import type {
-  SceneGenerationRenderStatusVO,
-  SceneGenerationUsageVO
-} from '@application/scene-generation/vo/SceneGenerationRenderVO'
+  SceneGenerationRenderStatus,
+  SceneGenerationTokenUsage
+} from '@shared/sceneGenerationRender'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { SceneGenerationClient } from '@interfaces/scene-generation/client/SceneGenerationClient'
+import type { SceneGenerationClient } from '@client/SceneGenerationClient'
 import { GenerationHistory } from '@presentation/pages/workbench/drawer/generation/GenerationHistory'
 import { GenerationHeader } from '@presentation/pages/workbench/drawer/generation/GenerationPanel'
 import type { GenerationActionFailure } from '@presentation/pages/workbench/drawer/generation/generationPresentation'
@@ -18,22 +18,22 @@ function usageOf(
   outputTokens: number,
   totalTokens: number,
   tokenLimit: number | null
-): SceneGenerationUsageVO {
+): SceneGenerationTokenUsage {
   return { inputTokens, outputTokens, totalTokens, tokenLimit }
 }
 
-function status(tokenLimit: number | null): SceneGenerationRenderStatusVO {
+function status(tokenLimit: number | null): SceneGenerationRenderStatus {
   return {
     ...baseStatus(),
     usage: usageOf(1200, 3400, 4600, tokenLimit)
   }
 }
 
-function statusWithUsage(usage: SceneGenerationUsageVO): SceneGenerationRenderStatusVO {
+function statusWithUsage(usage: SceneGenerationTokenUsage): SceneGenerationRenderStatus {
   return { ...baseStatus(), usage }
 }
 
-function baseStatus(): SceneGenerationRenderStatusVO {
+function baseStatus(): SceneGenerationRenderStatus {
   return {
     projectId: 'project-1',
     sceneId: 'scene-1',
@@ -64,7 +64,7 @@ function baseStatus(): SceneGenerationRenderStatusVO {
 }
 
 describe('GenerationHeader Token 统计', () => {
-  function header(usage: SceneGenerationUsageVO): string {
+  function header(usage: SceneGenerationTokenUsage): string {
     return renderToStaticMarkup(
       createElement(GenerationHeader, {
         projectName: '测试工程',
@@ -80,7 +80,7 @@ describe('GenerationHeader Token 统计', () => {
     return match![1].replace(/<[^>]*>/g, '')
   }
 
-  it('输入、输出、总计的可见文本分别来自状态 VO 的 usage', () => {
+  it('输入、输出、总计的可见文本分别来自状态视图的 usage', () => {
     const html = header(usageOf(912, 734, 1646, null))
 
     expect(visibleToken(html, '输入')).toBe('912')
@@ -102,7 +102,7 @@ describe('GenerationHeader Token 统计', () => {
 })
 
 describe('GenerationHeader 只保留 Token 三数', () => {
-  function header(statusValue: SceneGenerationRenderStatusVO | null): string {
+  function header(statusValue: SceneGenerationRenderStatus | null): string {
     return renderToStaticMarkup(
       createElement(GenerationHeader, {
         projectName: '测试工程',
@@ -176,13 +176,13 @@ describe('GenerationHeader 只保留 Token 三数', () => {
 })
 
 describe('GenerationHeader 重新生成与 start 失败', () => {
-  const failedStatus: SceneGenerationRenderStatusVO = {
+  const failedStatus: SceneGenerationRenderStatus = {
     ...baseStatus(),
     state: 'failed',
     stage: 'failed',
     stageMessage: '生成已停止'
   }
-  const completedStatus: SceneGenerationRenderStatusVO = {
+  const completedStatus: SceneGenerationRenderStatus = {
     ...baseStatus(),
     state: 'succeeded',
     stage: 'completed',
@@ -194,14 +194,14 @@ describe('GenerationHeader 重新生成与 start 失败', () => {
     unverified: false
   }
   const previousUsage = usageOf(69187, 3838, 73025, null)
-  const completedWithUsage: SceneGenerationRenderStatusVO = {
+  const completedWithUsage: SceneGenerationRenderStatus = {
     ...completedStatus,
     usage: previousUsage
   }
-  const failedWithUsage: SceneGenerationRenderStatusVO = { ...failedStatus, usage: previousUsage }
+  const failedWithUsage: SceneGenerationRenderStatus = { ...failedStatus, usage: previousUsage }
 
   function renderHeader(
-    statusValue: SceneGenerationRenderStatusVO | null,
+    statusValue: SceneGenerationRenderStatus | null,
     options: { pendingStart?: boolean; startFailure?: GenerationActionFailure | null } = {}
   ): string {
     return renderToStaticMarkup(
@@ -309,7 +309,7 @@ describe('GenerationHeader 重新生成与 start 失败', () => {
   })
 
   it('resume 不进入新会话门控：暂停可续跑时头部仍显示本轮旧 usage', () => {
-    const pausedWithUsage: SceneGenerationRenderStatusVO = {
+    const pausedWithUsage: SceneGenerationRenderStatus = {
       ...baseStatus(),
       state: 'interrupted',
       stage: 'paused',
@@ -351,7 +351,7 @@ describe('AI 历史进行中行', () => {
   }
 
   function historyHtml(
-    activeStatus: SceneGenerationRenderStatusVO | null,
+    activeStatus: SceneGenerationRenderStatus | null,
     canCancel = true
   ): string {
     return renderToStaticMarkup(

@@ -7,25 +7,24 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import type { SceneGenerationServices } from '@bootstrap/sceneGeneration'
-import type { SceneGenerationScopeDTO } from '@application/scene-generation/dto/SceneGenerationDTO'
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
-import type { LoggerGateway } from '@common/logging/LoggerGateway'
+import type { SceneGenerationServices } from '@main/scenes/generation/create'
+import type { SceneGenerationScope } from '@shared/sceneGenerationRequest'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
+import type { LoggerGateway } from '@main/logging/LoggerGateway'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { DesktopBridge } from '@interfaces/client/DesktopBridge'
-import { IpcErrorMapper } from '@interfaces/ipc/errors/IpcErrorMapper'
-import { IpcExceptionHandler } from '@interfaces/ipc/errors/IpcExceptionHandler'
+import type { DesktopBridge } from '@client/DesktopBridge'
+import { IpcExceptionHandler } from '@main/ipc'
 import {
-  SceneGenerationController,
+  SceneGenerationHandlers,
   type SceneGenerationApplicationGateway
-} from '@interfaces/scene-generation/ipc/SceneGenerationController'
-import { SceneGenerationClientImpl } from '@interfaces/scene-generation/client/SceneGenerationClientImpl'
+} from '@main/scenes/generation/ipc/SceneGenerationHandlers'
+import { SceneGenerationClient } from '@client/SceneGenerationClient'
 import {
   generationFixture,
   request,
   validScript,
   type GenerationFixture
-} from '../../../../harness/acceptance/support/generationFixture'
+} from '../../support/generationFixture'
 
 const access = { trusted: true, requestId: 'cleanup-retry-test' }
 
@@ -42,8 +41,8 @@ function logger(): LoggerGateway {
   }
 }
 
-function controllerFor(app: SceneGenerationServices): SceneGenerationController {
-  return new SceneGenerationController(
+function controllerFor(app: SceneGenerationServices): SceneGenerationHandlers {
+  return new SceneGenerationHandlers(
     {
       launch: app.launch,
       renderQuery: app.renderQuery,
@@ -52,19 +51,19 @@ function controllerFor(app: SceneGenerationServices): SceneGenerationController 
       preview: app.candidatePreview,
       generation: app.generation
     } as unknown as SceneGenerationApplicationGateway,
-    new IpcExceptionHandler(logger(), new IpcErrorMapper())
+    new IpcExceptionHandler(logger())
   )
 }
 
-function clientFor(controller: SceneGenerationController): SceneGenerationClientImpl {
-  return new SceneGenerationClientImpl({
+function clientFor(controller: SceneGenerationHandlers): SceneGenerationClient {
+  return new SceneGenerationClient({
     resumeSceneGeneration: (value: unknown) => controller.resume(value, access)
   } as unknown as DesktopBridge)
 }
 
 async function readExecution(
   app: SceneGenerationServices,
-  scope: SceneGenerationScopeDTO
+  scope: SceneGenerationScope
 ): Promise<SceneGenerationExecution> {
   const execution = await app.ports.executions.readExecution(scope)
   if (!execution) throw new Error('执行记录不存在')

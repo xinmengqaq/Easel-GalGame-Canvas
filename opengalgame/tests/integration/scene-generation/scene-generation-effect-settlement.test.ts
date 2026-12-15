@@ -1,15 +1,15 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
-import { createSceneGeneration } from '@bootstrap/sceneGeneration'
-import type * as VerifiedFileWriteModule from '@infrastructure/ai/tools/verifiedFileWrite'
-import type * as DurableEffectModule from '@infrastructure/workflow/execution/durableEffect'
+import { createSceneGeneration } from '@main/scenes/generation/create'
+import type * as VerifiedFileWriteModule from '@main/ai/tools/verifiedFileWrite'
+import type * as DurableEffectModule from '@main/scenes/generation/workflow/execution/durableEffect'
 import {
   generationFixture,
   request,
   validScript,
   type GenerationFixture
-} from '../../../../harness/acceptance/support/generationFixture'
+} from '../../support/generationFixture'
 
 const durableWrites = vi.hoisted(() => ({
   failCompleted: false,
@@ -20,7 +20,7 @@ const fileWrites = vi.hoisted(() => ({
   mode: 'none' as 'none' | 'before' | 'after'
 }))
 
-vi.mock('@infrastructure/ai/tools/verifiedFileWrite', async (importOriginal) => {
+vi.mock('@main/ai/tools/verifiedFileWrite', async (importOriginal) => {
   const actual = await importOriginal<typeof VerifiedFileWriteModule>()
   return {
     ...actual,
@@ -32,7 +32,7 @@ vi.mock('@infrastructure/ai/tools/verifiedFileWrite', async (importOriginal) => 
   }
 })
 
-vi.mock('@infrastructure/workflow/execution/durableEffect', async (importOriginal) => {
+vi.mock('@main/scenes/generation/workflow/execution/durableEffect', async (importOriginal) => {
   const actual = await importOriginal<typeof DurableEffectModule>()
   return {
     ...actual,

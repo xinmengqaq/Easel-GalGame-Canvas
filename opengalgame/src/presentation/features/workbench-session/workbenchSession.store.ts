@@ -1,13 +1,13 @@
 import { create } from 'zustand'
 
 import type {
-  ProjectInputSourceSummaryVO,
-  ProjectInputSourceVO
-} from '@application/project-files/vo/ProjectInputSourceVO'
+  ProjectInputSourceSummaryView,
+  ProjectInputSourceView
+} from '@shared/project-files'
 import type {
-  SceneCanvasArrangementVO,
-  SceneCanvasCardVO
-} from '@application/scene-canvas/vo/SceneCanvasArrangementVO'
+  SceneCanvasArrangementView,
+  SceneCanvasCardView
+} from '@shared/scene-canvas'
 import type { FailureState } from '../../feedback/failure'
 import { promptReferenceIds } from './promptReferences'
 import {
@@ -79,15 +79,15 @@ type WorkbenchSessionActions = {
     canvasId: string
   }) => void
   reset: () => void
-  setCatalog: (sources: readonly ProjectInputSourceSummaryVO[]) => void
+  setCatalog: (sources: readonly ProjectInputSourceSummaryView[]) => void
   setCatalogFailure: (error: FailureState) => void
   setArrangement: (
-    arrangement: SceneCanvasArrangementVO,
-    options?: { baseline?: SceneCanvasArrangementVO }
+    arrangement: SceneCanvasArrangementView,
+    options?: { baseline?: SceneCanvasArrangementView }
   ) => void
   setArrangementEmpty: () => void
   setArrangementFailure: (error: FailureState) => void
-  putSourceDetails: (sources: readonly ProjectInputSourceVO[]) => void
+  putSourceDetails: (sources: readonly ProjectInputSourceView[]) => void
   setInspectionDiagnostics: (diagnostics: WorkbenchSessionState['inspectionDiagnostics']) => void
   setPageBlocked: (blocked: boolean) => void
   selectCard: (cardId: string | null) => void
@@ -101,7 +101,7 @@ type WorkbenchSessionActions = {
   setPromptReferences: (cardId: string, referenceCardIds: readonly string[]) => boolean
   setPromptReferenceAlert: (alert: PromptReferenceAlert | null) => void
   applyServerArrangement: (
-    arrangement: SceneCanvasArrangementVO,
+    arrangement: SceneCanvasArrangementView,
     capture: ArrangementCapture
   ) => boolean
   markSaving: () => void
@@ -520,7 +520,7 @@ function resolveArrangementSaveState(
 
 function pushPast(
   state: WorkbenchSessionState,
-  cards: readonly SceneCanvasCardVO[],
+  cards: readonly SceneCanvasCardView[],
   relations: WorkbenchSessionState['relations']
 ): SessionSnapshot[] {
   return [...state.past, snapshotOf({ cards, relations, viewport: state.viewport })].slice(
@@ -537,12 +537,12 @@ function sameLayout(left: SessionCardLayout, right: SessionCardLayout): boolean 
   )
 }
 
-function mergeCardLayout(card: SceneCanvasCardVO, layout: SessionCardLayout): SceneCanvasCardVO {
-  return { ...card, layout: { ...layout } } as SceneCanvasCardVO
+function mergeCardLayout(card: SceneCanvasCardView, layout: SessionCardLayout): SceneCanvasCardView {
+  return { ...card, layout: { ...layout } } as SceneCanvasCardView
 }
 
 function structureKeyOf(
-  cards: readonly SceneCanvasCardVO[],
+  cards: readonly SceneCanvasCardView[],
   relations: WorkbenchSessionState['relations']
 ): string {
   return JSON.stringify({

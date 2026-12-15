@@ -1,4 +1,4 @@
-import type { ProjectInputSourceSummaryVO } from '@application/project-files/vo/ProjectInputSourceVO'
+import type { ProjectInputSourceSummaryView } from '@shared/project-files'
 import { catalogGroupOf } from '../workbench-session/contentKindLabel'
 import type { CatalogGroup, CatalogTypeFilter } from './inputCatalog.types'
 
@@ -17,11 +17,11 @@ export const catalogTypeOptions: ReadonlyArray<{ value: CatalogTypeFilter; label
 ]
 
 export function filterInputSources(
-  sources: readonly ProjectInputSourceSummaryVO[],
+  sources: readonly ProjectInputSourceSummaryView[],
   query: string,
   group: CatalogGroup,
   type: CatalogTypeFilter
-): ProjectInputSourceSummaryVO[] {
+): ProjectInputSourceSummaryView[] {
   const needle = query.trim().toLowerCase()
   return sources.filter((source) => {
     if (group !== 'all' && catalogGroupOf(source.contentKind) !== group) return false

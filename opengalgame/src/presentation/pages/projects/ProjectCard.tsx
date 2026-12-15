@@ -12,10 +12,10 @@ import { MoreIcon } from '../../components/Icons'
 import { ProjectCoverPlaceholder } from './ProjectCoverPlaceholder'
 import styles from './ProjectsPage.module.css'
 import { useProjectMenuMotion } from './useProjectMenuMotion'
-import type { ProjectListEntryVO } from '@application/projects/vo/ProjectVO'
+import type { ProjectListEntry } from '@shared/projects'
 
 interface ProjectCardProps {
-  entry: ProjectListEntryVO
+  entry: ProjectListEntry
   selected: boolean
   coverSrc?: string
   onSelect: () => void

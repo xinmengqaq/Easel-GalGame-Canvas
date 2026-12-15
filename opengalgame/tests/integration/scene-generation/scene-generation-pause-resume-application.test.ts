@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest'
-import { createSceneGeneration } from '@bootstrap/sceneGeneration'
-import { generationFixture, request } from '../../../../harness/acceptance/support/generationFixture'
+import { createSceneGeneration } from '@main/scenes/generation/create'
+import {
+  generationFixture,
+  request
+} from '../../support/generationFixture'
 
 it('真实装配的安全暂停在重开后不自动调模型，显式继续从原操作生成一次', async () => {
   const f = await generationFixture()

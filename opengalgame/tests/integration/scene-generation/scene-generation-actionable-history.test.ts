@@ -13,19 +13,18 @@ import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { createSceneGeneration, type SceneGenerationServices } from '@bootstrap/sceneGeneration'
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
-import type { SceneGenerationScopeDTO } from '@application/scene-generation/dto/SceneGenerationDTO'
+import { createSceneGeneration, type SceneGenerationServices } from '@main/scenes/generation/create'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
+import type { SceneGenerationScope } from '@shared/sceneGenerationRequest'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { LoggerGateway } from '@common/logging/LoggerGateway'
-import type { DesktopBridge } from '@interfaces/client/DesktopBridge'
-import { IpcErrorMapper } from '@interfaces/ipc/errors/IpcErrorMapper'
-import { IpcExceptionHandler } from '@interfaces/ipc/errors/IpcExceptionHandler'
+import type { LoggerGateway } from '@main/logging/LoggerGateway'
+import type { DesktopBridge } from '@client/DesktopBridge'
+import { IpcExceptionHandler } from '@main/ipc'
 import {
-  SceneGenerationController,
+  SceneGenerationHandlers,
   type SceneGenerationApplicationGateway
-} from '@interfaces/scene-generation/ipc/SceneGenerationController'
-import { SceneGenerationClientImpl } from '@interfaces/scene-generation/client/SceneGenerationClientImpl'
+} from '@main/scenes/generation/ipc/SceneGenerationHandlers'
+import { SceneGenerationClient } from '@client/SceneGenerationClient'
 import {
   readGenerationHistory,
   unfinishedSelectionOf
@@ -34,7 +33,7 @@ import {
   generationFixture,
   request,
   type GenerationFixture
-} from '../../../../harness/acceptance/support/generationFixture'
+} from '../../support/generationFixture'
 
 const access = { trusted: true, requestId: 'actionable-history-test' }
 
@@ -69,14 +68,14 @@ async function reopen(base: GenerationFixture): Promise<Reopened> {
   }
 }
 
-function controllerFor(app: Reopened['app']): SceneGenerationController {
+function controllerFor(app: Reopened['app']): SceneGenerationHandlers {
   const logger: LoggerGateway = {
     debug: () => undefined,
     info: () => undefined,
     warn: () => undefined,
     error: () => undefined
   }
-  return new SceneGenerationController(
+  return new SceneGenerationHandlers(
     {
       launch: app.launch,
       renderQuery: app.renderQuery,
@@ -85,12 +84,12 @@ function controllerFor(app: Reopened['app']): SceneGenerationController {
       preview: app.candidatePreview,
       generation: app.generation
     } as unknown as SceneGenerationApplicationGateway,
-    new IpcExceptionHandler(logger, new IpcErrorMapper())
+    new IpcExceptionHandler(logger)
   )
 }
 
-function clientFor(controller: SceneGenerationController): SceneGenerationClientImpl {
-  return new SceneGenerationClientImpl({
+function clientFor(controller: SceneGenerationHandlers): SceneGenerationClient {
+  return new SceneGenerationClient({
     listSceneGenerationHistory: (value: unknown) => controller.listHistory(value, access),
     getSceneGenerationStatus: (value: unknown) => controller.status(value, access),
     getLatestSceneGeneration: (value: unknown) => controller.latest(value, access),
@@ -98,7 +97,7 @@ function clientFor(controller: SceneGenerationController): SceneGenerationClient
   } as unknown as DesktopBridge)
 }
 
-function identityOf(execution: SceneGenerationExecution): SceneGenerationScopeDTO & {
+function identityOf(execution: SceneGenerationExecution): SceneGenerationScope & {
   threadId: string
   branchId: string
 } {
@@ -113,7 +112,7 @@ function identityOf(execution: SceneGenerationExecution): SceneGenerationScopeDT
 
 async function readExecution(
   app: Reopened['app'],
-  scope: SceneGenerationScopeDTO
+  scope: SceneGenerationScope
 ): Promise<SceneGenerationExecution> {
   const execution = await app.ports.executions.readExecution(scope)
   if (!execution) throw new Error('执行记录不存在')
@@ -229,7 +228,11 @@ it('[R1] 真实写入待核对带合成检查点仍被发现；来源更晚、�
   const reopened = await reopen(base)
   const client = clientFor(controllerFor(reopened.app))
 
-  const initial = await client.listHistory({ projectId: request.projectId, sceneId: request.sceneId, limit: 20 })
+  const initial = await client.listHistory({
+    projectId: request.projectId,
+    sceneId: request.sceneId,
+    limit: 20
+  })
   expect(initial.code).toBe(ErrorCodes.success)
   expect(
     initial.data?.unfinished.find((item) => item.operationId === forkOperationId)

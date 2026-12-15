@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type {
-  SceneGenerationRenderInteractionVO,
-  SceneGenerationRenderStatusVO
-} from '@application/scene-generation/vo/SceneGenerationRenderVO'
+  SceneGenerationRenderInteraction,
+  SceneGenerationRenderStatus
+} from '@shared/sceneGenerationRender'
 import {
   createCreatorActionObservation,
   type CreatorNavigation,
@@ -72,8 +72,8 @@ function setup(): {
 }
 
 function reviewInteraction(
-  overrides: Partial<SceneGenerationRenderInteractionVO> = {}
-): SceneGenerationRenderInteractionVO {
+  overrides: Partial<SceneGenerationRenderInteraction> = {}
+): SceneGenerationRenderInteraction {
   return {
     interactionId: 'interaction-1',
     checkpointId: 'checkpoint-1',
@@ -82,12 +82,12 @@ function reviewInteraction(
     allowedReplies: ['accept', 'revise', 'discard'],
     options: [],
     ...overrides
-  } as SceneGenerationRenderInteractionVO
+  } as SceneGenerationRenderInteraction
 }
 
 function reviewStatus(
-  overrides: Partial<SceneGenerationRenderStatusVO> = {}
-): SceneGenerationRenderStatusVO {
+  overrides: Partial<SceneGenerationRenderStatus> = {}
+): SceneGenerationRenderStatus {
   return {
     projectId: 'p-01',
     sceneId: 'scene-1',
@@ -100,7 +100,7 @@ function reviewStatus(
     previewAvailable: true,
     knownIssues: [],
     ...overrides
-  } as SceneGenerationRenderStatusVO
+  } as SceneGenerationRenderStatus
 }
 
 afterEach(() => {

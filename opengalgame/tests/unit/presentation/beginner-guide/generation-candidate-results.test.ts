@@ -5,15 +5,15 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type {
-  SceneGenerationHistoryPageVO,
-  SceneGenerationRenderInteractionVO,
-  SceneGenerationRenderProgressEventVO,
-  SceneGenerationRenderStatusVO
-} from '@application/scene-generation/vo/SceneGenerationRenderVO'
-import type { AjaxResult } from '@common/contracts/AjaxResult'
+  SceneGenerationHistoryPage,
+  SceneGenerationRenderInteraction,
+  SceneGenerationRenderProgressEvent,
+  SceneGenerationRenderStatus
+} from '@shared/sceneGenerationRender'
+import type { AjaxResult } from '@shared/result'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { ProjectClient } from '@interfaces/client/ProjectClient'
-import type { SceneGenerationClient } from '@interfaces/scene-generation/client/SceneGenerationClient'
+import type { ProjectClient } from '@client/ProjectClient'
+import type { SceneGenerationClient } from '@client/SceneGenerationClient'
 import {
   createCreatorActionObservation,
   type CreatorActionObservation,
@@ -43,7 +43,7 @@ import {
 import { useWorkbenchSessionStore } from '@presentation/features/workbench-session/workbenchSession.store'
 import {
   useSceneGeneration,
-  type SceneGenerationController,
+  type SceneGenerationHandlers,
   type UseSceneGenerationOptions
 } from '@presentation/pages/workbench/drawer/generation/useSceneGeneration'
 import type { AppPage } from '@presentation/stores/navigation.store'
@@ -91,8 +91,8 @@ function failed(code: number, msg: string): AjaxResult<never> {
 
 function statusOf(
   operationId: string,
-  overrides: Partial<SceneGenerationRenderStatusVO> = {}
-): SceneGenerationRenderStatusVO {
+  overrides: Partial<SceneGenerationRenderStatus> = {}
+): SceneGenerationRenderStatus {
   return {
     projectId: PROJECT_ID,
     sceneId: SCENE_ID,
@@ -124,8 +124,8 @@ function statusOf(
 }
 
 function reviewInteraction(
-  overrides: Partial<SceneGenerationRenderInteractionVO> = {}
-): SceneGenerationRenderInteractionVO {
+  overrides: Partial<SceneGenerationRenderInteraction> = {}
+): SceneGenerationRenderInteraction {
   return {
     interactionId: 'interaction-a',
     checkpointId: 'checkpoint-a',
@@ -135,10 +135,10 @@ function reviewInteraction(
     options: [],
     candidateSnapshotId: 'candidate-a',
     ...overrides
-  } as SceneGenerationRenderInteractionVO
+  } as SceneGenerationRenderInteraction
 }
 
-function waitingStatus(): SceneGenerationRenderStatusVO {
+function waitingStatus(): SceneGenerationRenderStatus {
   return statusOf('operation-a', {
     state: 'waiting',
     stage: 'waitingReview',
@@ -154,7 +154,7 @@ function waitingStatus(): SceneGenerationRenderStatusVO {
 function committedStatus(
   operationId = 'operation-a',
   candidateSnapshotId = 'candidate-a'
-): SceneGenerationRenderStatusVO {
+): SceneGenerationRenderStatus {
   return statusOf(operationId, {
     state: 'succeeded',
     stage: 'completed',
@@ -168,7 +168,7 @@ function committedStatus(
   })
 }
 
-function failedRepairStatus(): SceneGenerationRenderStatusVO {
+function failedRepairStatus(): SceneGenerationRenderStatus {
   return statusOf('operation-a', {
     state: 'failed',
     stage: 'failed',
@@ -185,7 +185,7 @@ function failedRepairStatus(): SceneGenerationRenderStatusVO {
   })
 }
 
-function historyPageOf(operationId: string): SceneGenerationHistoryPageVO {
+function historyPageOf(operationId: string): SceneGenerationHistoryPage {
   return {
     items: [
       {
@@ -238,10 +238,10 @@ function startWorkbench(): void {
 }
 
 async function mountSceneGeneration(options: UseSceneGenerationOptions): Promise<{
-  controller: () => SceneGenerationController
+  controller: () => SceneGenerationHandlers
   unmount: () => Promise<void>
 }> {
-  let current: SceneGenerationController | null = null
+  let current: SceneGenerationHandlers | null = null
   const Probe = (): null => {
     current = useSceneGeneration(options)
     return null
@@ -367,10 +367,6 @@ function observeGuide(): {
   return { observation, unsubscribe, navigation }
 }
 
-function createDeferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
-  return Promise.withResolvers<T>()
-}
-
 function sessionAtGenerationWait(): GuideSessionModel {
   let model = createGuideSessionModel(createDefaultGuidePreferences())
   model = guideSessionReduce(
@@ -401,7 +397,7 @@ function sessionAtGenerationWait(): GuideSessionModel {
 }
 
 function sessionAtFailedGeneration(): GuideSessionModel {
-  let model = guideSessionReduce(
+  const model = guideSessionReduce(
     sessionAtGenerationWait(),
     {
       type: 'fact',
@@ -485,7 +481,7 @@ describe('生成候选结果回流', () => {
       unsubscribe()
     })
 
-    const statuses = new Map<string, SceneGenerationRenderStatusVO>([
+    const statuses = new Map<string, SceneGenerationRenderStatus>([
       ['operation-a', failedRepairStatus()]
     ])
     const client = {
@@ -591,7 +587,12 @@ describe('生成候选结果回流', () => {
     } as unknown as SceneGenerationClient
 
     const host = await mountSceneGeneration(
-      generationOptions(observation, client, async () => ({ ok: true as const }), () => undefined)
+      generationOptions(
+        observation,
+        client,
+        async () => ({ ok: true as const }),
+        () => undefined
+      )
     )
     cleanup.push(host.unmount)
 
@@ -622,7 +623,7 @@ describe('生成候选结果回流', () => {
       unsubscribe()
     })
 
-    let progressListener: ((event: SceneGenerationRenderProgressEventVO) => void) | null = null
+    let progressListener: ((event: SceneGenerationRenderProgressEvent) => void) | null = null
     const client = {
       listHistory: vi.fn(async () =>
         ok({
@@ -642,7 +643,7 @@ describe('生成候选结果回流', () => {
             }
           ],
           unfinished: []
-        } satisfies SceneGenerationHistoryPageVO)
+        } satisfies SceneGenerationHistoryPage)
       ),
       status: vi.fn(async () => ok(waitingStatus())),
       latest: vi.fn(async () => ok(null)),
@@ -672,8 +673,11 @@ describe('生成候选结果回流', () => {
 
     const accepted: string[] = []
     const host = await mountSceneGeneration(
-      generationOptions(observation, client, async () => ({ ok: true as const }), () =>
-        accepted.push('accepted')
+      generationOptions(
+        observation,
+        client,
+        async () => ({ ok: true as const }),
+        () => accepted.push('accepted')
       )
     )
     cleanup.push(host.unmount)
@@ -731,7 +735,7 @@ describe('生成候选结果回流', () => {
       unsubscribe()
     })
 
-    let progressListener: ((event: SceneGenerationRenderProgressEventVO) => void) | null = null
+    let progressListener: ((event: SceneGenerationRenderProgressEvent) => void) | null = null
     const client = {
       listHistory: vi.fn(async () =>
         ok({
@@ -751,7 +755,7 @@ describe('生成候选结果回流', () => {
             }
           ],
           unfinished: []
-        } satisfies SceneGenerationHistoryPageVO)
+        } satisfies SceneGenerationHistoryPage)
       ),
       status: vi.fn(async () => ok(waitingStatus())),
       latest: vi.fn(async () => ok(null)),
@@ -781,8 +785,11 @@ describe('生成候选结果回流', () => {
 
     const accepted: string[] = []
     const host = await mountSceneGeneration(
-      generationOptions(observation, client, async () => ({ ok: true as const }), () =>
-        accepted.push('accepted')
+      generationOptions(
+        observation,
+        client,
+        async () => ({ ok: true as const }),
+        () => accepted.push('accepted')
       )
     )
     cleanup.push(host.unmount)
@@ -858,7 +865,12 @@ describe('生成候选结果回流', () => {
 
     let firstMounted = true
     const first = await mountSceneGeneration(
-      generationOptions(observation, client, async () => ({ ok: true as const }), () => undefined)
+      generationOptions(
+        observation,
+        client,
+        async () => ({ ok: true as const }),
+        () => undefined
+      )
     )
     cleanup.push(async () => {
       if (firstMounted) await first.unmount()
@@ -874,7 +886,12 @@ describe('生成候选结果回流', () => {
 
     currentStatus = committedStatus()
     const second = await mountSceneGeneration(
-      generationOptions(observation, client, async () => ({ ok: true as const }), () => undefined)
+      generationOptions(
+        observation,
+        client,
+        async () => ({ ok: true as const }),
+        () => undefined
+      )
     )
     cleanup.push(second.unmount)
     await waitFor(() => second.controller().status?.state === 'succeeded')
@@ -903,7 +920,7 @@ describe('生成候选结果回流', () => {
       unsubscribe()
     })
 
-    let progressListener: ((event: SceneGenerationRenderProgressEventVO) => void) | null = null
+    let progressListener: ((event: SceneGenerationRenderProgressEvent) => void) | null = null
     const client = {
       listHistory: vi.fn(async () => ok(historyPageOf('operation-a'))),
       status: vi.fn(async () => ok(waitingStatus())),
@@ -918,7 +935,12 @@ describe('生成候选结果回流', () => {
     } as unknown as SceneGenerationClient
 
     const host = await mountSceneGeneration(
-      generationOptions(observation, client, async () => ({ ok: true as const }), () => undefined)
+      generationOptions(
+        observation,
+        client,
+        async () => ({ ok: true as const }),
+        () => undefined
+      )
     )
     cleanup.push(host.unmount)
     await waitFor(() => host.controller().status?.state === 'waiting')
@@ -971,7 +993,12 @@ describe('生成候选结果回流', () => {
     } as unknown as SceneGenerationClient
 
     const host = await mountSceneGeneration(
-      generationOptions(observation, client, async () => ({ ok: true as const }), () => undefined)
+      generationOptions(
+        observation,
+        client,
+        async () => ({ ok: true as const }),
+        () => undefined
+      )
     )
     cleanup.push(host.unmount)
     await waitFor(() => host.controller().status?.state === 'succeeded')
@@ -993,21 +1020,19 @@ describe('生成候选结果回流', () => {
     const guideFacts: GuideFact[] = []
     const unsubscribeFacts = observation.source.subscribe((nextFact) => {
       guideFacts.push(nextFact)
-      session = guideSessionReduce(
-        session,
-        { type: 'fact', fact: nextFact },
-        null
-      )
+      session = guideSessionReduce(session, { type: 'fact', fact: nextFact }, null)
     })
     cleanup.push(async () => {
       unsubscribeFacts()
       unsubscribe()
     })
 
-    const deferred = Promise.withResolvers<AjaxResult<SceneGenerationRenderStatusVO>>()
+    const deferred = Promise.withResolvers<AjaxResult<SceneGenerationRenderStatus>>()
     const start = vi.fn(() => deferred.promise)
     const client = {
-      listHistory: vi.fn(async () => ok({ items: [], unfinished: [] } satisfies SceneGenerationHistoryPageVO)),
+      listHistory: vi.fn(async () =>
+        ok({ items: [], unfinished: [] } satisfies SceneGenerationHistoryPage)
+      ),
       status: vi.fn(async () => ok(waitingStatus())),
       latest: vi.fn(async () => ok(null)),
       start,
@@ -1018,7 +1043,12 @@ describe('生成候选结果回流', () => {
 
     let mounted = true
     const host = await mountSceneGeneration(
-      generationOptions(observation, client, async () => ({ ok: true as const }), () => undefined)
+      generationOptions(
+        observation,
+        client,
+        async () => ({ ok: true as const }),
+        () => undefined
+      )
     )
     cleanup.push(async () => {
       if (mounted) await host.unmount()
@@ -1085,7 +1115,12 @@ describe('生成候选结果回流', () => {
       subscribeProgress: vi.fn(() => () => undefined)
     } as unknown as SceneGenerationClient
     const remounted = await mountSceneGeneration(
-      generationOptions(observation, remountClient, async () => ({ ok: true as const }), () => undefined)
+      generationOptions(
+        observation,
+        remountClient,
+        async () => ({ ok: true as const }),
+        () => undefined
+      )
     )
     cleanup.push(remounted.unmount)
     await waitFor(() => remounted.controller().status?.state === 'waiting')
@@ -1119,18 +1154,14 @@ describe('生成候选结果回流', () => {
     const guideFacts: GuideFact[] = []
     const unsubscribeFacts = observation.source.subscribe((nextFact) => {
       guideFacts.push(nextFact)
-      session = guideSessionReduce(
-        session,
-        { type: 'fact', fact: nextFact },
-        null
-      )
+      session = guideSessionReduce(session, { type: 'fact', fact: nextFact }, null)
     })
     cleanup.push(async () => {
       unsubscribeFacts()
       unsubscribe()
     })
 
-    const deferred = Promise.withResolvers<AjaxResult<SceneGenerationRenderStatusVO>>()
+    const deferred = Promise.withResolvers<AjaxResult<SceneGenerationRenderStatus>>()
     const retry = vi.fn(() => deferred.promise)
     const client = {
       listHistory: vi.fn(async () => ok(historyPageOf('operation-a'))),
@@ -1144,7 +1175,12 @@ describe('生成候选结果回流', () => {
 
     let mounted = true
     const host = await mountSceneGeneration(
-      generationOptions(observation, client, async () => ({ ok: true as const }), () => undefined)
+      generationOptions(
+        observation,
+        client,
+        async () => ({ ok: true as const }),
+        () => undefined
+      )
     )
     cleanup.push(async () => {
       if (mounted) await host.unmount()

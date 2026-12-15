@@ -1,5 +1,4 @@
-import type { DialogueTextEditDTO } from '@application/scene-preview/dto/DialogueSaveDTO'
-import type { SceneDialogueVO } from '@application/scene-preview/vo/ScenePreviewSessionVO'
+import type { DialogueTextEdit, SceneDialogue } from '@shared/scene-preview'
 
 import { mergeCommittedEdits, normalizeDrafts } from './previewPresentation'
 
@@ -32,7 +31,7 @@ const closedHistory: PreviewDraftHistoryState = {
   mergeOpen: false
 }
 
-export function createPreviewDraftState(dialogues: readonly SceneDialogueVO[]): PreviewDraftState {
+export function createPreviewDraftState(dialogues: readonly SceneDialogue[]): PreviewDraftState {
   return {
     baseline: Object.fromEntries(dialogues.map((dialogue) => [dialogue.dialogueId, dialogue.text])),
     drafts: {},
@@ -152,7 +151,7 @@ export function redoPreviewDraft(state: PreviewDraftState): PreviewDraftHistoryS
 
 export function commitPreviewDraftSave(
   state: PreviewDraftState,
-  committedEdits: readonly DialogueTextEditDTO[]
+  committedEdits: readonly DialogueTextEdit[]
 ): PreviewDraftState {
   const commits = committedEdits.filter((edit) => {
     const baselineText = state.baseline[edit.dialogueId]

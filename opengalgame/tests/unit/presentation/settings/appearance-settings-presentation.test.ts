@@ -5,13 +5,10 @@ import { toast } from 'sonner'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { AjaxResult } from '@common/contracts/AjaxResult'
+import type { AjaxResult } from '@shared/result'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type {
-  AppearanceSettingsVO,
-  FontPresetOptionVO
-} from '@application/settings/appearance/vo/AppearanceSettingsVO'
-import type { AppearanceSettingsClient } from '@interfaces/settings/appearance/client/AppearanceSettingsClient'
+import type { AppearanceFontPreset, AppearanceSettingsView } from '@shared/appearance'
+import type { AppearanceSettingsClient } from '@client/AppearanceSettingsClient'
 import {
   applyAppearanceTokens,
   bodyTextSizeValueText,
@@ -42,7 +39,7 @@ vi.mock('sonner', () => {
   return { toast }
 })
 
-const fontPresets: readonly FontPresetOptionVO[] = [
+const fontPresets: readonly AppearanceFontPreset[] = [
   {
     id: 'system',
     label: '系统字体',
@@ -61,7 +58,7 @@ const fontPresets: readonly FontPresetOptionVO[] = [
   }
 ]
 
-function makeVO(overrides: Partial<AppearanceSettingsVO> = {}): AppearanceSettingsVO {
+function makeView(overrides: Partial<AppearanceSettingsView> = {}): AppearanceSettingsView {
   return {
     fontPresetId: 'system',
     bodyTextSize: 15,
@@ -207,7 +204,7 @@ describe('settings presentation', () => {
 
   it('reports selected font availability through an injected probe', async () => {
     const client: AppearanceSettingsClient = {
-      readAppearance: vi.fn().mockResolvedValue(ok(makeVO())),
+      readAppearance: vi.fn().mockResolvedValue(ok(makeView())),
       saveAppearance: vi.fn()
     }
     const container = document.createElement('div')
@@ -242,8 +239,8 @@ describe('settings presentation', () => {
   it('handles 5102 save failure without optimistic baseline update and supports reload', async () => {
     const readAppearance = vi
       .fn<AppearanceSettingsClient['readAppearance']>()
-      .mockResolvedValueOnce(ok(makeVO()))
-      .mockResolvedValueOnce(ok(makeVO({ bodyTextSize: 19 })))
+      .mockResolvedValueOnce(ok(makeView()))
+      .mockResolvedValueOnce(ok(makeView({ bodyTextSize: 19 })))
     const saveAppearance = vi
       .fn<AppearanceSettingsClient['saveAppearance']>()
       .mockResolvedValueOnce({ code: ErrorCodes.communicationFailed, msg: '通信超时' })

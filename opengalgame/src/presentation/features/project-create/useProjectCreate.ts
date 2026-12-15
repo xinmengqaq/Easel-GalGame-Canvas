@@ -11,8 +11,8 @@ import {
 import { PROJECT_WORKSPACE_NOT_READY_CODE } from '../../feedback/workbenchFeedback'
 import { projectListQueryKey } from '../../pages/projects/useProjectsList'
 import { useNavigationStore } from '../../stores/navigation.store'
-import type { CreateProjectDTO } from '@application/projects/dto/ProjectDTO'
-import type { ProjectClient } from '@interfaces/client/ProjectClient'
+import type { CreateProject } from '@shared/projects'
+import type { ProjectClient } from '@client/ProjectClient'
 
 export type CreateViewState = 'closed' | 'editing' | 'creating' | 'failure'
 
@@ -60,7 +60,7 @@ export function useProjectCreate(
   const [locationError, setLocationError] = useState<string | null>(null)
   const [error, setError] = useState<FailureState | null>(null)
   const [confirmClose, setConfirmClose] = useState(false)
-  const [pendingRequest, setPendingRequest] = useState<CreateProjectDTO | null>(null)
+  const [pendingRequest, setPendingRequest] = useState<CreateProject | null>(null)
   const [workspaceProjectId, setWorkspaceProjectId] = useState<string | null>(null)
   const [rebuilding, setRebuilding] = useState(false)
 
@@ -118,7 +118,7 @@ export function useProjectCreate(
       setLocationError('请选择保存位置')
       return
     }
-    const request: CreateProjectDTO = {
+    const request: CreateProject = {
       operationId: crypto.randomUUID(),
       name: trimmed,
       synopsis: synopsis || undefined
@@ -127,7 +127,7 @@ export function useProjectCreate(
     await create(request)
   }
 
-  async function create(request: CreateProjectDTO): Promise<void> {
+  async function create(request: CreateProject): Promise<void> {
     setState('creating')
     setFieldError(null)
     setLocationError(null)

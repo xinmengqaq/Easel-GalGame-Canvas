@@ -8,7 +8,7 @@ import {
   type SyntheticEvent
 } from 'react'
 
-import type { ProjectFileAssetKind } from '@application/project-files/vo/ProjectInputSourceVO'
+import type { ProjectFileAssetKind } from '@shared/project-files'
 import { PauseIcon, PlayIcon } from '../../pages/workbench/WorkbenchIcons'
 import { MediaFallback } from '../scene-input-cards/MediaFallback'
 import { CardMediaOffIcon } from '../scene-input-cards/InputCardIcons'

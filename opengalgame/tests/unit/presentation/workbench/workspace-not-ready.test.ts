@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient } from '@tanstack/react-query'
 
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { AjaxResult } from '@common/contracts/AjaxResult'
-import type { ProjectClient } from '@interfaces/client/ProjectClient'
-import type { ProjectFilesClient } from '@interfaces/project-files/client/ProjectFilesClient'
-import type { SceneCanvasClient } from '@interfaces/scene-canvas/client/SceneCanvasClient'
-import type { SceneGenerationClient } from '@interfaces/scene-generation/client/SceneGenerationClient'
+import type { AjaxResult } from '@shared/result'
+import type { ProjectClient } from '@client/ProjectClient'
+import type { ProjectFilesClient } from '@client/ProjectFilesClient'
+import type { SceneCanvasClient } from '@client/SceneCanvasClient'
+import type { SceneGenerationClient } from '@client/SceneGenerationClient'
 import { PROJECT_WORKSPACE_NOT_READY_CODE } from '@presentation/feedback/workbenchFeedback'
 import { useWorkbenchSessionStore } from '@presentation/features/workbench-session/workbenchSession.store'
 import { useNavigationStore } from '@presentation/stores/navigation.store'
@@ -18,7 +18,6 @@ import {
   beginWorkspaceRebuild,
   ensureOpenedWorkspace,
   rebuildOpenedWorkspace,
-  refreshSources,
   type WorkspaceRebuildPhase
 } from '@presentation/pages/workbench/useWorkbenchPage'
 
@@ -179,25 +178,6 @@ describe('工作区未就绪', () => {
     expect(useWorkbenchSessionStore.getState().viewport).toEqual({ x: 4, y: 5, zoom: 1.2 })
     expect(useWorkbenchSessionStore.getState().saveError).toBeNull()
     expect(useWorkbenchSessionStore.getState().saveState).toBe('dirty')
-  })
-
-  it('来源刷新不核对工作区', async () => {
-    useWorkbenchSessionStore.getState().startSession({
-      projectId: 'p-01',
-      projectName: '未寄出的第二封信',
-      sceneId: 'scene-1',
-      canvasId: 'canvas-1'
-    })
-    const ensure = vi.fn()
-    const projectFiles = {
-      ensureProjectWorkspace: ensure,
-      listProjectInputSources: async () =>
-        ok({ projectId: 'p-01', catalogVersion: 'v', folders: [], sources: [] })
-    } as unknown as ProjectFilesClient
-
-    await refreshSources(projectFiles, new QueryClient(), 'p-01')
-
-    expect(ensure).not.toHaveBeenCalled()
   })
 
   it('生成启动遇到 1309 只返回安全文案，历史和状态查询不核对工作区', async () => {

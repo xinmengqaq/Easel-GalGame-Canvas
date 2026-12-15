@@ -3,9 +3,8 @@ import { ChevronDown, PenLine, RefreshCw, RotateCcw, Sparkles, Trash2, X } from 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { toast } from 'sonner'
 
-import type { ClearVersionHistoryDTO } from '@application/project-versioning/dto/ProjectVersioningDTO'
-import type { VersionHistoryEntryVO } from '@application/project-versioning/vo/VersionHistoryVO'
-import type { ProjectVersioningClient } from '@interfaces/project-versioning/client/ProjectVersioningClient'
+import type { ClearVersionHistory, VersionHistoryEntry } from '@shared/project-versioning'
+import type { ProjectVersioningClient } from '@client/ProjectVersioningClient'
 import {
   Collapsible,
   CollapsibleContent,
@@ -53,9 +52,9 @@ interface VersionHistoryPanelProps {
 }
 
 type ConfirmState =
-  | { kind: 'undo'; entry: VersionHistoryEntryVO }
-  | { kind: 'clearEntry'; entry: VersionHistoryEntryVO }
-  | { kind: 'clearCategory'; entry: VersionHistoryEntryVO }
+  | { kind: 'undo'; entry: VersionHistoryEntry }
+  | { kind: 'clearEntry'; entry: VersionHistoryEntry }
+  | { kind: 'clearCategory'; entry: VersionHistoryEntry }
 
 const RELOAD_ERROR_TOAST = 'works-reload-error'
 const MORE_ERROR_TOAST = 'works-more-error'
@@ -85,7 +84,7 @@ function WorksRow({
   selected,
   onSelect
 }: {
-  entry: VersionHistoryEntryVO
+  entry: VersionHistoryEntry
   selected: boolean
   onSelect: () => void
 }): ReactElement {
@@ -239,7 +238,7 @@ function WorksDetail({
   onClearCategory,
   onClose
 }: {
-  entry: VersionHistoryEntryVO
+  entry: VersionHistoryEntry
   canWrite: boolean
   blockedReason: string | null
   onUndo: () => void
@@ -603,7 +602,7 @@ export function VersionHistoryPanel({
 
   const confirmClear = async (): Promise<void> => {
     if (!confirm || confirm.kind === 'undo') return
-    const selection: ClearVersionHistoryDTO['selection'] =
+    const selection: ClearVersionHistory['selection'] =
       confirm.kind === 'clearEntry'
         ? { kind: 'entry', historyId: confirm.entry.historyId }
         : {

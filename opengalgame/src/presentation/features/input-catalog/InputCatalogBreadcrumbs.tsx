@@ -1,12 +1,12 @@
 import type { ReactElement } from 'react'
 
-import type { ProjectFolderVO } from '@application/project-files/vo/ProjectInputCatalogVO'
+import type { ProjectFolderView } from '@shared/project-files'
 import { ChevronIcon, FolderUpIcon } from './InputCatalogIcons'
 import type { CatalogFolderId } from './inputCatalog.types'
 import styles from './InputCatalogPanel.module.css'
 
 interface InputCatalogBreadcrumbsProps {
-  folders: readonly ProjectFolderVO[]
+  folders: readonly ProjectFolderView[]
   currentFolderId: CatalogFolderId
   onOpen: (folderId: CatalogFolderId) => void
 }

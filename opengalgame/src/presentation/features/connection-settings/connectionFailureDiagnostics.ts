@@ -13,7 +13,7 @@ const fixedReasonLabels: Readonly<Record<string, string>> = {
   providerRefusal: '模型拒绝完成请求',
   providerContentFlagged: '输出被标记为敏感内容',
   providerUnknownStopReason: '上游返回未知停止原因',
-  providerError: '上游返回未分类错误',
+  providerError: '上游返回无法识别的错误',
   invalidProviderResponse: '响应格式无法识别'
 }
 
@@ -42,8 +42,8 @@ function httpStatusLabel(status: number): string {
 }
 
 export interface ConnectionFailureDiagnostic {
-  /** 只含可展示的安全分类。 */
-  label: string
+  /** 只含可展示的安全分类；没有对应分类时为 null。 */
+  label: string | null
   /** 允许展示和写入 data-reason 的固定 token。 */
   reason: string | null
 }
@@ -61,14 +61,12 @@ export function connectionFailureDiagnostic(
     const fixed = fixedReasonLabels[reason]
     if (fixed !== undefined) return { label: fixed, reason }
   }
-  return {
-    label: codeLabels[code] ?? '未分类的连接错误',
-    reason: null
-  }
+  return { label: codeLabels[code] ?? null, reason: null }
 }
 
 export function connectionFailureDiagnosticText(code: number, reason: string | undefined): string {
-  return `分类：${connectionFailureDiagnostic(code, reason).label}`
+  const { label } = connectionFailureDiagnostic(code, reason)
+  return `分类：${label ?? `code ${code}`}`
 }
 
 /**

@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest'
 
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
-import type { SceneGenerationHistoryReader } from '@application/scene-generation/ports/SceneGenerationHistoryReader'
-import { QuerySceneGenerationHistory } from '@application/scene-generation/services/impl/QuerySceneGenerationHistory'
-import type { SceneGenerationStateVO } from '@application/scene-generation/vo/SceneGenerationVO'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
+import type { SceneGenerationHistoryReader } from '@main/scenes/generation/contracts'
+import { QuerySceneGenerationHistory } from '@main/scenes/generation/query/history'
+import type { SceneGenerationState } from '@shared/sceneGenerationView'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
 
 const sameTime = '2026-10-21T09:00:00.000Z'
@@ -61,7 +61,7 @@ const unreadHistory: SceneGenerationHistoryReader = {
 function savedOperation(
   operationId: string,
   checkpointId: string | undefined,
-  state: SceneGenerationStateVO,
+  state: SceneGenerationState,
   time: { updatedAt?: string; timelineAt?: string }
 ): SceneGenerationExecution {
   return {
@@ -92,7 +92,12 @@ function savedOperation(
     reviewCandidate: false,
     baseline: { commitId: 'baseline', affectedFiles: [], lockState: 'unlocked' },
     state,
-    step: state === 'running' ? ('generating' as const) : state === 'committing' ? ('committing' as const) : undefined,
+    step:
+      state === 'running'
+        ? ('generating' as const)
+        : state === 'committing'
+          ? ('committing' as const)
+          : undefined,
     attempt: 1,
     sequence: 1,
     budget: { correctionsUsed: 0, modelCallsUsed: 0, toolCallsUsed: 0, activeElapsedMs: 0 },

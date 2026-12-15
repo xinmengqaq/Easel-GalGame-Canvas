@@ -2,7 +2,7 @@ import { useCallback, useState, type DragEvent } from 'react'
 import { useReactFlow } from '@xyflow/react'
 import { toast } from 'sonner'
 
-import type { ProjectFilesClient } from '@interfaces/project-files/client/ProjectFilesClient'
+import type { ProjectFilesClient } from '@client/ProjectFilesClient'
 import { requireSuccess } from '../../feedback/failure'
 import { workbenchFeedback } from '../../feedback/workbenchFeedback'
 import { useWorkbenchCommands } from '../workbench-session/workbenchCommandsContext'
@@ -66,8 +66,7 @@ export function useSceneCanvasDragAndDrop(client: ProjectFilesClient): {
         )
         if (useWorkbenchSessionStore.getState().projectId !== projectId) return
         useWorkbenchSessionStore.getState().putSourceDetails(snapshot.sources)
-      } catch {
-      }
+      } catch {}
     },
     [client, commands, screenToFlowPosition]
   )

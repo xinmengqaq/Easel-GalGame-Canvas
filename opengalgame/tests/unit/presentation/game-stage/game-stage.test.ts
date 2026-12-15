@@ -2,8 +2,8 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
-import type { PreviewRuntimeEventVO } from '@application/scene-preview/vo/PreviewRuntimeVO'
-import type { CandidatePreviewEventVO } from '@interfaces/scene-preview/contracts/ScenePreviewResponseSchema'
+import type { PreviewRuntimeEvent } from '@shared/scene-preview'
+import type { CandidatePreviewEvent } from '@client/ScenePreviewResponseSchema'
 import {
   GameStageFrame,
   GAME_STAGE_IFRAME_ALLOW
@@ -15,7 +15,7 @@ import {
   gameStageEventOfRuntime
 } from '@presentation/features/game-stage/gameStageEvents'
 
-const runtimeStage: PreviewRuntimeEventVO = {
+const runtimeStage: PreviewRuntimeEvent = {
   type: 'stage',
   previewSessionId: 'session-1',
   contentBasis: { digest: 'digest', parserVersion: 'parser', engineVersion: 'engine' },
@@ -33,9 +33,9 @@ const candidateIdentity = {
 }
 
 function candidateEvent(
-  type: CandidatePreviewEventVO['type'],
+  type: CandidatePreviewEvent['type'],
   sequence = 1
-): CandidatePreviewEventVO {
+): CandidatePreviewEvent {
   const identity = {
     sequence,
     ...candidateIdentity

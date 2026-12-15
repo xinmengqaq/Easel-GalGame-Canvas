@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest'
 
-import { toRenderStatusVO } from '@application/scene-generation/mapping/SceneGenerationRenderProjection'
-import { LaunchSceneGeneration } from '@application/scene-generation/services/impl/LaunchSceneGeneration'
-import type { SceneGenerationRenderDependencies } from '@application/scene-generation/services/impl/SceneGenerationRenderDependencies'
-import type { SceneGenerationApplicationService } from '@application/scene-generation/services/SceneGenerationApplicationService'
-import type { SceneCanvasArrangementVO } from '@application/scene-canvas/vo/SceneCanvasArrangementVO'
+import { toRenderStatus } from '@main/scenes/generation/query/renderProjection'
+import { LaunchSceneGeneration } from '@main/scenes/generation/start/launch'
+import type { SceneGenerationRenderDependencies } from '@main/scenes/generation/query/render'
+import type { RunSceneGeneration } from '@main/scenes/generation/run/application'
+import type { SceneCanvasArrangementView } from '@shared/scene-canvas'
 import {
   repairRetryViewOf,
   retryRepairRequestOf
 } from '@presentation/pages/workbench/drawer/generation/generationPresentation'
 
-import type { ReplySceneGenerationInteractionDTO } from '@application/scene-generation/dto/SceneGenerationDTO'
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
+import type { ReplySceneGenerationInteraction } from '@shared/sceneGenerationRequest'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
 
 import {
   createSceneGenerationFixture,
@@ -27,7 +27,7 @@ function reviseReply(
   source: SceneGenerationExecution,
   body: string,
   replyId: string
-): ReplySceneGenerationInteractionDTO {
+): ReplySceneGenerationInteraction {
   return {
     projectId: source.projectId,
     sceneId: source.sceneId,
@@ -46,7 +46,7 @@ function clarifyReply(
   source: SceneGenerationExecution,
   body: string,
   replyId: string
-): ReplySceneGenerationInteractionDTO {
+): ReplySceneGenerationInteraction {
   return {
     ...reviseReply(source, body, replyId),
     reply: { kind: 'clarify', body }
@@ -210,7 +210,7 @@ describe('场景生成动作分路径', () => {
     })
     const created = f.executions.get('operation-2')!
 
-    const status = toRenderStatusVO(created)
+    const status = toRenderStatus(created)
     expect(status.userMessages).toEqual([{ kind: 'revise', body: instruction, round: 1 }])
 
     const failed = {
@@ -221,7 +221,7 @@ describe('场景生成动作分路径', () => {
       candidateSnapshotId: 'snapshot-2',
       failure: { code: 4101, message: '候选未通过' }
     }
-    const failedStatus = toRenderStatusVO(failed)
+    const failedStatus = toRenderStatus(failed)
     expect(failedStatus.failure?.unverified).toBe(false)
     expect(repairRetryViewOf(failedStatus)).toMatchObject({
       isRepair: true,
@@ -238,11 +238,11 @@ describe('场景生成动作分路径', () => {
       instruction
     })
 
-    expect(toRenderStatusVO({ ...created, replies: [] }).userMessages).toEqual([
+    expect(toRenderStatus({ ...created, replies: [] }).userMessages).toEqual([
       { kind: 'revise', body: instruction, round: 1 }
     ])
     expect(
-      toRenderStatusVO({
+      toRenderStatus({
         ...created,
         replies: [reviseReply(created, '另一条修改', 'reply-2')]
       }).userMessages
@@ -251,7 +251,7 @@ describe('场景生成动作分路径', () => {
       { kind: 'revise', body: '另一条修改', round: 2 }
     ])
     expect(
-      toRenderStatusVO({
+      toRenderStatus({
         ...created,
         replies: [clarifyReply(created, '先补充说明', 'reply-clarify-1')]
       }).userMessages
@@ -260,12 +260,12 @@ describe('场景生成动作分路径', () => {
       { kind: 'clarify', body: '先补充说明', round: 2 }
     ])
     expect(
-      toRenderStatusVO({
+      toRenderStatus({
         ...created,
         replies: [reviseReply(created, instruction, 'reply-same')]
       }).userMessages
     ).toEqual([{ kind: 'revise', body: instruction, round: 1 }])
-    expect(toRenderStatusVO({ ...created, repairContext: undefined }).userMessages).toBeUndefined()
+    expect(toRenderStatus({ ...created, repairContext: undefined }).userMessages).toBeUndefined()
 
     const capped = {
       ...created,
@@ -273,7 +273,7 @@ describe('场景生成动作分路径', () => {
         clarifyReply(created, `澄清 ${index + 1}`, `reply-clarify-${index + 1}`)
       )
     }
-    const cappedMessages = toRenderStatusVO(capped).userMessages ?? []
+    const cappedMessages = toRenderStatus(capped).userMessages ?? []
     expect(cappedMessages).toHaveLength(64)
     expect(cappedMessages[0]).toEqual({ kind: 'revise', body: instruction, round: 1 })
     expect(cappedMessages[1]).toEqual({ kind: 'clarify', body: '澄清 2', round: 2 })
@@ -293,7 +293,7 @@ describe('场景生成动作分路径', () => {
       candidateSnapshotId: 'snapshot-1',
       replies: [reviseReply(source, instruction, 'reply-1')]
     })
-    const arrangement: SceneCanvasArrangementVO = {
+    const arrangement: SceneCanvasArrangementView = {
       projectId: 'project-1',
       sceneId: 'scene-1',
       canvasId: 'canvas-1',
@@ -354,13 +354,8 @@ describe('场景生成动作分路径', () => {
         })
         return { operationId: request.operationId }
       }
-    } as unknown as SceneGenerationApplicationService
-    const launch = new LaunchSceneGeneration(
-      f.deps,
-      renderDeps,
-      generation,
-      f.coordinator
-    )
+    } as unknown as RunSceneGeneration
+    const launch = new LaunchSceneGeneration(f.deps, renderDeps, generation, f.coordinator)
 
     await expect(
       launch.retrySceneGenerationRepair({
@@ -424,7 +419,7 @@ describe('场景生成动作分路径', () => {
           forkFrom: { summary: '候选已发布，等待审阅' }
         }
       }
-    } as unknown as SceneGenerationApplicationService
+    } as unknown as RunSceneGeneration
     const launch = new LaunchSceneGeneration(
       f.deps,
       {} as SceneGenerationRenderDependencies,
@@ -479,7 +474,7 @@ describe('场景生成动作分路径', () => {
           forkFrom: { summary: '候选已发布，等待审阅' }
         }
       }
-    } as unknown as SceneGenerationApplicationService
+    } as unknown as RunSceneGeneration
     const launch = new LaunchSceneGeneration(
       f.deps,
       {} as SceneGenerationRenderDependencies,

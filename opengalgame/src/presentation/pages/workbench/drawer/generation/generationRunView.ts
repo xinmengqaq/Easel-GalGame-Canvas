@@ -1,12 +1,12 @@
 import type {
-  SceneGenerationInputSummaryVO,
-  SceneGenerationKnownIssueVO,
-  SceneGenerationRenderInteractionVO,
+  SceneGenerationInputSummary,
+  SceneGenerationKnownIssue,
+  SceneGenerationRenderInteraction,
   SceneGenerationRenderStage,
-  SceneGenerationRenderStatusVO,
-  SceneGenerationUsageVO
-} from '@application/scene-generation/vo/SceneGenerationRenderVO'
-import type { SceneGenerationStateVO } from '@application/scene-generation/vo/SceneGenerationVO'
+  SceneGenerationRenderStatus,
+  SceneGenerationTokenUsage
+} from '@shared/sceneGenerationRender'
+import type { SceneGenerationState } from '@shared/sceneGenerationView'
 
 import {
   NEXT_ACTIONS,
@@ -20,14 +20,14 @@ import {
   type GenerationPhase
 } from './generationPresentation'
 
-type RenderFailure = NonNullable<SceneGenerationRenderStatusVO['failure']>
+type RenderFailure = NonNullable<SceneGenerationRenderStatus['failure']>
 
 export type GenerationRunFailureClass = NonNullable<RenderFailure['failureClass']>
 
 export type GenerationRunNextAction = NonNullable<RenderFailure['nextActions']>[number]
 
 export type GenerationRunPreviewAuthorization = NonNullable<
-  SceneGenerationRenderStatusVO['previewAuthorization']
+  SceneGenerationRenderStatus['previewAuthorization']
 >
 
 export type GenerationRunProgress = {
@@ -57,25 +57,25 @@ export type GenerationRunCandidateView = {
 }
 
 export type GenerationRunValidationView = {
-  knownIssues: readonly SceneGenerationKnownIssueVO[]
+  knownIssues: readonly SceneGenerationKnownIssue[]
   ok: boolean
 }
 
 export type GenerationRunView = {
-  runState: SceneGenerationStateVO
+  runState: SceneGenerationState
   phase: GenerationPhase
   stage: SceneGenerationRenderStage
   stageMessage: string
   failure: GenerationRunFailureView | null
   failureClass: FailureClass | null
   nextActions: readonly GenerationRunNextAction[]
-  inputSummary: SceneGenerationInputSummaryVO
+  inputSummary: SceneGenerationInputSummary
   readLedger: null
   candidate: GenerationRunCandidateView
   validation: GenerationRunValidationView
-  usage: SceneGenerationUsageVO
-  activity: NonNullable<SceneGenerationRenderStatusVO['activity']> | null
-  interaction: SceneGenerationRenderInteractionVO | null
+  usage: SceneGenerationTokenUsage
+  activity: NonNullable<SceneGenerationRenderStatus['activity']> | null
+  interaction: SceneGenerationRenderInteraction | null
   progress: readonly GenerationRunProgress[]
   resume: { canResume: boolean; reason: string | null }
   /** 无检查点的待运行/运行中崩溃现场可显式继续。 */
@@ -88,7 +88,7 @@ export type GenerationRunView = {
 }
 
 export function generationRunViewOf(
-  status: SceneGenerationRenderStatusVO | null,
+  status: SceneGenerationRenderStatus | null,
   progress: readonly GenerationRunProgress[] = []
 ): GenerationRunView | null {
   if (!status) return null
@@ -139,7 +139,7 @@ export function failureFactsOf(failure: RenderFailure | null): GenerationRunFail
 }
 
 function failureViewFor(
-  status: SceneGenerationRenderStatusVO,
+  status: SceneGenerationRenderStatus,
   phase: GenerationPhase,
   failure: RenderFailure | null,
   failureFacts: GenerationRunFailureFacts
@@ -153,7 +153,7 @@ function failureViewFor(
   }
 }
 
-function previousCandidateState(status: SceneGenerationRenderStatusVO): {
+function previousCandidateState(status: SceneGenerationRenderStatus): {
   canView: boolean
   note: string | null
 } {
@@ -186,7 +186,7 @@ function previousCandidateState(status: SceneGenerationRenderStatusVO): {
   return { canView: false, note: null }
 }
 
-function isReadOnlyTerminal(status: SceneGenerationRenderStatusVO): boolean {
+function isReadOnlyTerminal(status: SceneGenerationRenderStatus): boolean {
   return (
     status.state === 'failed' ||
     status.state === 'cancelled' ||
@@ -194,7 +194,7 @@ function isReadOnlyTerminal(status: SceneGenerationRenderStatusVO): boolean {
   )
 }
 
-function candidateViewOf(status: SceneGenerationRenderStatusVO): GenerationRunCandidateView {
+function candidateViewOf(status: SceneGenerationRenderStatus): GenerationRunCandidateView {
   const candidateSnapshotId = status.candidateSnapshotId ?? null
   const previous = previousCandidateState(status)
   return {
@@ -207,7 +207,7 @@ function candidateViewOf(status: SceneGenerationRenderStatusVO): GenerationRunCa
   }
 }
 
-function candidateCanOpen(status: SceneGenerationRenderStatusVO): boolean {
+function candidateCanOpen(status: SceneGenerationRenderStatus): boolean {
   if (!status.previewAvailable) return false
   if (isReadOnlyTerminal(status)) {
     return (

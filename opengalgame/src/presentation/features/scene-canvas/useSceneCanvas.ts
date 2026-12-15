@@ -12,7 +12,7 @@ import {
 } from '@xyflow/react'
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 
-import type { ProjectFilesClient } from '@interfaces/project-files/client/ProjectFilesClient'
+import type { ProjectFilesClient } from '@client/ProjectFilesClient'
 import { supportsSummary } from '../workbench-session/contentKindLabel'
 import { useWorkbenchCommands } from '../workbench-session/workbenchCommandsContext'
 import { useWorkbenchSessionStore } from '../workbench-session/workbenchSession.store'

@@ -1,6 +1,6 @@
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
-import type { DurableEffectRecord } from '@infrastructure/workflow/DurableEffectRecord'
-import { assessLegacyReviewReply } from '@infrastructure/scene-generation/history/LegacyReviewReplyProof'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
+import type { DurableEffectRecord } from '@main/scenes/generation/workflow/DurableEffectRecord'
+import { assessLegacyReviewReply } from '@main/scenes/generation/query/historyProof'
 import { describe, expect, it } from 'vitest'
 
 const candidateSnapshotId = 'a'.repeat(40)
@@ -66,9 +66,7 @@ function checkpointExecution(): SceneGenerationExecution {
   })
 }
 
-function completedWrite(
-  overrides: Partial<DurableEffectRecord> = {}
-): DurableEffectRecord {
+function completedWrite(overrides: Partial<DurableEffectRecord> = {}): DurableEffectRecord {
   return {
     operationId: 'operation-a',
     stepId: 'generate-0-initial',
@@ -137,12 +135,10 @@ describe('旧检查点审阅回复依据', () => {
   })
 
   it('执行记录与检查点身份或候选不一致时拒绝', () => {
-    expect(
-      assess({ record: waitingRecord({ operationId: 'operation-b' }) }).replyable
-    ).toBe(false)
-    expect(
-      assess({ record: waitingRecord({ checkpointId: 'checkpoint-b' }) }).replyable
-    ).toBe(false)
+    expect(assess({ record: waitingRecord({ operationId: 'operation-b' }) }).replyable).toBe(false)
+    expect(assess({ record: waitingRecord({ checkpointId: 'checkpoint-b' }) }).replyable).toBe(
+      false
+    )
     expect(
       assess({ record: waitingRecord({ candidateSnapshotId: 'b'.repeat(40) }) }).replyable
     ).toBe(false)
@@ -187,7 +183,10 @@ describe('旧检查点审阅回复依据', () => {
     expect(
       assess({
         record: waitingRecord({
-          interaction: reviewInteraction({ kind: 'correction', allowedReplies: ['revise', 'discard'] })
+          interaction: reviewInteraction({
+            kind: 'correction',
+            allowedReplies: ['revise', 'discard']
+          })
         })
       }).replyable
     ).toBe(false)
@@ -229,8 +228,9 @@ describe('旧检查点审阅回复依据', () => {
       }).replyable
     ).toBe(false)
     expect(
-      assess({ record: waitingRecord({ interaction: reviewInteraction({ allowedReplies: ['accept'] }) }) })
-        .replyable
+      assess({
+        record: waitingRecord({ interaction: reviewInteraction({ allowedReplies: ['accept'] }) })
+      }).replyable
     ).toBe(true)
   })
 

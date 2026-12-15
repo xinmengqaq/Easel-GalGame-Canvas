@@ -1,12 +1,12 @@
 import { expect, it } from 'vitest'
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
-import type { SceneGenerationInteractionVO } from '@application/scene-generation/vo/SceneGenerationVO'
-import { restorePhaseTwoReviewInteraction } from '@infrastructure/scene-generation/execution/ReviewInteractionUpgrade'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
+import type { SceneGenerationInteraction } from '@shared/sceneGenerationView'
+import { restorePhaseTwoReviewInteraction } from '@main/scenes/generation/recovery/reviewUpgrade'
 
 const checkpointId = 'pi-review-operation-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 
 function executionWith(
-  interaction: SceneGenerationInteractionVO,
+  interaction: SceneGenerationInteraction,
   checkpoint = interaction.checkpointId
 ): SceneGenerationExecution {
   return {
@@ -17,9 +17,9 @@ function executionWith(
 
 function interaction(
   kind: 'review' | 'correction',
-  allowedReplies: SceneGenerationInteractionVO['allowedReplies'],
+  allowedReplies: SceneGenerationInteraction['allowedReplies'],
   message: string
-): SceneGenerationInteractionVO {
+): SceneGenerationInteraction {
   return {
     interactionId: `interaction-${kind}`,
     checkpointId,

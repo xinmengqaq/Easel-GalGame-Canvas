@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { FileSkillLoader } from '@infrastructure/ai/skills/FileSkillLoader'
+import { FileSkillLoader } from '@main/ai/skills/FileSkillLoader'
 
 const roots: string[] = []
 

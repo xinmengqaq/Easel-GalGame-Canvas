@@ -2,15 +2,15 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { ExecutionBudget } from '@infrastructure/ai/execution/ExecutionBudget'
+import { ExecutionBudget } from '@main/ai/execution/ExecutionBudget'
 import {
   createWorkflowExecution,
   type WorkflowExecution
-} from '@infrastructure/workflow/WorkflowExecution'
+} from '@main/scenes/generation/workflow/WorkflowExecution'
 import {
   createWorkflowIdentity,
   type WorkflowIdentity
-} from '@infrastructure/workflow/WorkflowIdentity'
+} from '@main/scenes/generation/workflow/WorkflowIdentity'
 
 const directories: string[] = []
 

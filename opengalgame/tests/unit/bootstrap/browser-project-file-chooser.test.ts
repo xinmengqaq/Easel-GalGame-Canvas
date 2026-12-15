@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { createBrowserDesktopBridge } from '@bootstrap/browser/BrowserDesktopBridge'
+import { createBrowserDesktopBridge } from '@dev/browser/BrowserDesktopBridge'
 
 type FakeFileInput = {
   type: string

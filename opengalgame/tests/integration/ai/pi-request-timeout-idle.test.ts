@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { normalizeContext } from '@earendil-works/pi-ai'
-import { PiModelFactory } from '@infrastructure/ai/pi/PiModelFactory'
-import type { ConnectionSettingsInfo } from '@domain/settings/connections/models/ConnectionSettings'
+import { PiModelFactory } from '@main/ai/pi/PiModelFactory'
+import type { ConnectionSettingsInfo } from '@main/connections/ConnectionSettings'
 
 const saved: ConnectionSettingsInfo = {
   providerId: 'openai-compatible',
@@ -22,7 +22,7 @@ const userMessage = {
 // 假的计时器无法覆盖底层 SDK 与流包装的组合行为。延迟保持短且固定。
 it('单次请求期限只约束响应头之前，不收紧 SSE 正文空闲上限', async () => {
   const encoder = new TextEncoder()
-  const fetcher = async () => {
+  const fetcher = async (): Promise<Response> => {
     const body = new ReadableStream<Uint8Array>({
       start(controller) {
         setTimeout(() => {

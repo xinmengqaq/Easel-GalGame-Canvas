@@ -1,14 +1,11 @@
 import { QueryClient } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type {
-  ProjectInputSourceSummaryVO,
-  ProjectFileAssetKind
-} from '@application/project-files/vo/ProjectInputSourceVO'
-import type { AjaxResult } from '@common/contracts/AjaxResult'
+import type { ProjectInputSourceSummaryView, ProjectFileAssetKind } from '@shared/project-files'
+import type { AjaxResult } from '@shared/result'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { ProjectFilesClient } from '@interfaces/project-files/client/ProjectFilesClient'
+import type { ProjectFilesClient } from '@client/ProjectFilesClient'
 import {
   COMMIT_UNCLEAR_CODE,
   COMMUNICATION_FAILED_CODE
@@ -34,7 +31,7 @@ function ok<T>(data: T): AjaxResult<T> {
 function summary(
   sourceId: string,
   contentKind: 'text' | ProjectFileAssetKind
-): ProjectInputSourceSummaryVO {
+): ProjectInputSourceSummaryView {
   if (contentKind === 'text') {
     return {
       sourceId,
@@ -146,13 +143,12 @@ describe('目录导入：选择失败与写入不明分开', () => {
         ok({ importedFiles: [summary('src-doc', 'text')], failedFiles: [] })
     } as unknown as ProjectFilesClient
 
-    await expect(choose(client, projectId, { onImported: (sources) => imported.push(...sources) }))
-      .resolves.toEqual({
-        status: 'imported',
-        sources: [
-          { projectId, sourceId: 'src-doc', contentKind: 'text', candidateKind: null }
-        ]
-      })
+    await expect(
+      choose(client, projectId, { onImported: (sources) => imported.push(...sources) })
+    ).resolves.toEqual({
+      status: 'imported',
+      sources: [{ projectId, sourceId: 'src-doc', contentKind: 'text', candidateKind: null }]
+    })
     expect(imported).toEqual([
       { projectId, sourceId: 'src-doc', contentKind: 'text', candidateKind: null }
     ])

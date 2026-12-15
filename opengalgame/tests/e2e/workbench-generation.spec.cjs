@@ -123,8 +123,8 @@ async function instrumentGeneration(page) {
         .getEntriesByType('resource')
         .map((entry) => entry.name)
         .find((url) => url.includes(name))
-    const canvasUrl = find('SceneCanvasClientImpl')
-    const generationUrl = find('SceneGenerationClientImpl')
+    const canvasUrl = find('SceneCanvasClient')
+    const generationUrl = find('SceneGenerationClient')
     if (!canvasUrl || !generationUrl) return false
     const canvasModule = await import(canvasUrl)
     const generationModule = await import(generationUrl)
@@ -141,25 +141,25 @@ async function instrumentGeneration(page) {
     }
     globalThis.__generationProbe = stats
 
-    const saveArrangement = canvasModule.SceneCanvasClientImpl.prototype.saveSceneCanvasArrangement
-    canvasModule.SceneCanvasClientImpl.prototype.saveSceneCanvasArrangement = function (...args) {
+    const saveArrangement = canvasModule.SceneCanvasClient.prototype.saveSceneCanvasArrangement
+    canvasModule.SceneCanvasClient.prototype.saveSceneCanvasArrangement = function (...args) {
       stats.order.push('save')
       stats.saveRequests.push(args[0])
       return saveArrangement.apply(this, args)
     }
-    const start = generationModule.SceneGenerationClientImpl.prototype.start
-    generationModule.SceneGenerationClientImpl.prototype.start = function (...args) {
+    const start = generationModule.SceneGenerationClient.prototype.start
+    generationModule.SceneGenerationClient.prototype.start = function (...args) {
       stats.order.push('start')
       stats.startRequests.push(args[0])
       return start.apply(this, args)
     }
-    const status = generationModule.SceneGenerationClientImpl.prototype.status
-    generationModule.SceneGenerationClientImpl.prototype.status = function (...args) {
+    const status = generationModule.SceneGenerationClient.prototype.status
+    generationModule.SceneGenerationClient.prototype.status = function (...args) {
       stats.status += 1
       return status.apply(this, args)
     }
-    const subscribe = generationModule.SceneGenerationClientImpl.prototype.subscribeProgress
-    generationModule.SceneGenerationClientImpl.prototype.subscribeProgress = function (...args) {
+    const subscribe = generationModule.SceneGenerationClient.prototype.subscribeProgress
+    generationModule.SceneGenerationClient.prototype.subscribeProgress = function (...args) {
       stats.subscribe += 1
       const unsubscribe = subscribe.apply(this, args)
       return () => {
@@ -167,18 +167,18 @@ async function instrumentGeneration(page) {
         return unsubscribe()
       }
     }
-    const cancel = generationModule.SceneGenerationClientImpl.prototype.cancel
-    generationModule.SceneGenerationClientImpl.prototype.cancel = function (...args) {
+    const cancel = generationModule.SceneGenerationClient.prototype.cancel
+    generationModule.SceneGenerationClient.prototype.cancel = function (...args) {
       stats.cancel += 1
       return cancel.apply(this, args)
     }
-    const reply = generationModule.SceneGenerationClientImpl.prototype.reply
-    generationModule.SceneGenerationClientImpl.prototype.reply = function (...args) {
+    const reply = generationModule.SceneGenerationClient.prototype.reply
+    generationModule.SceneGenerationClient.prototype.reply = function (...args) {
       stats.reply += 1
       return reply.apply(this, args)
     }
-    const retryRepair = generationModule.SceneGenerationClientImpl.prototype.retryRepair
-    generationModule.SceneGenerationClientImpl.prototype.retryRepair = function (...args) {
+    const retryRepair = generationModule.SceneGenerationClient.prototype.retryRepair
+    generationModule.SceneGenerationClient.prototype.retryRepair = function (...args) {
       stats.order.push('retryRepair')
       stats.retryRequests.push(args[0])
       return retryRepair.apply(this, args)

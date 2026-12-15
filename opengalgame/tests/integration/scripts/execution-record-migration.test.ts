@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { afterEach, expect, it } from 'vitest'
 
-import { FileSceneGenerationExecutionRepositoryImpl } from '@infrastructure/scene-generation/execution/FileSceneGenerationExecutionRepositoryImpl'
+import { FileSceneGenerationExecutionRepository } from '@main/scenes/generation/run/executionRepository'
 
 const execFileAsync = promisify(execFile)
 const roots: string[] = []
@@ -47,10 +47,7 @@ it('批量迁移遇未结束旧记录时 dry-run/--apply 都报告阻断且零�
     JSON.stringify({ version: 1, executions: [current, waiting, terminal] })
   )
   const path = await writeDocument(stateRoot, 'project-1', sourceBytes)
-  const archiveRoot = join(
-    stateRoot,
-    'scene-generation/projects/project-1/legacy-executions'
-  )
+  const archiveRoot = join(stateRoot, 'scene-generation/projects/project-1/legacy-executions')
 
   const dryRun = await runNode(MIGRATE_PATH, ['--state-root', stateRoot])
   expect(dryRun.code).toBe(0)
@@ -323,7 +320,7 @@ it('归档 verify/restore dry-run/apply 逐字节恢复，且恢复后首访迁�
   expect(await readFile(manifestPath)).toEqual(manifestBytes)
   expect(await readFile(join(archiveDirectory, 'source.json'))).toEqual(sourceBytes)
 
-  const repository = new FileSceneGenerationExecutionRepositoryImpl(stateRoot)
+  const repository = new FileSceneGenerationExecutionRepository(stateRoot)
   await expect(
     repository.readExecution({
       projectId: 'project-1',

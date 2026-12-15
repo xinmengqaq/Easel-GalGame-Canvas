@@ -3,12 +3,12 @@ import { useEffect, useMemo, useState, type DragEvent, type RefObject } from 're
 import { toast } from 'sonner'
 
 import type {
-  ProjectFolderDeletionPlanVO,
-  ProjectFolderVO,
-  ProjectInputCatalogVO
-} from '@application/project-files/vo/ProjectInputCatalogVO'
-import type { ProjectInputSourceSummaryVO } from '@application/project-files/vo/ProjectInputSourceVO'
-import type { ProjectFilesClient } from '@interfaces/project-files/client/ProjectFilesClient'
+  ProjectFolderDeletionPlan,
+  ProjectFolderView,
+  ProjectInputCatalogView,
+  ProjectInputSourceSummaryView
+} from '@shared/project-files'
+import type { ProjectFilesClient } from '@client/ProjectFilesClient'
 import { failureOf, requireSuccess } from '../../feedback/failure'
 import { workbenchFeedback } from '../../feedback/workbenchFeedback'
 import { filterInputSources } from './inputCatalogFilters'
@@ -61,8 +61,8 @@ export type { CatalogMenuState, UseInputCatalog } from './inputCatalog.types'
 export { fetchProjectInputSources, projectInputSourcesQueryKey } from './catalogSession'
 export { importDroppedFiles } from './catalogWrites'
 
-const emptyFolders: readonly ProjectFolderVO[] = []
-const emptySources: readonly ProjectInputSourceSummaryVO[] = []
+const emptyFolders: readonly ProjectFolderView[] = []
+const emptySources: readonly ProjectInputSourceSummaryView[] = []
 
 export function useInputCatalog(
   client: ProjectFilesClient,
@@ -82,14 +82,14 @@ export function useInputCatalog(
   const [emptyDocument, setEmptyDocument] = useState<{ parentFolderId: CatalogFolderId } | null>(
     null
   )
-  const [deleteTarget, setDeleteTarget] = useState<ProjectInputSourceSummaryVO | null>(null)
-  const [folderDeletionPlan, setFolderDeletionPlan] = useState<ProjectFolderDeletionPlanVO | null>(
+  const [deleteTarget, setDeleteTarget] = useState<ProjectInputSourceSummaryView | null>(null)
+  const [folderDeletionPlan, setFolderDeletionPlan] = useState<ProjectFolderDeletionPlan | null>(
     null
   )
 
   const listQuery = useQuery({
     queryKey: projectInputSourcesQueryKey(projectId),
-    queryFn: async (): Promise<ProjectInputCatalogVO> =>
+    queryFn: async (): Promise<ProjectInputCatalogView> =>
       requireSuccess(await client.listProjectInputSources({ projectId })),
     enabled: projectId.length > 0
   })
@@ -396,15 +396,9 @@ export function useInputCatalog(
     chooseCreateMedia: () => {
       const parent = createChooser === false ? currentFolderId : createChooser
       setCreateChooser(false)
-      void chooseAndImport(
-        client,
-        queryClient,
-        projectId,
-        parent,
-        busy,
-        setBusy,
-        onImported
-      ).catch(() => undefined)
+      void chooseAndImport(client, queryClient, projectId, parent, busy, setBusy, onImported).catch(
+        () => undefined
+      )
     },
     beginRenameFile: (sourceId) => {
       const source = sources.find((item) => item.sourceId === sourceId)

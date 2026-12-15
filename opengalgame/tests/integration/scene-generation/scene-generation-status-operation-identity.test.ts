@@ -8,35 +8,34 @@
 import { randomUUID } from 'node:crypto'
 import { expect, it } from 'vitest'
 
-import type { SceneGenerationScopeDTO } from '@application/scene-generation/dto/SceneGenerationDTO'
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
+import type { SceneGenerationScope } from '@shared/sceneGenerationRequest'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import { FailureReasons } from '@common/errors/FailureReasons'
-import type { LoggerGateway } from '@common/logging/LoggerGateway'
-import type { DesktopBridge } from '@interfaces/client/DesktopBridge'
-import { IpcErrorMapper } from '@interfaces/ipc/errors/IpcErrorMapper'
-import { IpcExceptionHandler } from '@interfaces/ipc/errors/IpcExceptionHandler'
-import { SceneGenerationClientImpl } from '@interfaces/scene-generation/client/SceneGenerationClientImpl'
+import { FailureReasons } from '@shared/failureReasons'
+import type { LoggerGateway } from '@main/logging/LoggerGateway'
+import type { DesktopBridge } from '@client/DesktopBridge'
+import { IpcExceptionHandler } from '@main/ipc'
+import { SceneGenerationClient } from '@client/SceneGenerationClient'
 import {
-  SceneGenerationController,
+  SceneGenerationHandlers,
   type SceneGenerationApplicationGateway
-} from '@interfaces/scene-generation/ipc/SceneGenerationController'
+} from '@main/scenes/generation/ipc/SceneGenerationHandlers'
 import {
   generationFixture,
   request,
   type GenerationFixture
-} from '../../../../harness/acceptance/support/generationFixture'
+} from '../../support/generationFixture'
 
 const access = { trusted: true, requestId: 'status-operation-identity-test' }
 
-function controllerFor(app: GenerationFixture['app']): SceneGenerationController {
+function controllerFor(app: GenerationFixture['app']): SceneGenerationHandlers {
   const logger: LoggerGateway = {
     debug: () => undefined,
     info: () => undefined,
     warn: () => undefined,
     error: () => undefined
   }
-  return new SceneGenerationController(
+  return new SceneGenerationHandlers(
     {
       launch: app.launch,
       renderQuery: app.renderQuery,
@@ -45,12 +44,12 @@ function controllerFor(app: GenerationFixture['app']): SceneGenerationController
       preview: app.candidatePreview,
       generation: app.generation
     } as unknown as SceneGenerationApplicationGateway,
-    new IpcExceptionHandler(logger, new IpcErrorMapper())
+    new IpcExceptionHandler(logger)
   )
 }
 
-function clientFor(controller: SceneGenerationController): SceneGenerationClientImpl {
-  return new SceneGenerationClientImpl({
+function clientFor(controller: SceneGenerationHandlers): SceneGenerationClient {
+  return new SceneGenerationClient({
     getSceneGenerationStatus: (value: unknown) => controller.status(value, access)
   } as unknown as DesktopBridge)
 }
@@ -67,7 +66,7 @@ it('操作确认不存在带结构化原因；旧检查点缺失仍为普通读�
   const base = await generationFixture({ review: true })
   const execution = await generateReviewed(base)
   const client = clientFor(controllerFor(base.app))
-  const scope: SceneGenerationScopeDTO = {
+  const scope: SceneGenerationScope = {
     projectId: request.projectId,
     sceneId: request.sceneId,
     operationId: execution.operationId
@@ -105,7 +104,7 @@ it('操作存在但场景身份不符返回 forbidden，不冒充不存在', asy
 })
 
 it('通信失败保持 communicationFailed，不带操作缺失原因', async () => {
-  const client = new SceneGenerationClientImpl({
+  const client = new SceneGenerationClient({
     getSceneGenerationStatus: async () => {
       throw new Error('ipc closed')
     }

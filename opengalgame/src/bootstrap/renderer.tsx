@@ -4,18 +4,18 @@ import gsap from 'gsap'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import { createBrowserDesktopBridge } from './browser/BrowserDesktopBridge'
-import { AppUpdateClientImpl } from '@interfaces/app-update/client/AppUpdateClientImpl'
-import { AppearanceSettingsClientImpl } from '@interfaces/settings/appearance/client/AppearanceSettingsClientImpl'
-import { ConnectionSettingsClientImpl } from '@interfaces/settings/connections/client/ConnectionSettingsClientImpl'
-import { ProjectClientImpl } from '@interfaces/client/ProjectClientImpl'
-import { ProjectFilesClientImpl } from '@interfaces/project-files/client/ProjectFilesClientImpl'
-import { ProjectVersioningClientImpl } from '@interfaces/project-versioning/client/ProjectVersioningClientImpl'
-import { SceneCanvasClientImpl } from '@interfaces/scene-canvas/client/SceneCanvasClientImpl'
-import { SceneExportClientImpl } from '@interfaces/scene-export/client/SceneExportClientImpl'
-import { SceneGenerationClientImpl } from '@interfaces/scene-generation/client/SceneGenerationClientImpl'
-import { ScenePreviewClientImpl } from '@interfaces/scene-preview/client/ScenePreviewClientImpl'
-import { SystemPathClientImpl } from '@interfaces/system-path/client/SystemPathClientImpl'
+import { AppUpdateClient } from '@client/AppUpdateClient'
+import type { DesktopBridge } from '@client/DesktopBridge'
+import { AppearanceSettingsClient } from '@client/AppearanceSettingsClient'
+import { ConnectionSettingsClient } from '@client/ConnectionSettingsClient'
+import { ProjectClient } from '@client/ProjectClient'
+import { ProjectFilesClient } from '@client/ProjectFilesClient'
+import { ProjectVersioningClient } from '@client/ProjectVersioningClient'
+import { SceneCanvasClient } from '@client/SceneCanvasClient'
+import { SceneExportClient } from '@client/SceneExportClient'
+import { SceneGenerationClient } from '@client/SceneGenerationClient'
+import { ScenePreviewClient } from '@client/ScenePreviewClient'
+import { SystemPathClient } from '@client/SystemPathClient'
 import { App } from '@presentation/app/App'
 
 import '@presentation/effects/base.css'
@@ -29,23 +29,35 @@ const queryClient = new QueryClient({
   }
 })
 
-function startRenderer(): void {
+const missingBridgeMessage = '桌面桥未注入，当前环境不能启动应用'
+
+async function loadDesktopBridge(rootElement: HTMLElement): Promise<DesktopBridge> {
+  if (window.opengalgame) return window.opengalgame
+  if (import.meta.env.DEV) {
+    const { createBrowserDesktopBridge } = await import('@dev/browser/BrowserDesktopBridge')
+    return createBrowserDesktopBridge()
+  }
+  rootElement.textContent = missingBridgeMessage
+  throw new Error(missingBridgeMessage)
+}
+
+async function startRenderer(): Promise<void> {
   const rootElement = document.getElementById('root')
   if (rootElement === null) {
     throw new Error('root element is missing')
   }
-  const bridge = window.opengalgame ?? createBrowserDesktopBridge()
-  const projectClient = new ProjectClientImpl(bridge)
-  const appearanceClient = new AppearanceSettingsClientImpl(bridge)
-  const connectionClient = new ConnectionSettingsClientImpl(bridge)
-  const appUpdateClient = new AppUpdateClientImpl(bridge)
-  const projectFilesClient = new ProjectFilesClientImpl(bridge)
-  const sceneCanvasClient = new SceneCanvasClientImpl(bridge)
-  const projectVersioningClient = new ProjectVersioningClientImpl(bridge)
-  const sceneGenerationClient = new SceneGenerationClientImpl(bridge)
-  const scenePreviewClient = new ScenePreviewClientImpl(bridge)
-  const sceneExportClient = new SceneExportClientImpl(bridge)
-  const systemPathClient = new SystemPathClientImpl(bridge)
+  const bridge = await loadDesktopBridge(rootElement)
+  const projectClient = new ProjectClient(bridge)
+  const appearanceClient = new AppearanceSettingsClient(bridge)
+  const connectionClient = new ConnectionSettingsClient(bridge)
+  const appUpdateClient = new AppUpdateClient(bridge)
+  const projectFilesClient = new ProjectFilesClient(bridge)
+  const sceneCanvasClient = new SceneCanvasClient(bridge)
+  const projectVersioningClient = new ProjectVersioningClient(bridge)
+  const sceneGenerationClient = new SceneGenerationClient(bridge)
+  const scenePreviewClient = new ScenePreviewClient(bridge)
+  const sceneExportClient = new SceneExportClient(bridge)
+  const systemPathClient = new SystemPathClient(bridge)
   createRoot(rootElement).render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>
@@ -67,4 +79,4 @@ function startRenderer(): void {
   )
 }
 
-startRenderer()
+void startRenderer()

@@ -8,21 +8,23 @@ import {
   waitingInteraction,
   questionInteraction
 } from './sceneGenerationFixture'
-import type { ReplySceneGenerationInteractionDTO } from '@application/scene-generation/dto/SceneGenerationDTO'
-import type { WebGalGenerationStateValue } from '@infrastructure/scene-generation/workflow/WebGalGenerationState'
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
-import { SceneGenerationVersionConflict } from '@application/scene-generation/errors/SceneGenerationVersionConflict'
+import type { ReplySceneGenerationInteraction } from '@shared/sceneGenerationRequest'
 import type {
-  SceneGenerationRenderProgressEventVO,
-  SceneGenerationTimelineEntryVO
-} from '@application/scene-generation/vo/SceneGenerationRenderVO'
+  SceneGenerationCheckpoint,
+  SceneGenerationExecution
+} from '@main/scenes/generation/state'
+import { SceneGenerationVersionConflict } from '@main/scenes/generation/errors'
+import type {
+  SceneGenerationRenderProgressEvent,
+  SceneGenerationTimelineEntry
+} from '@shared/sceneGenerationRender'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import { toRenderStatusVO } from '@application/scene-generation/mapping/SceneGenerationRenderProjection'
-import { safeFailureWithDiagnosticRef } from '@application/scene-generation/services/impl/SceneGenerationFailureFacts'
-import { RecoverCancelledSceneGeneration } from '@application/scene-generation/services/impl/RecoverCancelledSceneGeneration'
+import { toRenderStatus } from '@main/scenes/generation/query/renderProjection'
+import { safeFailureWithDiagnosticRef } from '@main/scenes/generation/failureFacts'
+import { RecoverCancelledSceneGeneration } from '@main/scenes/generation/recovery/entry'
 
-const replyRequest: ReplySceneGenerationInteractionDTO = {
+const replyRequest: ReplySceneGenerationInteraction = {
   ...generationRequest,
   threadId: 'thread-1',
   branchId: 'branch-1',
@@ -555,13 +557,11 @@ describe('场景生成应用编排', () => {
     const f = createSceneGenerationFixture()
     const entered = Promise.withResolvers<void>()
     const release = Promise.withResolvers<void>()
-    f.versions.commitCandidate.mockImplementation(
-      async (execution: SceneGenerationExecution) => {
-        entered.resolve()
-        await release.promise
-        return { commitId: 'commit-' + execution.operationId }
-      }
-    )
+    f.versions.commitCandidate.mockImplementation(async (execution: SceneGenerationExecution) => {
+      entered.resolve()
+      await release.promise
+      return { commitId: 'commit-' + execution.operationId }
+    })
     await f.service.generateScene(generationRequest)
     const running = f.runNext()
     await entered.promise
@@ -613,7 +613,7 @@ describe('场景生成应用编排', () => {
       cancellationRequested: true
     })
     expect(interrupted.failure).toEqual(originalFailure)
-    const render = toRenderStatusVO(interrupted, false, { resume: true, pause: true })
+    const render = toRenderStatus(interrupted, false, { resume: true, pause: true })
     expect(render.canResume).toBe(false)
     expect(render.stageMessage).toBe('取消尚未完成清理，请重新结束本次生成')
     expect(render.canCancel).toBe(true)
@@ -724,30 +724,27 @@ describe('场景生成应用编排', () => {
     { baselineState: 'unknown', lockState: 'unlocked', message: '目标场景基线不明，不能覆盖' },
     { baselineState: 'unchanged', lockState: 'locked', message: '目标场景已锁定，不能覆盖' },
     { baselineState: 'unchanged', lockState: 'unknown', message: '目标场景锁定状态不明，不能覆盖' }
-  ] as const)(
-    '提交前事实 $baselineState/$lockState 分类为版本冲突并保留候选',
-    async (facts) => {
-      const f = createSceneGenerationFixture()
-      f.versions.inspectBaseline.mockResolvedValue(facts)
-      await f.service.generateScene(generationRequest)
+  ] as const)('提交前事实 $baselineState/$lockState 分类为版本冲突并保留候选', async (facts) => {
+    const f = createSceneGenerationFixture()
+    f.versions.inspectBaseline.mockResolvedValue(facts)
+    await f.service.generateScene(generationRequest)
 
-      const failed = await f.runNext().then(
-        () => undefined,
-        (error: unknown) => error
-      )
-      expect(failed).toBeInstanceOf(SceneGenerationVersionConflict)
-      expect(failed).toMatchObject({ code: 4103, message: facts.message })
-      expect(f.versions.commitCandidate).not.toHaveBeenCalled()
-      expect(f.versions.rollbackCandidate).not.toHaveBeenCalled()
-      expect(f.artifacts.discardWorkspace).not.toHaveBeenCalled()
-      expect(f.executions.get('operation-1')).toMatchObject({
-        state: 'interrupted',
-        interruptReason: 'candidateConflict',
-        requiresCleanup: false
-      })
-      expect(f.commits.size).toBe(0)
-    }
-  )
+    const failed = await f.runNext().then(
+      () => undefined,
+      (error: unknown) => error
+    )
+    expect(failed).toBeInstanceOf(SceneGenerationVersionConflict)
+    expect(failed).toMatchObject({ code: 4103, message: facts.message })
+    expect(f.versions.commitCandidate).not.toHaveBeenCalled()
+    expect(f.versions.rollbackCandidate).not.toHaveBeenCalled()
+    expect(f.artifacts.discardWorkspace).not.toHaveBeenCalled()
+    expect(f.executions.get('operation-1')).toMatchObject({
+      state: 'interrupted',
+      interruptReason: 'candidateConflict',
+      requiresCleanup: false
+    })
+    expect(f.commits.size).toBe(0)
+  })
 
   it('非覆盖类候选问题按普通业务冲突拒绝，不误分类为版本冲突', async () => {
     const f = createSceneGenerationFixture()
@@ -1110,7 +1107,7 @@ describe('场景生成应用编排', () => {
     const f = createSceneGenerationFixture()
     await f.service.generateScene(generationRequest)
     const base = f.executions.get('operation-1')!
-    const events: SceneGenerationRenderProgressEventVO[] = []
+    const events: SceneGenerationRenderProgressEvent[] = []
     const unsubscribe = f.coordinator.subscribeRenderProgress(generationRequest, (event) =>
       events.push(event)
     )
@@ -1193,8 +1190,8 @@ describe('场景生成应用编排', () => {
     const base = f.executions.get('operation-1')!
     const entry = (
       index: number,
-      kind: SceneGenerationTimelineEntryVO['kind']
-    ): SceneGenerationTimelineEntryVO => ({
+      kind: SceneGenerationTimelineEntry['kind']
+    ): SceneGenerationTimelineEntry => ({
       entryId: `old-${index}`,
       sequence: index,
       createdAt: new Date(0).toISOString(),
@@ -1242,8 +1239,8 @@ describe('场景生成应用编排', () => {
   it('旧协调器订阅者按操作接收新协调器写入的进度，订阅表不随实例重置', async () => {
     const f = createSceneGenerationFixture()
     const subscribed = f.coordinator
-    const events: SceneGenerationRenderProgressEventVO[] = []
-    const otherEvents: SceneGenerationRenderProgressEventVO[] = []
+    const events: SceneGenerationRenderProgressEvent[] = []
+    const otherEvents: SceneGenerationRenderProgressEvent[] = []
     const unsubscribe = subscribed.subscribeRenderProgress(generationRequest, (event) =>
       events.push(event)
     )
@@ -1322,7 +1319,7 @@ describe('场景生成应用编排', () => {
     f.versions.inspectBaseline.mockRejectedValue(
       new SceneGenerationVersionConflict('目标场景已变化，不能覆盖')
     )
-    const discard: ReplySceneGenerationInteractionDTO = {
+    const discard: ReplySceneGenerationInteraction = {
       ...replyRequest,
       threadId: started.threadId,
       branchId: started.branchId,
@@ -1956,7 +1953,7 @@ describe('场景生成应用编排', () => {
     }
     const checkpointOf = (
       unresolvedIssues: readonly string[]
-    ): Partial<WebGalGenerationStateValue> => ({
+    ): Partial<SceneGenerationCheckpoint> => ({
       execution: f.executions.get('operation-1')!,
       candidateSnapshotId: 'snapshot-1',
       summary: '来源摘要',

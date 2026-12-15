@@ -5,13 +5,10 @@ import { createRoot } from 'react-dom/client'
 import { toast } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { AjaxResult } from '@common/contracts/AjaxResult'
+import type { AjaxResult } from '@shared/result'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type {
-  ConnectionSettingsVO,
-  ConnectionTestVO
-} from '@application/settings/connections/vo/ConnectionSettingsVO'
-import type { ConnectionSettingsClient } from '@interfaces/settings/connections/client/ConnectionSettingsClient'
+import type { ConnectionSettings, ConnectionTest } from '@shared/connections'
+import type { ConnectionSettingsClient } from '@client/ConnectionSettingsClient'
 import {
   useConnectionSettings,
   type ConnectionSettingsCallbacks,
@@ -39,7 +36,7 @@ function fail(msg: string): AjaxResult<never> {
   return { code: 5000, msg }
 }
 
-function savedSettings(): ConnectionSettingsVO {
+function savedSettings(): ConnectionSettings {
   return {
     providerId: 'openai-compatible',
     baseUrl: 'https://example.test/v1',
@@ -66,14 +63,14 @@ function Probe({
 
 function deferredTestClient(): {
   client: ConnectionSettingsClient
-  resolveNext: (result: AjaxResult<ConnectionTestVO>) => void
+  resolveNext: (result: AjaxResult<ConnectionTest>) => void
   pendingCount: () => number
 } {
-  const pending: Array<(result: AjaxResult<ConnectionTestVO>) => void> = []
+  const pending: Array<(result: AjaxResult<ConnectionTest>) => void> = []
   const client = {
     getSettingsSummary: vi.fn(async () => ok(null)),
     testConnection: vi.fn(() => {
-      const { promise, resolve } = Promise.withResolvers<AjaxResult<ConnectionTestVO>>()
+      const { promise, resolve } = Promise.withResolvers<AjaxResult<ConnectionTest>>()
       pending.push(resolve)
       return promise
     }),
@@ -131,8 +128,8 @@ afterEach(() => {
 
 describe('连接设置结果拥有方的新手指引事实', () => {
   it('测试失败、配置改动、重测成功与保存回执按本次草稿发出', async () => {
-    let testResult: AjaxResult<ConnectionTestVO> = fail('未通过')
-    let saveResult: AjaxResult<ConnectionSettingsVO> = ok(savedSettings())
+    let testResult: AjaxResult<ConnectionTest> = fail('未通过')
+    const saveResult: AjaxResult<ConnectionSettings> = ok(savedSettings())
     const client = {
       getSettingsSummary: vi.fn(async () => ok(null)),
       testConnection: vi.fn(async () => testResult),
@@ -245,7 +242,7 @@ describe('连接设置结果拥有方的新手指引事实', () => {
       '连接测试未通过',
       expect.objectContaining({
         id: 'connection-test-result',
-        description: expect.stringContaining('本次未通过（未分类的连接错误）')
+        description: '本次未通过'
       })
     )
     expect(callbacks.onConnectionTestFailed).toHaveBeenCalledTimes(1)
@@ -284,7 +281,7 @@ describe('连接设置结果拥有方的新手指引事实', () => {
     expect(toast.error).toHaveBeenCalledWith(
       '连接测试未通过',
       expect.objectContaining({
-        description: expect.stringContaining('草稿已改（未分类的连接错误）')
+        description: '草稿已改'
       })
     )
     expect(callbacks.onConnectionTestFailed).not.toHaveBeenCalled()
@@ -352,6 +349,40 @@ describe('连接设置结果拥有方的新手指引事实', () => {
       await harness.flow().testConnection()
     })
     expect(toast.error).toHaveBeenCalledTimes(2)
+    await harness.unmount()
+  })
+
+  it('保存失败只显示失败原因，不附带分类名称，表单内容保留', async () => {
+    const client = {
+      getSettingsSummary: vi.fn(async () => ok(null)),
+      testConnection: vi.fn(),
+      saveSettings: vi.fn(async () => ({ code: 1408, msg: '无法安全读取密钥，请重新填写' })),
+      listModels: vi.fn()
+    } as unknown as ConnectionSettingsClient
+    const harness = await mountFlow(client, {})
+    await act(async () => {
+      await harness.flow().open()
+    })
+    await act(async () => {
+      harness.flow().setBaseUrl('https://example.test/v1')
+      harness.flow().setModel('model-a')
+      harness.flow().setApiKey('key-a')
+    })
+
+    let saved: boolean | undefined
+    await act(async () => {
+      saved = await harness.flow().saveSettings()
+    })
+    expect(saved).toBe(false)
+    expect(toast.error).toHaveBeenCalledWith(
+      '保存失败',
+      expect.objectContaining({
+        id: 'connection-save-failure',
+        description: '无法安全读取密钥，请重新填写'
+      })
+    )
+    expect(harness.flow().apiKey).toBe('key-a')
+    expect(harness.flow().model).toBe('model-a')
     await harness.unmount()
   })
 

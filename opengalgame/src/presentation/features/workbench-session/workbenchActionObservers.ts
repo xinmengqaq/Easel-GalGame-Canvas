@@ -1,5 +1,5 @@
-import type { ProjectInputContentKind } from '@application/project-files/vo/ProjectInputSourceVO'
-import type { SceneCanvasCardVO } from '@application/scene-canvas/vo/SceneCanvasArrangementVO'
+import type { ProjectInputContentKind } from '@shared/project-files'
+import type { SceneCanvasCardView } from '@shared/scene-canvas'
 
 import type { WorkbenchActionScope } from './actionObserverScope'
 import type { WorkbenchExportActionObservers } from './exportActionObservers'
@@ -21,20 +21,20 @@ export type ImportedSourcesHandler = (sources: readonly ImportedSourceAction[]) 
 export type CanvasCardAction = {
   scope: WorkbenchActionScope
   cardId: string
-  cardKind: SceneCanvasCardVO['kind']
+  cardKind: SceneCanvasCardView['kind']
 }
 
 export type CardSelectedAction = {
   scope: WorkbenchActionScope
   cardId: string
-  cardKind: SceneCanvasCardVO['kind']
+  cardKind: SceneCanvasCardView['kind']
 }
 
 /** 卡片删除成功；两端连线由服务端一并移除，由教程自行失效对应拍。 */
 export type CardDeletedAction = {
   scope: WorkbenchActionScope
   cardId: string
-  cardKind: SceneCanvasCardVO['kind']
+  cardKind: SceneCanvasCardView['kind']
 }
 
 export type DocumentOpenedAction = {
@@ -51,7 +51,7 @@ export type DocumentClosedAction = {
 export type CardEditedAction = {
   scope: WorkbenchActionScope
   cardId: string
-  cardKind: SceneCanvasCardVO['kind']
+  cardKind: SceneCanvasCardView['kind']
 }
 
 export type PromptBodySavedAction = {
@@ -65,8 +65,8 @@ export type RelationAction = {
   relationId: string
   fromCardId: string
   toCardId: string
-  fromCardKind: SceneCanvasCardVO['kind']
-  toCardKind: SceneCanvasCardVO['kind']
+  fromCardKind: SceneCanvasCardView['kind']
+  toCardKind: SceneCanvasCardView['kind']
 }
 
 /** 只有手动保存会走到这里；周期保存和生成前保存由命令层直接过滤。 */

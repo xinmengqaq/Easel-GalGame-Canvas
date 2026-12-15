@@ -1,7 +1,7 @@
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { assertUserDirectory } from '@bootstrap/userDirectory'
+import { assertUserDirectory } from '@main/config/userDirectory'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
 

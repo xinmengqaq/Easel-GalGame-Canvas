@@ -5,16 +5,16 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
 
 import type {
-  SceneGenerationForkVO,
-  SceneGenerationHistoryDetailVO,
-  SceneGenerationHistoryPageVO,
-  SceneGenerationHistorySummaryVO,
-  SceneGenerationRenderStatusVO
-} from '@application/scene-generation/vo/SceneGenerationRenderVO'
-import type { AjaxResult } from '@common/contracts/AjaxResult'
+  SceneGenerationFork,
+  SceneGenerationHistoryDetail,
+  SceneGenerationHistoryPage,
+  SceneGenerationHistorySummary,
+  SceneGenerationRenderStatus
+} from '@shared/sceneGenerationRender'
+import type { AjaxResult } from '@shared/result'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { ProjectClient } from '@interfaces/client/ProjectClient'
-import type { SceneGenerationClient } from '@interfaces/scene-generation/client/SceneGenerationClient'
+import type { ProjectClient } from '@client/ProjectClient'
+import type { SceneGenerationClient } from '@client/SceneGenerationClient'
 import type { WorkbenchSaveState } from '@presentation/features/workbench-session/workbenchSession.types'
 import {
   historyForkRecheckAction,
@@ -29,7 +29,7 @@ import {
 import { GenerationHistory } from '@presentation/pages/workbench/drawer/generation/GenerationHistory'
 import {
   useSceneGeneration,
-  type SceneGenerationController,
+  type SceneGenerationHandlers,
   type UseSceneGenerationOptions
 } from '@presentation/pages/workbench/drawer/generation/useSceneGeneration'
 import { useForkUnknownRegistry } from '@presentation/pages/workbench/drawer/generation/useForkUnknownRegistry'
@@ -79,8 +79,8 @@ async function waitFor(predicate: () => boolean): Promise<void> {
 
 function statusOf(
   operationId: string,
-  overrides: Partial<SceneGenerationRenderStatusVO> = {}
-): SceneGenerationRenderStatusVO {
+  overrides: Partial<SceneGenerationRenderStatus> = {}
+): SceneGenerationRenderStatus {
   return {
     projectId,
     sceneId,
@@ -115,7 +115,7 @@ function summaryOf(
   operationId: string,
   checkpointId: string,
   message: string
-): SceneGenerationHistorySummaryVO {
+): SceneGenerationHistorySummary {
   return {
     projectId,
     sceneId,
@@ -130,17 +130,13 @@ function summaryOf(
   }
 }
 
-const sourceSummary = summaryOf(
-  sourceOperationId,
-  'checkpoint-source',
-  '来源候选已发布'
-)
+const sourceSummary = summaryOf(sourceOperationId, 'checkpoint-source', '来源候选已发布')
 const forkSummary = summaryOf(forkOperationId, 'checkpoint-fork', '新分支候选已发布')
 
 function historyPage(
   withCheckpointBranch: boolean,
   withUnfinishedBranch: boolean
-): SceneGenerationHistoryPageVO {
+): SceneGenerationHistoryPage {
   return {
     items: withCheckpointBranch ? [forkSummary, sourceSummary] : [sourceSummary],
     unfinished: withUnfinishedBranch
@@ -159,30 +155,27 @@ type DiscoveryKind = 'none' | 'unfinished' | 'checkpoint'
 
 interface Harness {
   readonly host: {
-    readonly controller: () => SceneGenerationController
+    readonly controller: () => SceneGenerationHandlers
     readonly container: HTMLElement
     readonly unmount: () => Promise<void>
   }
   readonly forkSpy: Mock
   readonly listHistorySpy: Mock
   readonly subscribeSpy: Mock
-  readonly gateDiscovery: () => Deferred<AjaxResult<SceneGenerationHistoryPageVO>>
+  readonly gateDiscovery: () => Deferred<AjaxResult<SceneGenerationHistoryPage>>
   readonly releaseDiscovery: () => void
 }
 
 const mounted: Array<() => Promise<void>> = []
 
 async function mountUnknownScenario(kind: DiscoveryKind): Promise<Harness> {
-  const forkDeferred = deferred<AjaxResult<SceneGenerationForkVO>>()
+  const forkDeferred = deferred<AjaxResult<SceneGenerationFork>>()
   let branchCreated = false
-  let discoveryGate: Deferred<AjaxResult<SceneGenerationHistoryPageVO>> | null = null
+  let discoveryGate: Deferred<AjaxResult<SceneGenerationHistoryPage>> | null = null
   const listHistorySpy = vi.fn(async (request: { limit?: number }) => {
     if (request.limit === 1 && discoveryGate !== null) return discoveryGate.promise
     return ok(
-      historyPage(
-        branchCreated && kind === 'checkpoint',
-        branchCreated && kind === 'unfinished'
-      )
+      historyPage(branchCreated && kind === 'checkpoint', branchCreated && kind === 'unfinished')
     )
   })
   const subscribeSpy = vi.fn(() => () => undefined)
@@ -206,7 +199,7 @@ async function mountUnknownScenario(kind: DiscoveryKind): Promise<Harness> {
       ok({
         ...(request.checkpointId === 'checkpoint-fork' ? forkSummary : sourceSummary),
         canFork: true
-      } as SceneGenerationHistoryDetailVO)
+      } as SceneGenerationHistoryDetail)
     ),
     subscribeProgress: subscribeSpy
   } as unknown as SceneGenerationClient
@@ -224,7 +217,7 @@ async function mountUnknownScenario(kind: DiscoveryKind): Promise<Harness> {
     saveCanvas: async () => ({ ok: true as const })
   }
 
-  let current: SceneGenerationController | null = null
+  let current: SceneGenerationHandlers | null = null
   const onForked = vi.fn()
   const Probe = (): ReactElement => {
     const controller = useSceneGeneration(options)
@@ -282,7 +275,7 @@ async function mountUnknownScenario(kind: DiscoveryKind): Promise<Harness> {
     listHistorySpy,
     subscribeSpy,
     gateDiscovery: () => {
-      const gate = deferred<AjaxResult<SceneGenerationHistoryPageVO>>()
+      const gate = deferred<AjaxResult<SceneGenerationHistoryPage>>()
       discoveryGate = gate
       return gate
     },
@@ -324,16 +317,13 @@ describe('分叉回执未知后的发现核对', () => {
 
     await click(harness.host.container, historyForkRecheckAction)
     await waitFor(
-      () =>
-        harness.host.container.textContent?.includes('已重新读取 AI 历史与待处理发现') ??
-        false
+      () => harness.host.container.textContent?.includes('已重新读取 AI 历史与待处理发现') ?? false
     )
     expect(harness.listHistorySpy.mock.calls.length).toBeGreaterThan(readsBefore)
 
     await click(harness.host.container, historyForkViewListAction)
     await waitFor(
-      () =>
-        harness.host.container.textContent?.includes(historyForkUnknownBannerTitle) ?? false
+      () => harness.host.container.textContent?.includes(historyForkUnknownBannerTitle) ?? false
     )
     const listText = harness.host.container.textContent ?? ''
     expect(listText).toContain('需要处理的操作')
@@ -354,9 +344,7 @@ describe('分叉回执未知后的发现核对', () => {
     expect(harness.listHistorySpy.mock.calls.length).toBeGreaterThan(readsBefore)
 
     await click(harness.host.container, historyForkViewListAction)
-    await waitFor(
-      () => harness.host.container.textContent?.includes('新分支候选已发布') ?? false
-    )
+    await waitFor(() => harness.host.container.textContent?.includes('新分支候选已发布') ?? false)
     const listText = harness.host.container.textContent ?? ''
     expect(listText).toContain('新分支候选已发布')
     expect(listText).toContain(historyForkUnknownBannerTitle)
@@ -375,8 +363,7 @@ describe('分叉回执未知后的发现核对', () => {
 
     await click(harness.host.container, historyForkViewListAction)
     await waitFor(
-      () =>
-        harness.host.container.textContent?.includes(historyForkUnknownBannerTitle) ?? false
+      () => harness.host.container.textContent?.includes(historyForkUnknownBannerTitle) ?? false
     )
     const listText = harness.host.container.textContent ?? ''
     expect(listText).toContain(historyForkUnknownBannerTitle)
@@ -403,9 +390,8 @@ describe('分叉回执未知后的发现核对', () => {
       gate.resolve(failed(ErrorCodes.internalError, '发现读取失败'))
     })
     await flush()
-    await waitFor(
-      () =>
-        (harness.host.container.textContent ?? '').includes(historyForkUnconfirmedFailed)
+    await waitFor(() =>
+      (harness.host.container.textContent ?? '').includes(historyForkUnconfirmedFailed)
     )
     const failedText = harness.host.container.textContent ?? ''
     expect(failedText).toContain(historyForkUnconfirmedTitle)
@@ -416,16 +402,14 @@ describe('分叉回执未知后的发现核对', () => {
 
     harness.releaseDiscovery()
     await click(harness.host.container, historyForkRecheckAction)
-    await waitFor(
-      () =>
-        (harness.host.container.textContent ?? '').includes(historyForkUnconfirmedRechecked)
+    await waitFor(() =>
+      (harness.host.container.textContent ?? '').includes(historyForkUnconfirmedRechecked)
     )
     expect(harness.host.container.textContent).toContain(historyForkUnconfirmedTitle)
 
     await click(harness.host.container, historyForkViewListAction)
-    await waitFor(
-      () =>
-        (harness.host.container.textContent ?? '').includes('新分支正在读取已保存编排')
+    await waitFor(() =>
+      (harness.host.container.textContent ?? '').includes('新分支正在读取已保存编排')
     )
     expect(harness.host.container.textContent).not.toContain('新分支已创建')
     expect(harness.forkSpy).toHaveBeenCalledTimes(1)

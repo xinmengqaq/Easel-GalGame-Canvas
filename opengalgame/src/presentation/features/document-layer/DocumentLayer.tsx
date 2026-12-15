@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, type ReactElement } from 'react'
 import { createPortal } from 'react-dom'
 
-import type { ProjectFilesClient } from '@interfaces/project-files/client/ProjectFilesClient'
+import type { ProjectFilesClient } from '@client/ProjectFilesClient'
 import { useWorkbenchCommands } from '../workbench-session/workbenchCommandsContext'
 import { sourceFactsOf, documentLayerCardOf } from '../workbench-session/workbenchSessionSelectors'
 import type { SessionDocumentCard } from '../workbench-session/workbenchSession.types'

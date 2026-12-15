@@ -1,0 +1,45 @@
+import { AppException } from '@common/errors/AppException'
+
+export const SceneExportErrorCodes = {
+  exportInputRejected: 4601,
+  saveNotCommitted: 4602,
+  savedContentMismatch: 4603,
+  windowsPackagerUnavailable: 4604,
+  exportFailed: 4605,
+  destinationRejected: 4606,
+  destinationConflict: 4607
+} as const
+
+export type SceneExportErrorCode =
+  (typeof SceneExportErrorCodes)[keyof typeof SceneExportErrorCodes]
+
+export const sceneExportErrorMessages: Record<SceneExportErrorCode, string> = {
+  [SceneExportErrorCodes.exportInputRejected]: '导出只接受已保存的当前场景',
+  [SceneExportErrorCodes.saveNotCommitted]: '当前场景还没有保存成功，不能导出',
+  [SceneExportErrorCodes.savedContentMismatch]: '当前内容与本次保存不一致，不能导出',
+  [SceneExportErrorCodes.windowsPackagerUnavailable]: '当前没有可调用的 Windows 桌面打包入口',
+  [SceneExportErrorCodes.exportFailed]: 'Windows 桌面导出没有完成',
+  [SceneExportErrorCodes.destinationRejected]: '所选导出位置不可用，请选择其他文件夹',
+  [SceneExportErrorCodes.destinationConflict]: '导出位置已有同名文件夹且不属于当前场景，未覆盖'
+}
+
+export function sceneExportException(
+  code: SceneExportErrorCode = SceneExportErrorCodes.destinationRejected,
+  message = sceneExportErrorMessages[code]
+): AppException {
+  return new AppException({ code, msg: message })
+}
+
+export function rejectedInput(): AppException {
+  return sceneExportException(SceneExportErrorCodes.exportInputRejected)
+}
+
+/**
+ * 同名目录已有无法归属于本次导出的文件时拒绝替换，避免删除用户内容。
+ */
+export function foreignFilesError(): AppException {
+  return sceneExportException(
+    SceneExportErrorCodes.destinationConflict,
+    '导出目录含有无法归属的文件，已停止替换；请先移走这些文件再导出'
+  )
+}

@@ -4,12 +4,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
-import { FileSceneGenerationExecutionRepositoryImpl } from '@infrastructure/scene-generation/execution/FileSceneGenerationExecutionRepositoryImpl'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
+import { FileSceneGenerationExecutionRepository } from '@main/scenes/generation/run/executionRepository'
 import {
   ensureStateRoot,
   resolveStatePath
-} from '@infrastructure/workflow/checkpoints/checkpointPath'
+} from '@main/scenes/generation/workflow/checkpoints/checkpointPath'
 
 const roots: string[] = []
 const MIO_REAL_KEY = '64396666333032342d353666352d346233652d396331352d306237383566623162353838'
@@ -21,7 +21,7 @@ afterEach(async () => {
 it('旧格式执行记录归档后产品文件只留当前记录，不阻断同工程的新线程', async () => {
   const stateRoot = await mkdtemp(join(tmpdir(), 'execution-records-'))
   roots.push(stateRoot)
-  const repository = new FileSceneGenerationExecutionRepositoryImpl(stateRoot)
+  const repository = new FileSceneGenerationExecutionRepository(stateRoot)
   const path = await resolveStatePath(
     await ensureStateRoot(stateRoot),
     'scene-generation/projects/project-1/executions.json'
@@ -110,7 +110,7 @@ it('旧格式执行记录归档后产品文件只留当前记录，不阻断同�
 it('创建和写入返回读回的持久记录时间，创建时间不被覆盖', async () => {
   const stateRoot = await mkdtemp(join(tmpdir(), 'execution-records-time-'))
   roots.push(stateRoot)
-  const repository = new FileSceneGenerationExecutionRepositoryImpl(stateRoot)
+  const repository = new FileSceneGenerationExecutionRepository(stateRoot)
   const scope = {
     projectId: 'project-1',
     sceneId: 'scene-1',
@@ -142,7 +142,7 @@ it('创建和写入返回读回的持久记录时间，创建时间不被覆盖'
 it('版本 2 执行记录补齐 Token、暂停和时间线默认值后仍可继续', async () => {
   const stateRoot = await mkdtemp(join(tmpdir(), 'execution-records-v2-'))
   roots.push(stateRoot)
-  const repository = new FileSceneGenerationExecutionRepositoryImpl(stateRoot)
+  const repository = new FileSceneGenerationExecutionRepository(stateRoot)
   const path = await resolveStatePath(
     await ensureStateRoot(stateRoot),
     'scene-generation/projects/project-1/executions.json'
@@ -197,7 +197,7 @@ it('版本 2 执行记录补齐 Token、暂停和时间线默认值后仍可继�
 it('带记录时间的旧格式进入场景历史，没有时间事实的旧记录不估算', async () => {
   const stateRoot = await mkdtemp(join(tmpdir(), 'execution-records-history-'))
   roots.push(stateRoot)
-  const repository = new FileSceneGenerationExecutionRepositoryImpl(stateRoot)
+  const repository = new FileSceneGenerationExecutionRepository(stateRoot)
   const path = await resolveStatePath(
     await ensureStateRoot(stateRoot),
     'scene-generation/projects/project-1/executions.json'
@@ -234,7 +234,7 @@ it('带记录时间的旧格式进入场景历史，没有时间事实的旧记�
 it('版本 4 仍可读，版本 7 写回不丢问题组和已接受答案', async () => {
   const stateRoot = await mkdtemp(join(tmpdir(), 'execution-records-v5-'))
   roots.push(stateRoot)
-  const repository = new FileSceneGenerationExecutionRepositoryImpl(stateRoot)
+  const repository = new FileSceneGenerationExecutionRepository(stateRoot)
   const path = await resolveStatePath(
     await ensureStateRoot(stateRoot),
     'scene-generation/projects/project-1/executions.json'
@@ -306,7 +306,7 @@ it('版本 4 仍可读，版本 7 写回不丢问题组和已接受答案', asyn
 it('版本 5 读写失败事实，旧失败记录仍可读', async () => {
   const stateRoot = await mkdtemp(join(tmpdir(), 'execution-records-failure-'))
   roots.push(stateRoot)
-  const repository = new FileSceneGenerationExecutionRepositoryImpl(stateRoot)
+  const repository = new FileSceneGenerationExecutionRepository(stateRoot)
   const path = await resolveStatePath(
     await ensureStateRoot(stateRoot),
     'scene-generation/projects/project-1/executions.json'
@@ -365,7 +365,7 @@ it('版本 5 读写失败事实，旧失败记录仍可读', async () => {
 it('版本 6 读写失败分类与下一步动作，旧记录缺失时保持缺失', async () => {
   const stateRoot = await mkdtemp(join(tmpdir(), 'execution-records-failure-class-'))
   roots.push(stateRoot)
-  const repository = new FileSceneGenerationExecutionRepositoryImpl(stateRoot)
+  const repository = new FileSceneGenerationExecutionRepository(stateRoot)
   const path = await resolveStatePath(
     await ensureStateRoot(stateRoot),
     'scene-generation/projects/project-1/executions.json'
@@ -440,7 +440,7 @@ it('版本 6 读写失败分类与下一步动作，旧记录缺失时保持缺�
 it('版本 5 读写修复来源和失败候选事实，旧记录缺失时保持缺失', async () => {
   const stateRoot = await mkdtemp(join(tmpdir(), 'execution-records-repair-'))
   roots.push(stateRoot)
-  const repository = new FileSceneGenerationExecutionRepositoryImpl(stateRoot)
+  const repository = new FileSceneGenerationExecutionRepository(stateRoot)
   const path = await resolveStatePath(
     await ensureStateRoot(stateRoot),
     'scene-generation/projects/project-1/executions.json'
@@ -497,7 +497,7 @@ it('版本 5 读写修复来源和失败候选事实，旧记录缺失时保持�
 it('版本 6 读写修复上下文，旧记录缺失时保持缺失', async () => {
   const stateRoot = await mkdtemp(join(tmpdir(), 'execution-records-repair-context-'))
   roots.push(stateRoot)
-  const repository = new FileSceneGenerationExecutionRepositoryImpl(stateRoot)
+  const repository = new FileSceneGenerationExecutionRepository(stateRoot)
   const path = await resolveStatePath(
     await ensureStateRoot(stateRoot),
     'scene-generation/projects/project-1/executions.json'
@@ -581,7 +581,7 @@ it('版本 6 读写修复上下文，旧记录缺失时保持缺失', async () =
 it('缺失素材诊断字段随版本 7 执行记录原样读写', async () => {
   const stateRoot = await mkdtemp(join(tmpdir(), 'execution-records-missing-asset-'))
   roots.push(stateRoot)
-  const repository = new FileSceneGenerationExecutionRepositoryImpl(stateRoot)
+  const repository = new FileSceneGenerationExecutionRepository(stateRoot)
   const path = await resolveStatePath(
     await ensureStateRoot(stateRoot),
     'scene-generation/projects/project-1/executions.json'
@@ -630,7 +630,7 @@ it('缺失素材诊断字段随版本 7 执行记录原样读写', async () => {
 it('版本 6 旧记录只有用途和角色时读取为类别，写回不再保留旧字段', async () => {
   const stateRoot = await mkdtemp(join(tmpdir(), 'execution-records-legacy-purpose-'))
   roots.push(stateRoot)
-  const repository = new FileSceneGenerationExecutionRepositoryImpl(stateRoot)
+  const repository = new FileSceneGenerationExecutionRepository(stateRoot)
   const path = await resolveStatePath(
     await ensureStateRoot(stateRoot),
     'scene-generation/projects/project-1/executions.json'
@@ -739,7 +739,7 @@ it('版本 6 旧记录只有用途和角色时读取为类别，写回不再保�
 it('版本 7 写入业务 step，终态不携带 step', async () => {
   const stateRoot = await mkdtemp(join(tmpdir(), 'execution-records-v7-'))
   roots.push(stateRoot)
-  const repository = new FileSceneGenerationExecutionRepositoryImpl(stateRoot)
+  const repository = new FileSceneGenerationExecutionRepository(stateRoot)
   const path = await resolveStatePath(
     await ensureStateRoot(stateRoot),
     'scene-generation/projects/project-1/executions.json'
@@ -784,7 +784,7 @@ it('版本 7 写入业务 step，终态不携带 step', async () => {
 it('版本 6 旧记录按 phase 迁移为 step，终态 phase 归一为终态 state', async () => {
   const stateRoot = await mkdtemp(join(tmpdir(), 'execution-records-v6-step-'))
   roots.push(stateRoot)
-  const repository = new FileSceneGenerationExecutionRepositoryImpl(stateRoot)
+  const repository = new FileSceneGenerationExecutionRepository(stateRoot)
   const path = await resolveStatePath(
     await ensureStateRoot(stateRoot),
     'scene-generation/projects/project-1/executions.json'

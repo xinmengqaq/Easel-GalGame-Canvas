@@ -1,14 +1,15 @@
 import type {
-  PreviewConfirmedStateVO,
+  PreviewConfirmedState,
   PreviewPhase,
-  PreviewPositionVO,
-  PreviewRuntimeEventVO
-} from '@application/scene-preview/vo/PreviewRuntimeVO'
-import type { PreviewErrorVO } from '@application/scene-preview/vo/PreviewErrorVO'
-import type { PreviewSubscriptionRequest } from '@application/scene-preview/dto/PreviewPlaybackDTO'
-import type { ReadCandidatePreviewDTO } from '@application/scene-preview/dto/ReadCandidatePreviewDTO'
-import type { CandidatePreviewEventVO } from '@interfaces/scene-preview/contracts/ScenePreviewResponseSchema'
-import type { ScenePreviewClient } from '@interfaces/scene-preview/client/ScenePreviewClient'
+  PreviewPosition,
+  PreviewRuntimeEvent,
+  PreviewError,
+  PreviewSubscriptionRequest,
+  ReadCandidatePreview
+} from '@shared/scene-preview'
+
+import type { CandidatePreviewEvent } from '@client/ScenePreviewResponseSchema'
+import type { ScenePreviewClient } from '@client/ScenePreviewClient'
 
 export type GameStageEventIdentity = Readonly<{
   previewSessionId: string
@@ -20,7 +21,7 @@ export type GameStageEventIdentity = Readonly<{
 export type GameStageRuntimePosition = Readonly<{
   runtimeGeneration: number
   phase: PreviewPhase
-  position: PreviewPositionVO
+  position: PreviewPosition
 }>
 
 export type GameStageEvent = Readonly<{
@@ -28,13 +29,13 @@ export type GameStageEvent = Readonly<{
   sequence: number
   identity: GameStageEventIdentity
   runtime: GameStageRuntimePosition | null
-  failure: PreviewErrorVO | null
-  lastConfirmed: PreviewConfirmedStateVO | null
+  failure: PreviewError | null
+  lastConfirmed: PreviewConfirmedState | null
   message: string | null
 }>
 
 export function gameStageEventOfRuntime(
-  event: PreviewRuntimeEventVO,
+  event: PreviewRuntimeEvent,
   expectedPreviewSessionId: string
 ): GameStageEvent | null {
   if (event.previewSessionId !== expectedPreviewSessionId) return null
@@ -71,7 +72,7 @@ export function gameStageEventOfRuntime(
 }
 
 export function gameStageEventOfCandidate(
-  event: CandidatePreviewEventVO,
+  event: CandidatePreviewEvent,
   expected: {
     readonly projectId: string
     readonly sceneId: string
@@ -124,7 +125,7 @@ export function subscribeRuntimeStage(
 
 export function subscribeCandidateStage(
   client: CandidateStageClient,
-  scope: ReadCandidatePreviewDTO,
+  scope: ReadCandidatePreview,
   expected: {
     readonly projectId: string
     readonly sceneId: string

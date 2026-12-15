@@ -4,10 +4,10 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
-import { GitCandidatePreviewGatewayImpl } from '@infrastructure/scene-generation/preview/GitCandidatePreviewGatewayImpl'
-import { AiProjectFileSystemImpl } from '@infrastructure/ai/filesystem/AiProjectFileSystemImpl'
-import { createSceneGeneration } from '@bootstrap/sceneGeneration'
-import { ManageProjectVersioning } from '@application/project-versioning/services/impl/ManageProjectVersioning'
+import { GitCandidatePreviewGateway } from '@main/scenes/generation/interaction/previewGateway'
+import { AiProjectFileSystem } from '@infrastructure/ai/AiProjectFileSystem'
+import { createSceneGeneration } from '@main/scenes/generation/create'
+import { ManageProjectVersioning } from '@main/project-versioning/ManageProjectVersioning'
 import {
   documentBodyPath,
   encodeStorageKey,
@@ -210,8 +210,8 @@ it('候选修订可预览真实素材，关闭预览不提交正式作品', asyn
           throw new Error('内部生成烟测不走生产登记')
         }
       },
-      preview: new GitCandidatePreviewGatewayImpl(
-        new AiProjectFileSystemImpl(join(root, 'state')),
+      preview: new GitCandidatePreviewGateway(
+        new AiProjectFileSystem(join(root, 'state')),
         join(root, 'state', 'ai')
       )
     }

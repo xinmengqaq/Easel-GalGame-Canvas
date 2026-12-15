@@ -4,32 +4,32 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import { FileConfigurationGatewayImpl } from '@infrastructure/config/FileConfigurationGatewayImpl'
-import { PinoLoggerGatewayImpl } from '@infrastructure/logging/PinoLoggerGatewayImpl'
+import { FileConfigurationGateway } from '@main/config/FileConfigurationGateway'
+import { PinoLogger } from '@main/logging/PinoLogger'
 
 it('运行配置按默认、文件、环境覆盖，非法配置不回落默认值', () => {
   const root = mkdtempSync(join(tmpdir(), 'opengalgame-config-'))
   const file = join(root, 'runtime-config.json')
   writeFileSync(file, JSON.stringify({ requestTimeoutMs: 5000, logLevel: 'debug' }))
-  const config = new FileConfigurationGatewayImpl(file, {
+  const config = new FileConfigurationGateway(file, {
     OPENGALGAME_REQUEST_TIMEOUT_MS: '7000'
   }).getSnapshot()
   expect(config.requestTimeoutMs).toBe(7000)
   expect(config.logLevel).toBe('debug')
   expect(Object.isFrozen(config)).toBe(true)
   expect(
-    new FileConfigurationGatewayImpl(file, { OPENGALGAME_REQUEST_TIMEOUT_MS: '' }).getSnapshot()
+    new FileConfigurationGateway(file, { OPENGALGAME_REQUEST_TIMEOUT_MS: '' }).getSnapshot()
       .requestTimeoutMs
   ).toBe(5000)
   expect(
-    new FileConfigurationGatewayImpl(file, {
+    new FileConfigurationGateway(file, {
       OPENGALGAME_REQUEST_TIMEOUT_MS: '   ',
       OPENGALGAME_LOG_LEVEL: ' \t'
     }).getSnapshot()
   ).toMatchObject({ requestTimeoutMs: 5000, logLevel: 'debug' })
   const missing = join(root, 'missing-runtime-config.json')
   expect(
-    new FileConfigurationGatewayImpl(missing, { OPENGALGAME_REQUEST_TIMEOUT_MS: '' }).getSnapshot()
+    new FileConfigurationGateway(missing, { OPENGALGAME_REQUEST_TIMEOUT_MS: '' }).getSnapshot()
       .requestTimeoutMs
   ).toBe(10000)
   for (const environment of [
@@ -38,22 +38,22 @@ it('运行配置按默认、文件、环境覆盖，非法配置不回落默认�
     { OPENGALGAME_REQUEST_TIMEOUT_MS: ' 0 ' },
     { OPENGALGAME_REQUEST_TIMEOUT_MS: '-1' }
   ]) {
-    expect(() => new FileConfigurationGatewayImpl(file, environment).getSnapshot()).toThrow(
+    expect(() => new FileConfigurationGateway(file, environment).getSnapshot()).toThrow(
       expect.objectContaining({ code: ErrorCodes.invalidConfig })
     )
   }
   expect(() =>
-    new FileConfigurationGatewayImpl(missing, {
+    new FileConfigurationGateway(missing, {
       OPENGALGAME_LOG_RETENTION_DAYS: '\t7\n'
     }).getSnapshot()
   ).toThrow(expect.objectContaining({ code: ErrorCodes.invalidConfig }))
   writeFileSync(file, '{broken')
-  expect(() => new FileConfigurationGatewayImpl(file, {})).toThrow()
+  expect(() => new FileConfigurationGateway(file, {})).toThrow()
 })
 
 it('诊断日志写中文，字段白名单脱敏，并按大小轮转', async () => {
   const root = mkdtempSync(join(tmpdir(), 'opengalgame-logs-'))
-  const logger = new PinoLoggerGatewayImpl(root, {
+  const logger = new PinoLogger(root, {
     logLevel: 'debug',
     logMaxBytes: 1024,
     logRetentionDays: 7,
@@ -71,7 +71,7 @@ it('诊断日志写中文，字段白名单脱敏，并按大小轮转', async (
 
 it('诊断事实字段写入日志，不写入异常原文', async () => {
   const root = mkdtempSync(join(tmpdir(), 'opengalgame-log-facts-'))
-  const logger = new PinoLoggerGatewayImpl(root, {
+  const logger = new PinoLogger(root, {
     logLevel: 'debug',
     logMaxBytes: 1024 * 1024,
     logRetentionDays: 7,

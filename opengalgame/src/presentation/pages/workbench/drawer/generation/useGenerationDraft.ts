@@ -1,13 +1,13 @@
 import { useCallback, useState } from 'react'
 
-import type { SceneGenerationRenderStatusVO } from '@application/scene-generation/vo/SceneGenerationRenderVO'
+import type { SceneGenerationRenderStatus } from '@shared/sceneGenerationRender'
 
 import { effectiveDraft, emptyDraft, type GenerationDraft } from './generationPresentation'
 
 export type MutableRef<T> = { current: T }
 
 interface UseGenerationDraftOptions {
-  readonly statusRef: MutableRef<SceneGenerationRenderStatusVO | null>
+  readonly statusRef: MutableRef<SceneGenerationRenderStatus | null>
 }
 
 export interface UseGenerationDraftResult {

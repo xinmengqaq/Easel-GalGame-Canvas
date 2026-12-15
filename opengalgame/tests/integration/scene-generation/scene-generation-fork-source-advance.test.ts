@@ -13,26 +13,25 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as git from 'isomorphic-git'
 import { afterEach, expect, it, vi } from 'vitest'
-import { createSceneGeneration, type SceneGenerationServices } from '@bootstrap/sceneGeneration'
-import { ManageProjectVersioning } from '@application/project-versioning/services/impl/ManageProjectVersioning'
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
-import type { SceneGenerationRecoveryScopeDTO } from '@application/scene-generation/dto/SceneGenerationDTO'
+import { createSceneGeneration, type SceneGenerationServices } from '@main/scenes/generation/create'
+import { ManageProjectVersioning } from '@main/project-versioning/ManageProjectVersioning'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
+import type { SceneGenerationRecoveryScope } from '@shared/sceneGenerationRequest'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { DesktopBridge } from '@interfaces/client/DesktopBridge'
-import { IpcErrorMapper } from '@interfaces/ipc/errors/IpcErrorMapper'
-import { IpcExceptionHandler } from '@interfaces/ipc/errors/IpcExceptionHandler'
-import { SceneGenerationClientImpl } from '@interfaces/scene-generation/client/SceneGenerationClientImpl'
+import type { DesktopBridge } from '@client/DesktopBridge'
+import { IpcExceptionHandler } from '@main/ipc'
+import { SceneGenerationClient } from '@client/SceneGenerationClient'
 import {
-  SceneGenerationController,
+  SceneGenerationHandlers,
   type SceneGenerationApplicationGateway
-} from '@interfaces/scene-generation/ipc/SceneGenerationController'
+} from '@main/scenes/generation/ipc/SceneGenerationHandlers'
 import { createProjectVersioningGateways } from '@infrastructure/project-versioning/createProjectVersioningGateways'
-import { piReviewCheckpointId } from '@infrastructure/scene-generation/workflow/piReviewCheckpoint'
+import { piReviewCheckpointId } from '@main/scenes/generation/run/pi/reviewCheckpoint'
 import {
   generationFixture,
   request,
   type GenerationFixture
-} from '../../../../harness/acceptance/support/generationFixture'
+} from '../../support/generationFixture'
 import { streamingFetch } from '../ai/streamingFetch'
 
 type ScopeLike = { projectId: string; sceneId: string; threadId: string; operationId: string }
@@ -219,7 +218,7 @@ async function replyRevise(
 
 async function resumeUnfinishedThroughClient(
   app: SceneGenerationServices,
-  scope: SceneGenerationRecoveryScopeDTO,
+  scope: SceneGenerationRecoveryScope,
   label?: string
 ): Promise<void> {
   const logger = {
@@ -228,7 +227,7 @@ async function resumeUnfinishedThroughClient(
     warn: () => undefined,
     error: () => undefined
   }
-  const controller = new SceneGenerationController(
+  const controller = new SceneGenerationHandlers(
     {
       launch: app.launch,
       renderQuery: app.renderQuery,
@@ -237,9 +236,9 @@ async function resumeUnfinishedThroughClient(
       preview: app.candidatePreview,
       generation: app.generation
     } as unknown as SceneGenerationApplicationGateway,
-    new IpcExceptionHandler(logger, new IpcErrorMapper())
+    new IpcExceptionHandler(logger)
   )
-  const client = new SceneGenerationClientImpl({
+  const client = new SceneGenerationClient({
     resumeSceneGeneration: (input: unknown) =>
       controller.resume(input, {
         trusted: true,
@@ -525,7 +524,7 @@ async function officialFacts(base: GenerationFixture): Promise<{ entry: string; 
   }
 }
 
-function recoveryScopeOf(execution: SceneGenerationExecution): SceneGenerationRecoveryScopeDTO {
+function recoveryScopeOf(execution: SceneGenerationExecution): SceneGenerationRecoveryScope {
   return {
     projectId: execution.projectId,
     sceneId: execution.sceneId,

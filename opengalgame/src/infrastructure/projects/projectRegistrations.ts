@@ -1,10 +1,10 @@
 import { join } from 'node:path'
 import { z } from 'zod'
 
-import { projectDocumentFailure } from './projectDocumentFailure'
-import { readJsonDocument, writeJsonDocument } from '../storage/jsonDocument'
-import { parseUnknownValue } from '../validation/parseUnknownValue'
-import { ProjectErrorCodes } from '@domain/projects/errors/ProjectErrorCodes'
+import { projectDocumentFailure } from '@main/projects/projectDocumentFailure'
+import { readJsonDocument, writeJsonDocument } from '@main/storage/jsonDocument'
+import { parseUnknownValue } from '@main/validation/parseUnknownValue'
+import { ProjectErrorCodes } from '@shared/projects'
 
 const PROJECT_REGISTRATIONS_FILE_NAME = 'projects.json'
 

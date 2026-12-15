@@ -7,7 +7,7 @@ const { dependencies } = require('../package.json')
 
 async function check() {
   await build({
-    entryPoints: [path.join(__dirname, '../src/bootstrap/home.ts')],
+    entryPoints: [path.join(__dirname, '../src/main/createHomeBackend.ts')],
     outfile: path.join(__dirname, '../out/qa/home.cjs'),
     bundle: true,
     platform: 'node',

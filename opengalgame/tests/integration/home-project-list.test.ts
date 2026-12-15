@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { ProjectListEntryVO, ProjectListPageVO } from '@application/projects/vo/ProjectVO'
-import { createProjectServices } from '@bootstrap/projects'
-import { Project } from '@domain/projects/models/Project'
+import type { ProjectListEntry, ProjectListPage } from '@shared/projects'
+import { createProjectServices } from '@main/projects/create'
+import { Project } from '@main/projects/Project'
 import {
   readProjectRegistrations,
   writeProjectRegistrations
@@ -62,7 +62,7 @@ async function createIn(
   return { projectId: result.projectId, directory }
 }
 
-function entryOf(entries: ProjectListEntryVO[], id: string): ProjectListEntryVO {
+function entryOf(entries: ProjectListEntry[], id: string): ProjectListEntry {
   const entry = entries.find((item) => item.id === id)
   if (!entry) throw new Error('未找到列表条目')
   return entry
@@ -72,7 +72,7 @@ function listPage(
   projects: Awaited<ReturnType<typeof fixture>>['projects'],
   offset = 0,
   limit = 24
-): Promise<ProjectListPageVO> {
+): Promise<ProjectListPage> {
   return projects.listProjects({ offset, limit })
 }
 

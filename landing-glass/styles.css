@@ -1345,6 +1345,15 @@ button:focus-visible {
   padding: 60px 0;
 }
 
+.trailer-poster {
+  display: block;
+  width: min(100%, 960px);
+  height: auto;
+  margin: 32px auto 0;
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+}
+
 #act-arrange {
   padding-top: 88px;
 }

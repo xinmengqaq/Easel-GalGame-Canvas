@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  classifyMediaFileName,
-  mediaExtensionsForCategories
-} from '@common/media/mediaFileName'
-import {
-  identifyMediaFormat,
-  mediaFormatMatchesFileType
-} from '@infrastructure/media/identifyMediaFormat'
+import { classifyMediaFileName, mediaExtensionsForCategories } from '@shared/mediaFileName'
+import { identifyMediaFormat, mediaFormatMatchesFileType } from '@main/media/identifyMediaFormat'
 
 const PNG = Buffer.from(
   '89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c4944415408d763f8cfc0000000020001e221bc330000000049454e44ae426082',

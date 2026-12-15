@@ -1,3 +1,4 @@
+import type { ManageProjectVersioning } from '@main/project-versioning/ManageProjectVersioning'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -5,20 +6,19 @@ import { afterEach, describe, expect, it } from 'vitest'
 import * as git from 'isomorphic-git'
 import * as fs from 'node:fs'
 
-import type { ProjectVersioningApplicationService } from '@application/project-versioning/services/ProjectVersioningApplicationService'
-import { ManageProjectFiles } from '@application/project-files/services/impl/ManageProjectFiles'
-import type { ProjectFileOperationGateway } from '@application/project-files/ports/ProjectFileOperationGateway'
-import type { ProjectListQueryGateway } from '@application/projects/ports/ProjectListQueryGateway'
-import type { ProjectStorageGateway } from '@application/projects/ports/ProjectStorageGateway'
+import { ManageProjectFiles } from '@main/project-files/ManageProjectFiles'
+import type { ProjectFileOperationGateway } from '@main/project-files/ports/ProjectFileOperationGateway'
+import type { ProjectListQueryGateway } from '@main/projects/ports/ProjectListQueryGateway'
+import type { ProjectStorageGateway } from '@main/projects/ports/ProjectStorageGateway'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import { ProjectFileErrorCodes } from '@domain/project-files/errors/ProjectFileErrorCodes'
-import { ProjectVersioningErrorCodes } from '@domain/project-versioning/errors/ProjectVersioningErrorCodes'
-import { ProjectDomainServiceImpl } from '@domain/projects/services/impl/ProjectDomainServiceImpl'
-import { LocalProjectFileOperationGatewayImpl } from '@infrastructure/project-files/LocalProjectFileOperationGatewayImpl'
-import { LocalProjectWorkVersionGatewayImpl } from '@infrastructure/project-files/LocalProjectWorkVersionGatewayImpl'
+import { ProjectFileErrorCodes } from '@shared/project-files'
+import { ProjectVersioningErrorCodes } from '@common/errors/ProjectVersioningErrorCodes'
+import { ProjectDomain } from '@main/projects/ProjectDomain'
+import { LocalProjectFileOperationGateway } from '@main/project-files/adapters/LocalProjectFileOperationGateway'
+import { LocalProjectWorkVersionGateway } from '@main/project-files/adapters/LocalProjectWorkVersionGateway'
 import { MAX_TEXT_CHARS } from '@infrastructure/project-files/projectFilePaths'
-import { writeLooseBlobFromFile } from '@infrastructure/git/objects/writeLooseBlob'
+import { writeLooseBlobFromFile } from '@main/git/writeLooseBlob'
 
 const directories: string[] = []
 
@@ -37,7 +37,7 @@ describe('导入识别', () => {
       '89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c4944415408d763f8cfc0000000020001e221bc330000000049454e44ae426082',
       'hex'
     )
-    const gateway = new LocalProjectFileOperationGatewayImpl()
+    const gateway = new LocalProjectFileOperationGateway()
     const project = { projectId: 'project-1', location: { directory } }
     const warmup = join(directory, 'warmup.png')
     await writeFile(warmup, header)
@@ -163,7 +163,7 @@ async function importTwo(
       state: '待核对' as const
     }),
     readCallerIdentity: async () => null
-  } as ProjectVersioningApplicationService
+  } as ManageProjectVersioning
   const files: ProjectFileOperationGateway = {
     inspectImportFile: async (_project, localFilePath) => ({
       ok: true,
@@ -211,7 +211,7 @@ async function importTwo(
   let sourceCount = 0
   const service = new ManageProjectFiles({
     listQuery,
-    domain: new ProjectDomainServiceImpl(),
+    domain: new ProjectDomain(),
     storage,
     sources: {
       scanProjectInputSources: async () => [],
@@ -238,7 +238,7 @@ async function importTwo(
       readSceneCanvasArrangement: async () => null
     },
     files,
-    versions: new LocalProjectWorkVersionGatewayImpl(versioning, async () => 'catalog-v1'),
+    versions: new LocalProjectWorkVersionGateway(versioning, async () => 'catalog-v1'),
     desktopOpen: { open: async () => undefined },
     createSourceId: () => `source-${++sourceCount}`
   })

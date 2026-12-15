@@ -1,11 +1,11 @@
 import type {
-  ExportSavedSceneDTO,
-  SceneExportDestinationDTO
-} from '@application/scene-export/dto/ExportSavedSceneDTO'
-import type { SceneExportResultVO } from '@application/scene-export/vo/SceneExportVO'
+  ExportSavedScene,
+  SceneExportDestinationChoice,
+  SceneExportResult
+} from '@shared/scene-export'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { SystemPathClient } from '@interfaces/system-path/client/SystemPathClient'
+import type { SystemPathClient } from '@client/SystemPathClient'
 
 import { requireSuccess } from '@presentation/feedback/failure'
 import type { SceneExportNotice } from './SceneExportNotice'
@@ -27,8 +27,8 @@ export function exportRequestOf(
   projectId: string,
   sceneId: string,
   saved: SavedSceneVersionFact,
-  destination?: SceneExportDestinationDTO
-): ExportSavedSceneDTO {
+  destination?: SceneExportDestinationChoice
+): ExportSavedScene {
   return {
     projectId,
     sceneId,
@@ -38,7 +38,7 @@ export function exportRequestOf(
   }
 }
 
-export function exportNoticeOf(result: SceneExportResultVO): SceneExportNotice {
+export function exportNoticeOf(result: SceneExportResult): SceneExportNotice {
   if (result.status === 'succeeded') {
     return {
       tone: 'ok',

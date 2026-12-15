@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 
-import type { SceneGenerationCandidatePreviewVO } from '@application/scene-generation/vo/SceneGenerationRenderVO'
-import type { CandidatePreviewVO } from '@application/scene-preview/vo/CandidatePreviewVO'
-import type { AjaxResult } from '@common/contracts/AjaxResult'
+import type { SceneGenerationCandidatePreview } from '@shared/sceneGenerationRender'
+import type { CandidatePreview } from '@shared/scene-preview'
+import type { AjaxResult } from '@shared/result'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
 import { subscribeCandidateStage } from '@presentation/features/game-stage/gameStageEvents'
-import type { SceneGenerationClient } from '@interfaces/scene-generation/client/SceneGenerationClient'
-import type { ScenePreviewClient } from '@interfaces/scene-preview/client/ScenePreviewClient'
+import type { SceneGenerationClient } from '@client/SceneGenerationClient'
+import type { ScenePreviewClient } from '@client/ScenePreviewClient'
 import {
   candidateOpeningStallMs,
   candidatePreviewPhaseOf,
@@ -115,7 +115,7 @@ export function useCandidatePreview(options: {
     ): Promise<void> => {
       const token = ++readTokenRef.current
       dispatch({ type: 'read-started' })
-      let result: AjaxResult<CandidatePreviewVO> | null = null
+      let result: AjaxResult<CandidatePreview> | null = null
       try {
         result = await client.readCandidatePreview({
           projectId: session.projectId,
@@ -187,7 +187,7 @@ export function useCandidatePreview(options: {
     })
 
     void (async () => {
-      let opened: AjaxResult<SceneGenerationCandidatePreviewVO> | null = null
+      let opened: AjaxResult<SceneGenerationCandidatePreview> | null = null
       try {
         opened = await generationClient.openPreview({ ...activeTarget })
       } catch {

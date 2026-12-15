@@ -1,9 +1,17 @@
 const { test, expect } = require('@playwright/test')
+const fs = require('node:fs')
 const path = require('node:path')
 
 const { seedGuidePreference } = require('./support/guide-preference.cjs')
 
 const importOk = path.join(__dirname, 'fixtures', 'import-ok')
+
+async function projectScreenshot(page, name) {
+  const directory = process.env.OPENGALGAME_PROJECT_EVIDENCE_DIR
+  if (!directory) return
+  fs.mkdirSync(directory, { recursive: true })
+  await page.screenshot({ path: path.join(directory, name), fullPage: true })
+}
 
 async function openProjects(page, search = '') {
   await seedGuidePreference(page)
@@ -15,6 +23,7 @@ async function openProjects(page, search = '') {
 
 test('从首页进入项目页并可返回', async ({ page }) => {
   await openProjects(page)
+  await projectScreenshot(page, '01-project-list.png')
   await page.getByRole('button', { name: '返回' }).click()
   await expect(page.getByRole('button', { name: '项目选择' })).toBeVisible()
 })
@@ -34,6 +43,7 @@ test('单击可用卡直接进入工作区', async ({ page }) => {
   await page.getByTestId('project-card').first().click()
   await expect(page.getByRole('heading', { name: '工作区' })).toBeVisible()
   await expect(page.getByText('未寄出的第二封信')).toBeVisible()
+  await projectScreenshot(page, '02-project-open.png')
 })
 
 test('卡片操作按钮可发现并展开编辑菜单', async ({ page }) => {
@@ -142,6 +152,7 @@ test('右键重命名后标题变化，编辑菜单保持关闭', async ({ page 
   await page.getByRole('button', { name: '保存' }).click()
   await expect(page.getByRole('button', { name: /改过的信/ })).toBeVisible()
   await expect(page.getByRole('menu', { name: '项目编辑操作' })).toHaveCount(0)
+  await projectScreenshot(page, '03-project-rename.png')
 })
 
 test('移出确认后卡片消失', async ({ page }) => {
@@ -152,6 +163,7 @@ test('移出确认后卡片消失', async ({ page }) => {
   await page.getByRole('menuitem', { name: '移出列表' }).click()
   await page.getByRole('dialog').getByRole('button', { name: '移出列表' }).click()
   await expect(page.getByRole('button', { name: name.split('\n')[0] })).toHaveCount(0)
+  await projectScreenshot(page, '04-project-unregister.png')
 })
 
 test('空列表提示并保留新建', async ({ page }) => {
@@ -160,6 +172,7 @@ test('空列表提示并保留新建', async ({ page }) => {
   await expect(page.locator('[data-state-artwork="empty"]')).toBeVisible()
   await expect(page.getByTestId('new-project-card')).toBeVisible()
   await expect(page.getByRole('button', { name: '导入' })).toBeEnabled()
+  await projectScreenshot(page, '05-project-empty.png')
 })
 
 test('列表失败可重试，不装成空列表', async ({ page }) => {
@@ -168,6 +181,7 @@ test('列表失败可重试，不装成空列表', async ({ page }) => {
   await expect(page.locator('[data-state-artwork="failed"]')).toBeVisible()
   await expect(page.getByRole('button', { name: '重试' })).toBeVisible()
   await expect(page.getByText('还没有作品')).toHaveCount(0)
+  await projectScreenshot(page, '06-project-fail.png')
 })
 
 test('本页导入成功返回列表', async ({ page }) => {
@@ -178,6 +192,8 @@ test('本页导入成功返回列表', async ({ page }) => {
   await expect(page.getByText('项目已导入')).toBeVisible()
   await page.getByRole('button', { name: '返回列表' }).click()
   await expect(page.getByRole('heading', { name: '项目', exact: true })).toBeVisible()
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await projectScreenshot(page, '07-project-import.png')
 })
 
 test('1280 宽顶栏操作仍可见', async ({ page }) => {

@@ -7,7 +7,7 @@ const { dependencies } = require('../package.json')
 async function run() {
   const src = path.join(__dirname, '../src')
   await build({
-    entryPoints: [path.join(__dirname, '../src/bootstrap/home.ts')],
+    entryPoints: [path.join(__dirname, '../src/main/createHomeBackend.ts')],
     outfile: path.join(__dirname, '../out/qa/home.cjs'),
     bundle: true,
     platform: 'node',
@@ -16,11 +16,14 @@ async function run() {
     alias: {
       '@bootstrap': path.join(src, 'bootstrap'),
       '@presentation': path.join(src, 'presentation'),
-      '@interfaces': path.join(src, 'interfaces'),
-      '@application': path.join(src, 'application'),
+      '@modules': path.join(src, 'modules'),
       '@domain': path.join(src, 'domain'),
       '@infrastructure': path.join(src, 'infrastructure'),
-      '@common': path.join(src, 'common')
+      '@main': path.join(src, 'main'),
+      '@shared': path.join(src, 'shared'),
+      '@common': path.join(src, 'common'),
+      '@client': path.join(src, 'client'),
+      '@preload': path.join(src, 'preload')
     }
   })
   const env = { ...process.env }

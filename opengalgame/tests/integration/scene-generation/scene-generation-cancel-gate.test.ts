@@ -1,29 +1,28 @@
 /**
  * 取消与提交门的普通集成回归。
  *
- * 使用真实 createSceneGeneration、SceneGenerationController 和
- * SceneGenerationClientImpl；模型响应是脚本替身，正式工程、Git 与版本端口是真实实现。
+ * 使用真实 createSceneGeneration、SceneGenerationHandlers 和
+ * SceneGenerationClient；模型响应是脚本替身，正式工程、Git 与版本端口是真实实现。
  * 版本端口只增加栅栏或错误注入，不改提交规则。
  */
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
-import type { DesktopBridge } from '@interfaces/client/DesktopBridge'
-import type { LoggerGateway } from '@common/logging/LoggerGateway'
+import type { DesktopBridge } from '@client/DesktopBridge'
+import type { LoggerGateway } from '@main/logging/LoggerGateway'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import { SceneGenerationClientImpl } from '@interfaces/scene-generation/client/SceneGenerationClientImpl'
+import { SceneGenerationClient } from '@client/SceneGenerationClient'
 import {
-  SceneGenerationController,
+  SceneGenerationHandlers,
   type SceneGenerationApplicationGateway
-} from '@interfaces/scene-generation/ipc/SceneGenerationController'
-import { IpcErrorMapper } from '@interfaces/ipc/errors/IpcErrorMapper'
-import { IpcExceptionHandler } from '@interfaces/ipc/errors/IpcExceptionHandler'
+} from '@main/scenes/generation/ipc/SceneGenerationHandlers'
+import { IpcExceptionHandler } from '@main/ipc'
 import {
   generationFixture,
   request,
   type GenerationFixture
-} from '../../../../harness/acceptance/support/generationFixture'
+} from '../../support/generationFixture'
 
 const entryPath = 'game/scene/start.txt'
 const access = { trusted: true, requestId: 'cancel-gate-integration' }
@@ -39,8 +38,8 @@ const logger: LoggerGateway = {
  * 把真实 controller 接到真实 client。装配夹具不提供渲染依赖，只调用取消通道；
  * 启动、回复和最终状态仍走真实应用服务，避免为测试补造影子执行器。
  */
-function clientOf(base: GenerationFixture): SceneGenerationClientImpl {
-  const controller = new SceneGenerationController(
+function clientOf(base: GenerationFixture): SceneGenerationClient {
+  const controller = new SceneGenerationHandlers(
     {
       launch: base.app.launch,
       renderQuery: base.app.renderQuery,
@@ -49,12 +48,12 @@ function clientOf(base: GenerationFixture): SceneGenerationClientImpl {
       preview: base.app.candidatePreview,
       generation: base.app.generation
     } as unknown as SceneGenerationApplicationGateway,
-    new IpcExceptionHandler(logger, new IpcErrorMapper())
+    new IpcExceptionHandler(logger)
   )
   const bridge = {
     cancelSceneGeneration: (input: unknown) => controller.cancel(input, access)
   } as unknown as DesktopBridge
-  return new SceneGenerationClientImpl(bridge)
+  return new SceneGenerationClient(bridge)
 }
 
 async function officialFacts(base: GenerationFixture): Promise<{
@@ -77,9 +76,7 @@ it('取消先于提交门：在途取消被受理，正式作品与提交数不�
   const inspectionEntered = Promise.withResolvers<void>()
   const releaseInspection = Promise.withResolvers<void>()
   let blocked = false
-  const originalInspect = base.app.ports.versions.inspectBaseline.bind(
-    base.app.ports.versions
-  )
+  const originalInspect = base.app.ports.versions.inspectBaseline.bind(base.app.ports.versions)
   vi.spyOn(base.app.ports.versions, 'inspectBaseline').mockImplementation(async (execution) => {
     const facts = await originalInspect(execution)
     if (!blocked && execution.candidateSnapshotId !== undefined) {
@@ -185,7 +182,9 @@ it('取消晚于提交门：明确拒绝，提交继续一次并保持已提交'
   const afterCommit = await officialFacts(base)
   expect(afterCommit.entry).not.toBe(official.entry)
   expect(afterCommit.commits).toBe(official.commits + 1)
-  expect((await base.app.ports.executions.readExecution(scope))?.cancellationRequested).toBeUndefined()
+  expect(
+    (await base.app.ports.executions.readExecution(scope))?.cancellationRequested
+  ).toBeUndefined()
 
   const late = await client.cancel(scope)
   expect(late).toMatchObject({ code: 4103, msg: '作品已提交，不能取消' })

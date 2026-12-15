@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { VersionHistoryEntryVO } from '@application/project-versioning/vo/VersionHistoryVO'
+import type { VersionHistoryEntry } from '@shared/project-versioning'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
 import {
   contentSourceLabel,
@@ -18,8 +18,8 @@ function entry(
   historyId: string,
   saveMode: 'manual' | 'system',
   createdAt: string,
-  overrides: Partial<VersionHistoryEntryVO> = {}
-): VersionHistoryEntryVO {
+  overrides: Partial<VersionHistoryEntry> = {}
+): VersionHistoryEntry {
   return {
     historyId,
     sourceModule: 'scene-canvas',

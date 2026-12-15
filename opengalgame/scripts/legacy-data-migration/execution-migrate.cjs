@@ -35,9 +35,7 @@ async function loadMigrationModule() {
   try {
     await build({
       absWorkingDir: packageRoot,
-      entryPoints: [
-        join(sourceRoot, 'infrastructure/scene-generation/execution/ExecutionRecordMigration.ts')
-      ],
+      entryPoints: [join(sourceRoot, 'main/scene-generation/recovery/executionMigration.ts')],
       outfile,
       bundle: true,
       platform: 'node',
@@ -48,11 +46,12 @@ async function loadMigrationModule() {
       alias: {
         '@bootstrap': join(sourceRoot, 'bootstrap'),
         '@presentation': join(sourceRoot, 'presentation'),
-        '@interfaces': join(sourceRoot, 'interfaces'),
-        '@application': join(sourceRoot, 'application'),
         '@domain': join(sourceRoot, 'domain'),
         '@infrastructure': join(sourceRoot, 'infrastructure'),
-        '@common': join(sourceRoot, 'common')
+        '@common': join(sourceRoot, 'common'),
+        '@modules': join(sourceRoot, 'modules'),
+        '@main': join(sourceRoot, 'main'),
+        '@shared': join(sourceRoot, 'shared')
       }
     })
     cachedMigration = require(outfile)

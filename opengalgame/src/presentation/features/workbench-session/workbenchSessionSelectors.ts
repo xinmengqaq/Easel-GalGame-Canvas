@@ -1,7 +1,7 @@
 import type {
-  ProjectInputSourceSummaryVO,
-  ProjectInputSourceVO
-} from '@application/project-files/vo/ProjectInputSourceVO'
+  ProjectInputSourceSummaryView,
+  ProjectInputSourceView
+} from '@shared/project-files'
 import { sourceNameOf } from './workbenchSessionMapper'
 import type {
   SessionCard,
@@ -17,8 +17,8 @@ export function documentLayerCardOf(state: WorkbenchSessionState): SessionDocume
 }
 
 export type SourceFactsView = {
-  summary: ProjectInputSourceSummaryVO | undefined
-  detail: ProjectInputSourceVO | undefined
+  summary: ProjectInputSourceSummaryView | undefined
+  detail: ProjectInputSourceView | undefined
   name: string
   readable: boolean
   disconnected: boolean

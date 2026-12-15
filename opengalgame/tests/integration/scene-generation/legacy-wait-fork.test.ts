@@ -2,21 +2,21 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
-import { executionFromDocument } from '@infrastructure/scene-generation/execution/SceneGenerationExecutionDocument'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
+import { executionFromDocument } from '@main/scenes/generation/run/executionDocument'
 import {
   generationInputDigest,
   webGalGenerationCompatibility
-} from '@infrastructure/scene-generation/history/WebGalGenerationCheckpoint'
-import { LEGACY_CHECKPOINT_COMPATIBILITY } from '@infrastructure/workflow/checkpoints/checkpointCompatibility'
-import { ReadOnlyGenerationCheckpointStore } from '@infrastructure/workflow/checkpoints/ReadOnlyCheckpointStore'
-import { writeDurableEffect } from '@infrastructure/workflow/execution/durableEffect'
+} from '@infrastructure/scene-generation/WebGalGenerationCheckpoint'
+import { LEGACY_CHECKPOINT_COMPATIBILITY } from '@main/scenes/generation/workflow/checkpoints/checkpointCompatibility'
+import { ReadOnlyGenerationCheckpointStore } from '@main/scenes/generation/workflow/checkpoints/ReadOnlyCheckpointStore'
+import { writeDurableEffect } from '@main/scenes/generation/workflow/execution/durableEffect'
 import {
   generationFixture,
   request,
   validScript,
   type GenerationFixture
-} from '../../../../harness/acceptance/support/generationFixture'
+} from '../../support/generationFixture'
 
 function digest(bytes: Uint8Array | string): string {
   return createHash('sha256').update(bytes).digest('hex')
@@ -104,9 +104,7 @@ async function legacyWaitingBoundary(f: GenerationFixture): Promise<LegacyBounda
     id: checkpointId,
     ts: record.updatedAt!,
     channel_values: channelValues,
-    channel_versions: Object.fromEntries(
-      Object.keys(channelValues).map((channel) => [channel, 1])
-    ),
+    channel_versions: Object.fromEntries(Object.keys(channelValues).map((channel) => [channel, 1])),
     versions_seen: {}
   }
   const [checkpointType, checkpointBytes] = await store.serde.dumpsTyped(checkpoint)
@@ -652,9 +650,7 @@ it('旧检查点仍可读且来源已推进时，双缺证据仍不补证', asyn
     branchId: source.branchId,
     checkpointId: boundary.checkpointId
   }
-  expect((await f.app.history.readSceneGenerationHistoryDetail(checkpointScope)).canFork).toBe(
-    true
-  )
+  expect((await f.app.history.readSceneGenerationHistoryDetail(checkpointScope)).canFork).toBe(true)
   const advanced = await f.app.ports.executions.writeExecution({
     ...source,
     checkpointId: 'pi-review-operation-test-advanced',

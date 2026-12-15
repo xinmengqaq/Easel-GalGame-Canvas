@@ -3,7 +3,7 @@ import '@xyflow/react/dist/style.css'
 import { useRef, type ReactElement } from 'react'
 import { createPortal } from 'react-dom'
 
-import type { ProjectFilesClient } from '@interfaces/project-files/client/ProjectFilesClient'
+import type { ProjectFilesClient } from '@client/ProjectFilesClient'
 import {
   PROJECT_WORKSPACE_NOT_READY_CODE,
   workbenchFeedback

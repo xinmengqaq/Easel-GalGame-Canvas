@@ -3,8 +3,8 @@ import { useState } from 'react'
 
 import { failureOf, requireSuccess, type FailureState } from '../../feedback/failure'
 import { useNavigationStore } from '../../stores/navigation.store'
-import type { ProjectListEntryVO } from '@application/projects/vo/ProjectVO'
-import type { ProjectClient } from '@interfaces/client/ProjectClient'
+import type { ProjectListEntry } from '@shared/projects'
+import type { ProjectClient } from '@client/ProjectClient'
 
 export const PROJECTS_PAGE_SIZE = 9
 
@@ -19,7 +19,7 @@ const projectsQueryKey = (offset: number): readonly [string, number] => [
 
 export interface ProjectsList {
   status: ProjectsListStatus
-  entries: ProjectListEntryVO[]
+  entries: ProjectListEntry[]
   total: number
   offset: number
   selectedId: string | null

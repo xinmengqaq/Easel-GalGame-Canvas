@@ -3,14 +3,14 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
 import type {
-  SceneGenerationFailureReasonVO,
-  SceneGenerationForkVO,
+  SceneGenerationFailureReason,
+  SceneGenerationFork,
   SceneGenerationHistoryBoundary,
-  SceneGenerationHistoryDetailVO,
-  SceneGenerationHistorySummaryVO,
+  SceneGenerationHistoryDetail,
+  SceneGenerationHistorySummary,
   SceneGenerationRenderStage
-} from '@application/scene-generation/vo/SceneGenerationRenderVO'
-import type { SceneGenerationClient } from '@interfaces/scene-generation/client/SceneGenerationClient'
+} from '@shared/sceneGenerationRender'
+import type { SceneGenerationClient } from '@client/SceneGenerationClient'
 import {
   GenerationHistory,
   HistoryDetail
@@ -65,8 +65,8 @@ vi.mock('@presentation/pages/workbench/drawer/generation/useGenerationHistory', 
 }))
 
 function summary(
-  overrides: Partial<SceneGenerationHistorySummaryVO> = {}
-): SceneGenerationHistorySummaryVO {
+  overrides: Partial<SceneGenerationHistorySummary> = {}
+): SceneGenerationHistorySummary {
   return {
     projectId: 'project-1',
     sceneId: 'scene-1',
@@ -82,7 +82,7 @@ function summary(
   }
 }
 
-function controller(items: SceneGenerationHistorySummaryVO[]): Record<string, unknown> {
+function controller(items: SceneGenerationHistorySummary[]): Record<string, unknown> {
   return {
     items,
     view: 'ready',
@@ -113,9 +113,7 @@ function forkEntry(overrides: Partial<ForkUnknownEntry> = {}): ForkUnknownEntry 
   }
 }
 
-function forkUnknownController(
-  entries: ForkUnknownEntry[] = []
-): ForkUnknownController {
+function forkUnknownController(entries: ForkUnknownEntry[] = []): ForkUnknownController {
   return {
     entries,
     find: () => null,
@@ -126,7 +124,7 @@ function forkUnknownController(
 }
 
 function renderList(
-  items: SceneGenerationHistorySummaryVO[],
+  items: SceneGenerationHistorySummary[],
   unknownEntries: ForkUnknownEntry[] = []
 ): string {
   historyController.current = controller(items)
@@ -144,9 +142,9 @@ function renderList(
 }
 
 function renderDetail(
-  record: SceneGenerationHistorySummaryVO,
+  record: SceneGenerationHistorySummary,
   overrides: {
-    detail?: SceneGenerationHistoryDetailVO | null
+    detail?: SceneGenerationHistoryDetail | null
     detailLoading?: boolean
     detailError?: string | null
     forking?: boolean
@@ -154,7 +152,7 @@ function renderDetail(
     onOpenRun?: () => void
   } = {}
 ): string {
-  const blockedDetail: SceneGenerationHistoryDetailVO = {
+  const blockedDetail: SceneGenerationHistoryDetail = {
     ...record,
     canFork: false,
     forkReason: '原记录的副作用结果尚未确认'
@@ -239,7 +237,7 @@ describe('AI 历史边界与阶段文案', () => {
 
 describe('AI 历史失败原因', () => {
   it('旧失败原因安全码先桥接分类，再映射成用户语言，不显示枚举或错误码', () => {
-    const expected: Record<SceneGenerationFailureReasonVO, string> = {
+    const expected: Record<SceneGenerationFailureReason, string> = {
       noInformationGain: '没有进展',
       missingCandidateWrite: '输出不完整',
       outputTruncated: '输出不完整',
@@ -253,7 +251,7 @@ describe('AI 历史失败原因', () => {
     }
 
     for (const [reason, label] of Object.entries(expected)) {
-      const mapped = historyFailureReasonLabel(reason as SceneGenerationFailureReasonVO)
+      const mapped = historyFailureReasonLabel(reason as SceneGenerationFailureReason)
       expect(mapped).toBe(label)
       expect(mapped).not.toBe(reason)
       expect(mapped).not.toBe('未完成')
@@ -266,7 +264,7 @@ describe('AI 历史失败原因', () => {
   })
 
   it('无法分类的未知旧原因保持 null，详情不补造失败原因', () => {
-    const unknownReason = 'retiredUnknownReason' as unknown as SceneGenerationFailureReasonVO
+    const unknownReason = 'retiredUnknownReason' as unknown as SceneGenerationFailureReason
     expect(historyFailureReasonLabel(unknownReason)).toBeNull()
 
     const record = summary({
@@ -481,7 +479,7 @@ describe('AI 历史行与详情渲染', () => {
 
   it('可复制记录显示分叉入口，不展示操作、线程或检查点标识', () => {
     const record = summary()
-    const detail: SceneGenerationHistoryDetailVO = { ...record, canFork: true }
+    const detail: SceneGenerationHistoryDetail = { ...record, canFork: true }
     const html = renderDetail(record, { detail })
 
     expect(html).toContain('从这里分叉')
@@ -525,7 +523,7 @@ describe('AI 历史行与详情渲染', () => {
       stage: 'waitingReview',
       message: '候选已发布，等待审阅'
     })
-    const detail: SceneGenerationHistoryDetailVO = { ...record, canFork: true }
+    const detail: SceneGenerationHistoryDetail = { ...record, canFork: true }
     const html = renderDetail(record, {
       detail,
       forkFeedback: {
@@ -545,7 +543,7 @@ describe('AI 历史行与详情渲染', () => {
 
   it('结果未明时不显示普通分叉入口，只保留重新核对和查看列表', () => {
     const record = summary()
-    const detail: SceneGenerationHistoryDetailVO = { ...record, canFork: true }
+    const detail: SceneGenerationHistoryDetail = { ...record, canFork: true }
     const html = renderDetail(record, {
       detail,
       forkFeedback: {
@@ -569,7 +567,7 @@ describe('AI 历史行与详情渲染', () => {
 
   it('核对读取中只显示进行中，不提前宣称已重新读取', () => {
     const record = summary()
-    const detail: SceneGenerationHistoryDetailVO = { ...record, canFork: true }
+    const detail: SceneGenerationHistoryDetail = { ...record, canFork: true }
     const html = renderDetail(record, {
       detail,
       forkFeedback: {
@@ -589,7 +587,7 @@ describe('AI 历史行与详情渲染', () => {
 
   it('核对读取失败时保留未知并可重试，不冒充完成', () => {
     const record = summary()
-    const detail: SceneGenerationHistoryDetailVO = { ...record, canFork: true }
+    const detail: SceneGenerationHistoryDetail = { ...record, canFork: true }
     const html = renderDetail(record, {
       detail,
       forkFeedback: {
@@ -636,7 +634,7 @@ describe('AI 历史行与详情渲染', () => {
 
   it('结果未明核对完成后仍保留未知语义，不转成成功或可重试失败', () => {
     const record = summary()
-    const detail: SceneGenerationHistoryDetailVO = { ...record, canFork: true }
+    const detail: SceneGenerationHistoryDetail = { ...record, canFork: true }
     const html = renderDetail(record, {
       detail,
       forkFeedback: {
@@ -658,7 +656,7 @@ describe('AI 历史行与详情渲染', () => {
 
   it('分支已创建且仍在处理时不提供重复创建入口', () => {
     const record = summary()
-    const detail: SceneGenerationHistoryDetailVO = { ...record, canFork: true }
+    const detail: SceneGenerationHistoryDetail = { ...record, canFork: true }
     const html = renderDetail(record, {
       detail,
       forkFeedback: { kind: 'created', branchActive: true }
@@ -676,7 +674,7 @@ describe('AI 历史行与详情渲染', () => {
 
   it('分支已创建且已结束时仍保留明确的新意图入口', () => {
     const record = summary()
-    const detail: SceneGenerationHistoryDetailVO = { ...record, canFork: true }
+    const detail: SceneGenerationHistoryDetail = { ...record, canFork: true }
     const html = renderDetail(record, {
       detail,
       forkFeedback: { kind: 'created', branchActive: false }
@@ -693,11 +691,11 @@ describe('AI 历史行与详情渲染', () => {
     const activeFork = {
       status: { operationId: 'operation-fork', state: 'running' },
       source: { summary: '来源记录' }
-    } as unknown as SceneGenerationForkVO
+    } as unknown as SceneGenerationFork
     const terminalFork = {
       status: { operationId: 'operation-fork', state: 'failed' },
       source: { summary: '来源记录' }
-    } as unknown as SceneGenerationForkVO
+    } as unknown as SceneGenerationFork
 
     expect(
       historyForkFeedbackOf({ kind: 'forked', fork: activeFork, viewSwitched: true })
@@ -724,7 +722,7 @@ describe('AI 历史行与详情渲染', () => {
 
   it('分叉提交中显示就近忙态并禁用重复点击', () => {
     const record = summary()
-    const detail: SceneGenerationHistoryDetailVO = { ...record, canFork: true }
+    const detail: SceneGenerationHistoryDetail = { ...record, canFork: true }
     const html = renderDetail(record, { detail, forking: true })
 
     expect(html).toContain('正在创建分支')

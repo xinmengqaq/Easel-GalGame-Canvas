@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 
-import { SceneCanvasErrorCodes } from '@common/errors/SceneCanvasErrorCodes'
+import { SceneCanvasErrorCodes } from '@shared/sceneCanvasErrorCodes'
 
 import type { FailureState } from '../../feedback/failure'
 import { CONTENT_DAMAGED_CODE, UNSUPPORTED_FORMAT_CODE } from '../../feedback/projectFilesFeedback'

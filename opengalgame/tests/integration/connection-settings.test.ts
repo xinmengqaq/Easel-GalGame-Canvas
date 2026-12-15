@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { PiModelConnectionGatewayImpl } from '@infrastructure/ai/pi/PiModelConnectionGatewayImpl'
-import { PiModelFactory } from '@infrastructure/ai/pi/PiModelFactory'
-import { IpcErrorMapper } from '@interfaces/ipc/errors/IpcErrorMapper'
-
+import { PiModelConnectionGateway } from '@main/ai/pi/PiModelConnectionGateway'
+import { PiModelFactory } from '@main/ai/pi/PiModelFactory'
+import { toFailureResult } from '@main/ipc'
 afterEach(() => {
   vi.unstubAllEnvs()
 })
@@ -49,8 +48,8 @@ function streamResponse(body: string): Response {
   return new Response(body, { headers: { 'content-type': 'text/event-stream' } })
 }
 
-function gateway(fetcher: typeof fetch, timeoutMs = 1000): PiModelConnectionGatewayImpl {
-  return new PiModelConnectionGatewayImpl(
+function gateway(fetcher: typeof fetch, timeoutMs = 1000): PiModelConnectionGateway {
+  return new PiModelConnectionGateway(
     new PiModelFactory(async () => settings, fetcher),
     timeoutMs,
     fetcher
@@ -225,7 +224,7 @@ describe('Pi 连接协议适配', () => {
   it('安全分类经 IPC 错误映射保留，可供界面和日志区分', async () => {
     const fetcher = vi.fn(async () => streamResponse(finishReasonStream('content_filter')))
     const error = await rejection(gateway(fetcher).testConnection(settings))
-    expect(new IpcErrorMapper().map(error)).toEqual({
+    expect(toFailureResult(error)).toEqual({
       code: 1407,
       msg: '模型服务未返回有效结果',
       reason: 'providerFinishReasonContentFilter'

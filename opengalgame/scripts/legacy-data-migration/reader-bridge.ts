@@ -2,34 +2,31 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { OPERATION_ID_PATTERN } from '@common/contracts/OperationId'
-import {
-  readOperationRecord,
-  type OperationRecord
-} from '@infrastructure/git/transaction/OperationRecord'
+import { OPERATION_ID_PATTERN } from '@shared/operationId'
+import { readOperationRecord, type OperationRecord } from '@main/git/operationRecord'
 import { decodeStorageKey } from '@infrastructure/project-files/projectFilePaths'
 import {
   SCENE_CANVAS_ARRANGEMENT_FORMAT_VERSION,
   sceneCanvasArrangementDocumentSchema
-} from '@infrastructure/scene-canvas/documents/SceneCanvasArrangementDocument'
+} from '@main/scenes/canvas/SceneCanvasArrangementDocument'
 import {
   PROJECT_ARRANGEMENT_FORMAT_VERSION,
   sceneCanvasArrangementDocumentSchema as legacyV3DocumentSchema
-} from '@infrastructure/scene-canvas/migration/legacy/documents/LegacySceneCanvasArrangementDocument'
+} from '@main/scenes/canvas/adapters/migration/legacy/documents/LegacySceneCanvasArrangementDocument'
 import {
   SCENE_CANVAS_ARRANGEMENT_V4_FORMAT_VERSION,
   sceneCanvasArrangementV4DocumentSchema
-} from '@infrastructure/scene-canvas/migration/legacy/documents/SceneCanvasArrangementV4Document'
-import { planCanvasArrangementMigration } from '@infrastructure/scene-canvas/migration/canvasArrangementMigrationPlan'
+} from '@main/scenes/canvas/adapters/migration/legacy/documents/SceneCanvasArrangementV4Document'
+import { planCanvasArrangementMigration } from '@main/scenes/canvas/adapters/migration/canvasArrangementMigrationPlan'
 import {
   executionDocumentSchema,
   type SceneGenerationExecutionDocument
-} from '@infrastructure/scene-generation/execution/SceneGenerationExecutionDocument'
+} from '@main/scenes/generation/run/executionDocument'
 import {
   legacyOperationFactSchema,
   migrateExecutionDocument,
   type LegacyOperationFact
-} from '@infrastructure/scene-generation/execution/LegacyExecutionRecordDocument'
+} from '@main/scenes/generation/recovery/legacyDocument'
 
 type CanvasIdentity = {
   projectId: string | null
@@ -97,10 +94,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
-export function classifyCanvas(
-  value: unknown,
-  identity: CanvasIdentity
-): CanvasClassification {
+export function classifyCanvas(value: unknown, identity: CanvasIdentity): CanvasClassification {
   const formatVersion =
     isObject(value) && typeof value.formatVersion === 'number' ? value.formatVersion : null
   let parsed: { success: true; data: unknown } | { success: false } = { success: false }
@@ -164,10 +158,7 @@ export function classifyCanvas(
   }
 }
 
-function classifyExecutionRecord(
-  value: unknown,
-  projectId: string
-): ExecutionRecordClassification {
+function classifyExecutionRecord(value: unknown, projectId: string): ExecutionRecordClassification {
   const raw = isObject(value) ? value : {}
   const base = {
     operationId: typeof raw.operationId === 'string' ? raw.operationId : null,

@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type {
-  SceneGenerationHistorySummaryVO,
-  SceneGenerationRenderStatusVO
-} from '@application/scene-generation/vo/SceneGenerationRenderVO'
-import type { AjaxResult } from '@common/contracts/AjaxResult'
+  SceneGenerationHistorySummary,
+  SceneGenerationRenderStatus
+} from '@shared/sceneGenerationRender'
+import type { AjaxResult } from '@shared/result'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import { FailureReasons } from '@common/errors/FailureReasons'
+import { FailureReasons } from '@shared/failureReasons'
 import {
   GenerationActionRequestRegistry,
   GenerationSelectionSession,
@@ -47,8 +47,8 @@ function missing(): AjaxResult<never> {
 
 function status(
   operationId: string,
-  overrides: Partial<SceneGenerationRenderStatusVO> = {}
-): SceneGenerationRenderStatusVO {
+  overrides: Partial<SceneGenerationRenderStatus> = {}
+): SceneGenerationRenderStatus {
   return {
     projectId: scope.projectId,
     sceneId: scope.sceneId,
@@ -79,7 +79,7 @@ function status(
   }
 }
 
-function summary(operationId: string): SceneGenerationHistorySummaryVO {
+function summary(operationId: string): SceneGenerationHistorySummary {
   return {
     ...scope,
     operationId,
@@ -120,16 +120,16 @@ function reloadHarness(
   overrides: Partial<GenerationViewReloadTarget> = {}
 ): {
   target: GenerationViewReloadTarget
-  applied: SceneGenerationRenderStatusVO[]
+  applied: SceneGenerationRenderStatus[]
   notices: (string | null)[]
   errors: (string | null)[]
-  unfinished: readonly SceneGenerationRenderStatusVO[][]
+  unfinished: readonly SceneGenerationRenderStatus[][]
   cleared: () => number
 } {
-  const applied: SceneGenerationRenderStatusVO[] = []
+  const applied: SceneGenerationRenderStatus[] = []
   const notices: (string | null)[] = []
   const errors: (string | null)[] = []
-  const unfinished: readonly SceneGenerationRenderStatusVO[][] = []
+  const unfinished: readonly SceneGenerationRenderStatus[][] = []
   const clearStatus = vi.fn()
   return {
     target: {
@@ -188,7 +188,7 @@ describe('重载按显式选择的操作身份刷新', () => {
     session.pin('operation-old')
     const old = status('operation-old', { state: 'pending', stage: 'preparing' })
     const latest = status('operation-source', { sequence: 9 })
-    const oldRead = deferred<AjaxResult<SceneGenerationRenderStatusVO>>()
+    const oldRead = deferred<AjaxResult<SceneGenerationRenderStatus>>()
     const listHistory = vi.fn(async () =>
       ok({ items: [summary('operation-source')], unfinished: [old] })
     )
@@ -210,9 +210,7 @@ describe('重载按显式选择的操作身份刷新', () => {
 
     expect(harness.applied.map((value) => value.operationId)).toEqual(['operation-old'])
     expect(harness.notices).toEqual([null])
-    expect(harness.unfinished.at(-1)?.map((value) => value.operationId)).toEqual([
-      'operation-old'
-    ])
+    expect(harness.unfinished.at(-1)?.map((value) => value.operationId)).toEqual(['operation-old'])
     expect(session.pinnedForCurrentView()).toBe('operation-old')
   })
 
@@ -308,9 +306,7 @@ describe('重载按显式选择的操作身份刷新', () => {
     expect(harness.applied).toEqual([])
     expect(harness.cleared()).toBe(0)
     expect(harness.errors).toEqual(['状态读取失败'])
-    expect(harness.unfinished.at(-1)?.map((value) => value.operationId)).toEqual([
-      'operation-old'
-    ])
+    expect(harness.unfinished.at(-1)?.map((value) => value.operationId)).toEqual(['operation-old'])
     expect(session.pinnedForCurrentView()).toBe('operation-old')
   })
 
@@ -333,7 +329,7 @@ describe('重载按显式选择的操作身份刷新', () => {
   it('重载途中切到别的操作再切回，迟到结果作废但仍刷新未完成列表', async () => {
     const { session, token } = selectionSession('operation-old')
     session.pin('operation-old')
-    const targetRead = deferred<AjaxResult<SceneGenerationRenderStatusVO>>()
+    const targetRead = deferred<AjaxResult<SceneGenerationRenderStatus>>()
     const targetStarted = deferred<void>()
     const harness = reloadHarness(session, token, 'operation-old', {
       listHistory: vi.fn(async () => ok({ items: [], unfinished: [status('operation-old')] })),
@@ -359,7 +355,7 @@ describe('重载按显式选择的操作身份刷新', () => {
   it('目标读取失败若选择已变，错误不再归到后来选择', async () => {
     const { session, token } = selectionSession('operation-old')
     session.pin('operation-old')
-    const targetRead = deferred<AjaxResult<SceneGenerationRenderStatusVO>>()
+    const targetRead = deferred<AjaxResult<SceneGenerationRenderStatus>>()
     const targetStarted = deferred<void>()
     const harness = reloadHarness(session, token, 'operation-old', {
       listHistory: vi.fn(async () => ok({ items: [], unfinished: [status('operation-old')] })),
@@ -383,7 +379,7 @@ describe('重载按显式选择的操作身份刷新', () => {
   it('重载途中切场景后旧场景结果不再写回，旧选择也不会带过去', async () => {
     const { session, token } = selectionSession('operation-old')
     session.pin('operation-old')
-    const targetRead = deferred<AjaxResult<SceneGenerationRenderStatusVO>>()
+    const targetRead = deferred<AjaxResult<SceneGenerationRenderStatus>>()
     const targetStarted = deferred<void>()
     let aborted = false
     const harness = reloadHarness(
@@ -425,10 +421,7 @@ describe('未完成操作分页读取', () => {
     }
     const pageTwo = {
       items: [],
-      unfinished: [
-        status('operation-2'),
-        status('operation-2', { projectId: 'project-2' })
-      ],
+      unfinished: [status('operation-2'), status('operation-2', { projectId: 'project-2' })],
       unfinishedNextCursor: 'cursor-2'
     }
     const pageThree = {
@@ -436,13 +429,11 @@ describe('未完成操作分页读取', () => {
       unfinished: [status('operation-1'), status('operation-3')],
       unfinishedNextCursor: 'cursor-1'
     }
-    const listHistory = vi.fn(
-      async (request: { unfinishedCursor?: string }) => {
-        if (request.unfinishedCursor === undefined) return ok(pageOne)
-        if (request.unfinishedCursor === 'cursor-1') return ok(pageTwo)
-        return ok(pageThree)
-      }
-    )
+    const listHistory = vi.fn(async (request: { unfinishedCursor?: string }) => {
+      if (request.unfinishedCursor === undefined) return ok(pageOne)
+      if (request.unfinishedCursor === 'cursor-1') return ok(pageTwo)
+      return ok(pageThree)
+    })
     const readStatus = vi.fn()
     const readLatest = vi.fn(async () => ok(status('operation-1')))
 
@@ -453,11 +444,9 @@ describe('未完成操作分页读取', () => {
     )
 
     expect(loaded).toMatchObject({ kind: 'status' })
-    expect(loaded.kind === 'status' ? loaded.unfinished.map((item) => item.operationId) : []).toEqual([
-      'operation-1',
-      'operation-2',
-      'operation-3'
-    ])
+    expect(
+      loaded.kind === 'status' ? loaded.unfinished.map((item) => item.operationId) : []
+    ).toEqual(['operation-1', 'operation-2', 'operation-3'])
     expect(listHistory.mock.calls.map(([request]) => request.unfinishedCursor)).toEqual([
       undefined,
       'cursor-1',
@@ -694,7 +683,7 @@ describe('动作响应按发起身份与代次收割', () => {
 describe('进度收敛按发起身份与代次写回', () => {
   it('切换操作后迟到的状态收敛不写回', async () => {
     const { session, token } = selectionSession('operation-a')
-    const request = deferred<AjaxResult<SceneGenerationRenderStatusVO>>()
+    const request = deferred<AjaxResult<SceneGenerationRenderStatus>>()
     const applied: string[] = []
     const running = reconcileGenerationStatus({
       client: { status: () => request.promise },
@@ -715,7 +704,7 @@ describe('进度收敛按发起身份与代次写回', () => {
 
   it('切走再切回同一操作后迟到收敛仍作废', async () => {
     const { session, token } = selectionSession('operation-a')
-    const request = deferred<AjaxResult<SceneGenerationRenderStatusVO>>()
+    const request = deferred<AjaxResult<SceneGenerationRenderStatus>>()
     const applied: string[] = []
     const running = reconcileGenerationStatus({
       client: { status: () => request.promise },

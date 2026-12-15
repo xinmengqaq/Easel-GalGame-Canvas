@@ -4,26 +4,24 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
 import {
   executionDocumentSchema,
   executionFromDocument
-} from '@infrastructure/scene-generation/execution/SceneGenerationExecutionDocument'
+} from '@main/scenes/generation/run/executionDocument'
 import {
   isSupportedExecutionEnvelopeVersion,
   LEGACY_EXECUTION_RECORD_REASONS,
   legacyExecutionRecordReason,
   legacyExecutionRecordTimeFacts,
   migrateExecutionDocument
-} from '@infrastructure/scene-generation/execution/LegacyExecutionRecordDocument'
-import {
-  writeExecutionRecordArchive
-} from '@infrastructure/scene-generation/execution/LegacyExecutionRecordArchive'
+} from '@main/scenes/generation/recovery/legacyDocument'
+import { writeExecutionRecordArchive } from '@main/scenes/generation/recovery/legacyArchiveFiles'
 import {
   migrateExecutionRecordFile,
   planExecutionRecordMigration,
   readCurrentExecutionRecordFile
-} from '@infrastructure/scene-generation/execution/ExecutionRecordMigration'
+} from '@main/scenes/generation/recovery/executionMigration'
 
 const roots: string[] = []
 afterEach(async () => {
@@ -276,10 +274,7 @@ it('旧等待记录未证明可迁移时整批阻断，旧版结算为终态后�
   )
   const path = await writeDocumentBytes(stateRoot, sourceBytes)
   const sourceStat = await stat(path)
-  const archiveRoot = join(
-    stateRoot,
-    'scene-generation/projects/project-1/legacy-executions'
-  )
+  const archiveRoot = join(stateRoot, 'scene-generation/projects/project-1/legacy-executions')
 
   const plan = planExecutionRecordMigration(sourceBytes, 'project-1')
   expect(plan.blocked).toBe(true)

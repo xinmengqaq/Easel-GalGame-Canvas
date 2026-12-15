@@ -1,7 +1,7 @@
 import { clsx } from 'clsx'
 import { useEffect, useRef, useState, type DragEvent, type ReactElement } from 'react'
 
-import type { ProjectFilesClient } from '@interfaces/project-files/client/ProjectFilesClient'
+import type { ProjectFilesClient } from '@client/ProjectFilesClient'
 import { Button } from '../../components/Button'
 import { ImportIcon } from '../../pages/workbench/WorkbenchIcons'
 import { EmptyDocumentEditor } from '../document-layer/EmptyDocumentEditor'

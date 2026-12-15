@@ -2,13 +2,13 @@ import * as fs from 'node:fs'
 import * as git from 'isomorphic-git'
 import type { CommitObject } from 'isomorphic-git'
 
-import { bytesEqual } from './objects/gitContent'
-import { unavailable } from './gitErrors'
+import { bytesEqual } from '../../main/git/gitContent'
+import { unavailable } from '../../main/git/gitErrors'
 import {
   operationRef,
   writeOperationRecord,
   type OperationRecord
-} from './transaction/OperationRecord'
+} from '../../main/git/operationRecord'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
 

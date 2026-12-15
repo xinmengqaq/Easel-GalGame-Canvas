@@ -2,10 +2,10 @@ import { QueryClient } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 
-import type { ProjectInputCatalogVO } from '@application/project-files/vo/ProjectInputCatalogVO'
-import type { AjaxResult } from '@common/contracts/AjaxResult'
+import type { ProjectInputCatalogView } from '@shared/project-files'
+import type { AjaxResult } from '@shared/result'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { ProjectFilesClient } from '@interfaces/project-files/client/ProjectFilesClient'
+import type { ProjectFilesClient } from '@client/ProjectFilesClient'
 import { projectInputSourcesQueryKey } from '@presentation/features/input-catalog/useInputCatalog'
 import { sourceFactsOf } from '@presentation/features/workbench-session/workbenchSessionSelectors'
 import { useWorkbenchSessionStore } from '@presentation/features/workbench-session/workbenchSession.store'
@@ -15,7 +15,7 @@ vi.mock('sonner', () => ({
   toast: vi.fn()
 }))
 
-const cachedCatalog: ProjectInputCatalogVO = {
+const cachedCatalog: ProjectInputCatalogView = {
   projectId: 'p-01',
   catalogVersion: 'v1',
   folders: [],
@@ -31,7 +31,7 @@ const cachedCatalog: ProjectInputCatalogVO = {
   ]
 }
 
-function failedList(): AjaxResult<ProjectInputCatalogVO> {
+function failedList(): AjaxResult<ProjectInputCatalogView> {
   return { code: ErrorCodes.internalError, msg: '读取失败' }
 }
 

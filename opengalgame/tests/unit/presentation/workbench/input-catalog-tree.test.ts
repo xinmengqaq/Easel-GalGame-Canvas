@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import {
+  describe,
+  expect,
+  it } from 'vitest'
 
-import type { ProjectFolderVO } from '@application/project-files/vo/ProjectInputCatalogVO'
-import type { ProjectInputSourceSummaryVO } from '@application/project-files/vo/ProjectInputSourceVO'
+import type { ProjectFolderView,
+  ProjectInputSourceSummaryView
+} from '@shared/project-files'
 import {
   breadcrumbFolders,
   currentFolderEntries,
@@ -10,13 +14,13 @@ import {
   searchCatalogEntries
 } from '@presentation/features/input-catalog/inputCatalogTree'
 
-const folders: readonly ProjectFolderVO[] = [
+const folders: readonly ProjectFolderView[] = [
   { folderId: 'ref', parentFolderId: null, name: '参考资料' },
   { folderId: 'cast', parentFolderId: 'ref', name: '角色立绘' },
   { folderId: 'scene', parentFolderId: null, name: '场景背景' }
 ]
 
-const sources: readonly ProjectInputSourceSummaryVO[] = [
+const sources: readonly ProjectInputSourceSummaryView[] = [
   {
     sourceId: 'doc-1',
     name: '角色设定',

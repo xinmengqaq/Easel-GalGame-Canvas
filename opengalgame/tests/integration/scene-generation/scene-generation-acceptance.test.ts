@@ -4,17 +4,17 @@ import { join, resolve } from 'node:path'
 import { chromium, type Page } from '@playwright/test'
 import SceneParser, { ADD_NEXT_ARG_LIST, SCRIPT_CONFIG } from 'webgal-parser'
 import { expect, it, vi } from 'vitest'
-import type { ConnectionSettingsInfo } from '@domain/settings/connections/models/ConnectionSettings'
-import { createSceneGeneration, type SceneGenerationServices } from '@bootstrap/sceneGeneration'
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
-import type { SceneGenerationStatusVO } from '@application/scene-generation/vo/SceneGenerationVO'
-import { WebgalRuntimeHostImpl } from '@infrastructure/webgal/runtime/WebgalRuntimeHostImpl'
+import type { ConnectionSettingsInfo } from '@main/connections/ConnectionSettings'
+import { createSceneGeneration, type SceneGenerationServices } from '@main/scenes/generation/create'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
+import type { SceneGenerationStatus } from '@shared/sceneGenerationView'
+import { WebgalRuntimeServer } from '@main/webgal/runtime/WebgalRuntimeServer'
 import {
   generationFixture,
   request,
   type GenerationFixture
-} from '../../../../harness/acceptance/support/generationFixture'
-import { FileSceneGenerationExecutionRepositoryImpl } from '@infrastructure/scene-generation/execution/FileSceneGenerationExecutionRepositoryImpl'
+} from '../../support/generationFixture'
+import { FileSceneGenerationExecutionRepository } from '@main/scenes/generation/run/executionRepository'
 
 const root = process.env.OPENGALGAME_SCENE_ACCEPTANCE_DIR
 
@@ -52,11 +52,12 @@ it.runIf(process.env.OPENGALGAME_RUN_EXISTING_SCENE_ENGINE === '1')(
   '在已生成的替身和真实模型成品上补验引擎，不重复模型调用',
   async () => {
     if (!root) throw new Error('缺少已有成品目录')
-    const acceptedRealDirectory =
-      existsSync(join(resolve(root), 'p1-real', 'state')) ? 'p1-real' : 'real'
+    const acceptedRealDirectory = existsSync(join(resolve(root), 'p1-real', 'state'))
+      ? 'p1-real'
+      : 'real'
     for (const mode of ['stub', acceptedRealDirectory]) {
       const artifactRoot = join(resolve(root), mode)
-      const execution = (await new FileSceneGenerationExecutionRepositoryImpl(
+      const execution = (await new FileSceneGenerationExecutionRepository(
         join(artifactRoot, 'state')
       ).readExecution(request))!
       expect(execution.state).toBe('succeeded')
@@ -155,10 +156,7 @@ it.runIf(process.env.OPENGALGAME_RUN_REAL_MODEL === '1')(
         let settled = false
         const { promise: capture, resolve: resolveCapture } =
           Promise.withResolvers<P1CaptureResult>()
-        const finish = (
-          termination: P1CaptureResult['termination'],
-          error?: unknown
-        ): void => {
+        const finish = (termination: P1CaptureResult['termination'], error?: unknown): void => {
           if (settled) return
           settled = true
           text += decoder.decode()
@@ -342,9 +340,7 @@ it.runIf(process.env.OPENGALGAME_RUN_REAL_MODEL === '1')(
         throw new Error('模型动作取证不完整：SSE 捕获未正常完成，不能据此判断模型未发动作')
       expect(captured.length).toBeGreaterThan(0)
       const responses = captures.map((item) => item.text)
-      const requestToolSets = captured
-        .map((item) => item.tools)
-        .filter((tools) => tools.length > 0)
+      const requestToolSets = captured.map((item) => item.tools).filter((tools) => tools.length > 0)
       expect(requestToolSets.length).toBeGreaterThan(0)
       expect(requestToolSets.every((tools) => !tools.includes('read_file'))).toBe(true)
       const observedActions = [...new Set(responses.flatMap(responseActions))]
@@ -468,8 +464,7 @@ function responseActions(text: string): readonly string[] {
   try {
     const structured = JSON.parse(contents.join('')) as { action?: unknown }
     if (typeof structured.action === 'string') names.add(structured.action)
-  } catch {
-  }
+  } catch {}
   return [...names]
 }
 
@@ -649,18 +644,14 @@ async function writeP1SafeReport(options: {
   context: P1SafeContext
 }): Promise<void> {
   try {
-    const settled = await Promise.allSettled(
-      options.captured.map((item) => item.capture)
-    )
-    const captures = settled.flatMap((item) =>
-      item.status === 'fulfilled' ? [item.value] : []
-    )
+    const settled = await Promise.allSettled(options.captured.map((item) => item.capture))
+    const captures = settled.flatMap((item) => (item.status === 'fulfilled' ? [item.value] : []))
     const responses = captures.map((item) => item.text)
     const captureComplete =
       captures.length === options.captured.length &&
       captures.every((item) => item.sawDone || item.termination === 'eof')
     const observedActions = [...new Set(responses.flatMap(responseActions))]
-    let statusSnapshot: SceneGenerationStatusVO | undefined
+    let statusSnapshot: SceneGenerationStatus | undefined
     let execution: SceneGenerationExecution | undefined
     if (options.app) {
       try {
@@ -669,7 +660,7 @@ async function writeP1SafeReport(options: {
         statusSnapshot = undefined
       }
       try {
-        execution = await options.app.ports.executions.readExecution(request) ?? undefined
+        execution = (await options.app.ports.executions.readExecution(request)) ?? undefined
       } catch {
         execution = undefined
       }
@@ -684,9 +675,7 @@ async function writeP1SafeReport(options: {
       line: typeof issue.line === 'number' ? issue.line : null,
       correctable: typeof issue.correctable === 'boolean' ? issue.correctable : null,
       needsDecision:
-        typeof issue.requiresHumanDecision === 'boolean'
-          ? issue.requiresHumanDecision
-          : null
+        typeof issue.requiresHumanDecision === 'boolean' ? issue.requiresHumanDecision : null
     }))
     const budget = execution?.budget
     const capturedTokenUsage = sumTokenUsage(responses)
@@ -848,7 +837,7 @@ async function engineSmoke(
   artifactRoot: string,
   files: readonly string[]
 ): Promise<Record<string, unknown>> {
-  const host = new WebgalRuntimeHostImpl({
+  const host = new WebgalRuntimeServer({
     projectRoot,
     engineRoot: resolve('node_modules/webgal-engine')
   })
@@ -866,9 +855,7 @@ async function engineSmoke(
     })
     await page.goto(handle.baseUrl, { waitUntil: 'networkidle' })
     await page.screenshot({ path: join(artifactRoot, 'engine-loading.png') })
-    const expectedSentence = (await firstVisibleSentence(projectRoot))
-      .replace(/\s+/gu, ' ')
-      .trim()
+    const expectedSentence = (await firstVisibleSentence(projectRoot)).replace(/\s+/gu, ' ').trim()
     await page.getByText('PRESS THE SCREEN TO START', { exact: true }).click({ timeout: 20000 })
     await page
       .getByText('简体中文', { exact: true })

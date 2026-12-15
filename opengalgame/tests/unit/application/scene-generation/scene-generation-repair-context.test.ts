@@ -4,13 +4,13 @@ import type {
   SceneGenerationCheckpoint,
   SceneGenerationExecution,
   SceneGenerationRepairContext
-} from '@application/scene-generation/models/SceneGenerationExecution'
-import type { ReplySceneGenerationInteractionDTO } from '@application/scene-generation/dto/SceneGenerationDTO'
+} from '@main/scenes/generation/state'
+import type { ReplySceneGenerationInteraction } from '@shared/sceneGenerationRequest'
 import {
   buildSceneGenerationRepairContext,
   repairContextIssue
-} from '@application/scene-generation/policies/SceneGenerationRepairContextPolicy'
-import { canRetryFailedSceneGenerationRepair } from '@domain/scene-generation/services/validateSceneGenerationReply'
+} from '@main/scenes/generation/policies'
+import { canRetryFailedSceneGenerationRepair } from '@main/scenes/generation/interaction/replyRules'
 
 function sourceExecution(
   overrides: Partial<SceneGenerationExecution> = {}
@@ -80,7 +80,7 @@ function sourceCheckpoint(execution: SceneGenerationExecution): SceneGenerationC
 function reviseReply(
   body: string,
   kind: 'revise' | 'clarify' = 'revise'
-): ReplySceneGenerationInteractionDTO {
+): ReplySceneGenerationInteraction {
   return {
     projectId: 'project-1',
     sceneId: 'scene-1',

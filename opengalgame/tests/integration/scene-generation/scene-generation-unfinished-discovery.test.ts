@@ -8,19 +8,18 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { createSceneGeneration } from '@bootstrap/sceneGeneration'
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
-import type { SceneGenerationScopeDTO } from '@application/scene-generation/dto/SceneGenerationDTO'
+import { createSceneGeneration } from '@main/scenes/generation/create'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
+import type { SceneGenerationScope } from '@shared/sceneGenerationRequest'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { LoggerGateway } from '@common/logging/LoggerGateway'
-import type { DesktopBridge } from '@interfaces/client/DesktopBridge'
-import { IpcErrorMapper } from '@interfaces/ipc/errors/IpcErrorMapper'
-import { IpcExceptionHandler } from '@interfaces/ipc/errors/IpcExceptionHandler'
+import type { LoggerGateway } from '@main/logging/LoggerGateway'
+import type { DesktopBridge } from '@client/DesktopBridge'
+import { IpcExceptionHandler } from '@main/ipc'
 import {
-  SceneGenerationController,
+  SceneGenerationHandlers,
   type SceneGenerationApplicationGateway
-} from '@interfaces/scene-generation/ipc/SceneGenerationController'
-import { SceneGenerationClientImpl } from '@interfaces/scene-generation/client/SceneGenerationClientImpl'
+} from '@main/scenes/generation/ipc/SceneGenerationHandlers'
+import { SceneGenerationClient } from '@client/SceneGenerationClient'
 import {
   readGenerationHistory,
   unfinishedSelectionOf
@@ -29,7 +28,7 @@ import {
   generationFixture,
   request,
   type GenerationFixture
-} from '../../../../harness/acceptance/support/generationFixture'
+} from '../../support/generationFixture'
 
 const access = { trusted: true, requestId: 'orphan-discovery-test' }
 
@@ -64,14 +63,14 @@ async function reopen(base: GenerationFixture): Promise<Reopened> {
   }
 }
 
-function controllerFor(app: Reopened['app']): SceneGenerationController {
+function controllerFor(app: Reopened['app']): SceneGenerationHandlers {
   const logger: LoggerGateway = {
     debug: () => undefined,
     info: () => undefined,
     warn: () => undefined,
     error: () => undefined
   }
-  return new SceneGenerationController(
+  return new SceneGenerationHandlers(
     {
       launch: app.launch,
       renderQuery: app.renderQuery,
@@ -80,12 +79,12 @@ function controllerFor(app: Reopened['app']): SceneGenerationController {
       preview: app.candidatePreview,
       generation: app.generation
     } as unknown as SceneGenerationApplicationGateway,
-    new IpcExceptionHandler(logger, new IpcErrorMapper())
+    new IpcExceptionHandler(logger)
   )
 }
 
-function clientFor(controller: SceneGenerationController): SceneGenerationClientImpl {
-  return new SceneGenerationClientImpl({
+function clientFor(controller: SceneGenerationHandlers): SceneGenerationClient {
+  return new SceneGenerationClient({
     listSceneGenerationHistory: (value: unknown) => controller.listHistory(value, access),
     getSceneGenerationStatus: (value: unknown) => controller.status(value, access),
     getLatestSceneGeneration: (value: unknown) => controller.latest(value, access),
@@ -94,7 +93,7 @@ function clientFor(controller: SceneGenerationController): SceneGenerationClient
   } as unknown as DesktopBridge)
 }
 
-function identityOf(execution: SceneGenerationExecution): SceneGenerationScopeDTO & {
+function identityOf(execution: SceneGenerationExecution): SceneGenerationScope & {
   threadId: string
   branchId: string
 } {
@@ -109,7 +108,7 @@ function identityOf(execution: SceneGenerationExecution): SceneGenerationScopeDT
 
 async function readExecution(
   app: Reopened['app'],
-  scope: SceneGenerationScopeDTO
+  scope: SceneGenerationScope
 ): Promise<SceneGenerationExecution> {
   const execution = await app.ports.executions.readExecution(scope)
   if (!execution) throw new Error('执行记录不存在')
@@ -161,7 +160,11 @@ it('[R1] 来源推进后仍能发现并恢复无检查点分叉遗留；查询�
     policy: request.policy,
     reviewCandidate: true
   })
-  const forkScope = { projectId: request.projectId, sceneId: request.sceneId, operationId: forkOperationId }
+  const forkScope = {
+    projectId: request.projectId,
+    sceneId: request.sceneId,
+    operationId: forkOperationId
+  }
   const fork = await readExecution(base.app, forkScope)
   expect(fork.state).toBe('pending')
   expect(fork.checkpointId).toBeUndefined()
@@ -303,7 +306,9 @@ it('[R1] 修复输入物化后崩溃同样被发现并可继续，选择本身�
   expect(settled.state).toBe('waiting')
   expect(settled.checkpointId).toBeDefined()
   expect(settled.repairInputSnapshotId).toBe(materialized.candidateSnapshotId)
-  expect(await readFile(workspaceEntry(base.config.userStateRoot, settled), 'utf8')).toBe(entryBefore)
+  expect(await readFile(workspaceEntry(base.config.userStateRoot, settled), 'utf8')).toBe(
+    entryBefore
+  )
 })
 
 it('[R1] 仍由本进程运行的生成不会被伪装成可恢复遗留', async () => {

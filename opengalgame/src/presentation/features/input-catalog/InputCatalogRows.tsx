@@ -1,8 +1,12 @@
-import { clsx } from 'clsx'
-import { useState, type DragEvent, type ReactElement } from 'react'
+import {
+  clsx } from 'clsx'
+import { useState,
+  type DragEvent,
+  type ReactElement } from 'react'
 
-import type { ProjectFolderVO } from '@application/project-files/vo/ProjectInputCatalogVO'
-import type { ProjectInputSourceSummaryVO } from '@application/project-files/vo/ProjectInputSourceVO'
+import type { ProjectFolderView,
+  ProjectInputSourceSummaryView
+} from '@shared/project-files'
 import { MediaPreview } from '../media-preview/MediaPreview'
 import { formatMediaTime } from '../media-preview/mediaPresentation'
 import { ContentKindIcon } from '../workbench-session/ContentKindIcon'
@@ -12,7 +16,7 @@ import { InputCatalogSourceStatus } from './InputCatalogSourceStatus'
 import styles from './InputCatalogPanel.module.css'
 
 interface FolderRowProps {
-  folder: ProjectFolderVO
+  folder: ProjectFolderView
   depth: number
   path: string | null
   childCount: number
@@ -152,7 +156,7 @@ export function InputFolderRow({
 }
 
 interface SourceRowProps {
-  source: ProjectInputSourceSummaryVO
+  source: ProjectInputSourceSummaryView
   depth: number
   path: string | null
   query: string

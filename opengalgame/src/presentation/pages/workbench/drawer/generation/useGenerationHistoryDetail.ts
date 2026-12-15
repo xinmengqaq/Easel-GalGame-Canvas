@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type {
-  SceneGenerationHistoryDetailVO,
-  SceneGenerationHistorySummaryVO
-} from '@application/scene-generation/vo/SceneGenerationRenderVO'
+  SceneGenerationHistoryDetail,
+  SceneGenerationHistorySummary
+} from '@shared/sceneGenerationRender'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { SceneGenerationClient } from '@interfaces/scene-generation/client/SceneGenerationClient'
+import type { SceneGenerationClient } from '@client/SceneGenerationClient'
 import { failureOf } from '@presentation/feedback/failure'
 
 const detailReadFailed = '分叉资格暂时没有读出来，请稍后重试。'
 
 export type HistoryDetailController = {
-  detail: SceneGenerationHistoryDetailVO | null
+  detail: SceneGenerationHistoryDetail | null
   loading: boolean
   error: string | null
   reload: () => void
@@ -27,9 +27,9 @@ export function useGenerationHistoryDetail({
   record
 }: {
   client: SceneGenerationClient
-  record: SceneGenerationHistorySummaryVO
+  record: SceneGenerationHistorySummary
 }): HistoryDetailController {
-  const [detail, setDetail] = useState<SceneGenerationHistoryDetailVO | null>(null)
+  const [detail, setDetail] = useState<SceneGenerationHistoryDetail | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [reloadNonce, setReloadNonce] = useState(0)

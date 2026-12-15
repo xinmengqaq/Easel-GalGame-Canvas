@@ -4,36 +4,43 @@
     "electron.vite.config.*",
     "vite.renderer.config.*",
     "scripts/legacy-data-migration/reader-bridge.ts",
-    "src/bootstrap/main.ts",
-    "src/bootstrap/preload.ts",
-    "src/bootstrap/browser/devFileBackend.ts",
-    "src/bootstrap/browser/devFilePlugin.ts",
-    "src/bootstrap/devUserDirectoryRecovery.ts",
-    "src/bootstrap/userDirectory.ts",
-    "src/application/**/*",
-    "src/domain/**/*",
+    "src/dev/server/**/*",
     "src/infrastructure/**/*",
-    "src/interfaces/ipc/**/*",
-    "src/interfaces/settings/**/ipc/**/*",
-    "src/interfaces/project-files/ipc/**/*",
-    "src/interfaces/project-versioning/ipc/**/*",
-    "src/interfaces/scene-canvas/ipc/**/*",
-    "src/interfaces/preload/**/*",
-    "src/interfaces/mappers/**/*",
-    "src/interfaces/contracts/**/*",
-    "src/interfaces/dto/**/*",
+    "src/main/**/*",
+    "src/shared/**/*",
+    "src/preload/**/*",
     "src/common/**/*"
   ],
   "compilerOptions": {
     "composite": true,
-    "types": ["electron-vite/node"],
+    "types": [
+      "electron-vite/node"
+    ],
     "paths": {
-      "@bootstrap/*": ["./src/bootstrap/*"],
-      "@application/*": ["./src/application/*"],
-      "@domain/*": ["./src/domain/*"],
-      "@infrastructure/*": ["./src/infrastructure/*"],
-      "@interfaces/*": ["./src/interfaces/*"],
-      "@common/*": ["./src/common/*"]
+      "@bootstrap/*": [
+        "./src/bootstrap/*"
+      ],
+      "@infrastructure/*": [
+        "./src/infrastructure/*"
+      ],
+      "@main/*": [
+        "./src/main/*"
+      ],
+      "@shared/*": [
+        "./src/shared/*"
+      ],
+      "@common/*": [
+        "./src/common/*"
+      ],
+      "@dev/*": [
+        "./src/dev/*"
+      ],
+      "@client/*": [
+        "./src/client/*"
+      ],
+      "@preload/*": [
+        "./src/preload/*"
+      ]
     }
   }
 }

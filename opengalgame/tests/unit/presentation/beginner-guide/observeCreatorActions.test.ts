@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ProjectInputSourceSummaryVO } from '@application/project-files/vo/ProjectInputSourceVO'
-import type { SceneCanvasArrangementVO } from '@application/scene-canvas/vo/SceneCanvasArrangementVO'
+import type { ProjectInputSourceSummaryView } from '@shared/project-files'
+import type { SceneCanvasArrangementView } from '@shared/scene-canvas'
 import {
   createCreatorActionObservation,
   type CreatorActionObservation,
@@ -121,7 +121,7 @@ describe('createCreatorActionObservation', () => {
       sceneId: 'scene-1',
       canvasId: 'canvas-1'
     })
-    const arrangement = (title: string): SceneCanvasArrangementVO => ({
+    const arrangement = (title: string): SceneCanvasArrangementView => ({
       projectId: 'project-a',
       sceneId: 'scene-1',
       canvasId: 'canvas-1',
@@ -239,7 +239,7 @@ describe('createCreatorActionObservation', () => {
       readable: true,
       parentFolderId: null,
       contentKind: 'image'
-    } as ProjectInputSourceSummaryVO
+    } as ProjectInputSourceSummaryView
     Object.defineProperty(image, 'name', {
       enumerable: true,
       get() {

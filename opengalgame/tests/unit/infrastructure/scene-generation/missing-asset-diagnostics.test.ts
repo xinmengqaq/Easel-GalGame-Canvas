@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import type { SceneValidationReport } from '@domain/scene-generation/models/SceneValidationReport'
-import { enrichMissingAssetDiagnostics } from '@infrastructure/scene-generation/artifacts/missingAssetDiagnostics'
+import type { SceneValidationReport } from '@main/scenes/generation/state'
+import { enrichMissingAssetDiagnostics } from '@main/scenes/generation/run/missingAssetDiagnostics'
 
 const REAL_KEY = '64396666333032342d353666352d346233652d396331352d306237383566623162353838'
 const WRONG_KEY = '64396666333032342d353666352d346233652d396331352d306237383566623162353538'

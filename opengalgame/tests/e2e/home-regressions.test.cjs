@@ -1,5 +1,7 @@
 const { chromium, expect } = require('@playwright/test')
 const { strict: assert } = require('node:assert')
+const fs = require('node:fs')
+const path = require('node:path')
 const { before, after, beforeEach, afterEach, test } = require('node:test')
 
 const { buildHomeTestBundle } = require('./support/build-home-test-bundle.cjs')
@@ -121,6 +123,20 @@ async function mount() {
   await expect(settingsEntry(page)).toBeVisible()
 }
 
+async function connectionScreenshot(name) {
+  const directory = process.env.OPENGALGAME_CONNECTION_EVIDENCE_DIR
+  if (!directory) return
+  fs.mkdirSync(directory, { recursive: true })
+  await page.screenshot({ path: path.join(directory, name), fullPage: true })
+}
+
+async function projectScreenshot(name) {
+  const directory = process.env.OPENGALGAME_PROJECT_EVIDENCE_DIR
+  if (!directory) return
+  fs.mkdirSync(directory, { recursive: true })
+  await page.screenshot({ path: path.join(directory, name), fullPage: true })
+}
+
 test('公共弹窗连续输入不丢焦点，Esc 和草稿确认仍正常', async () => {
   await mount()
   await page.getByRole('button', { name: '新建空白画布' }).click()
@@ -218,6 +234,7 @@ test('登记失败重试保留原请求，失败不导航，成功才进入工�
   await page.getByRole('button', { name: '重试登记' }).click()
   await expect(page.getByText('工程已保存，登记未完成')).toBeVisible()
   await expect(page.getByRole('heading', { name: '工作区' })).toHaveCount(0)
+  await projectScreenshot('08-project-create-retry.png')
   await page.getByRole('button', { name: '重试登记' }).click()
   await expect(page.getByRole('button', { name: '正在创建…' })).toBeDisabled()
   const requests = await page.evaluate(() => window.requests)
@@ -234,6 +251,7 @@ test('登记失败重试保留原请求，失败不导航，成功才进入工�
   )
   await expect(page.getByRole('heading', { name: '工作区' })).toBeVisible()
   await expect(page.getByText('项目已创建')).toBeVisible()
+  await projectScreenshot('09-project-create-success.png')
   const createdToast = page.locator('[data-sonner-toast]').filter({ hasText: '项目已创建' })
   const closeCreated = createdToast.getByRole('button', { name: '关闭通知' })
   await expect(closeCreated).toBeVisible()
@@ -332,11 +350,13 @@ test('测试通过后保存新密钥，请求与成功提示不被测试指纹�
   })
   await mount()
   const settings = await openConnectionSettings(page)
+  await connectionScreenshot('01-connection-settings-open.png')
   await page.locator('#model-id').fill('demo-chat')
   await page.locator('#api-key').fill('test-key')
   await page.getByRole('button', { name: '测试连接' }).click()
   const testToast = page.locator('[data-sonner-toast][data-type="success"]')
   await expect(testToast).toContainText('测试通过')
+  await connectionScreenshot('02-test-success.png')
   await page.locator('#api-key').fill('new-key')
   await expect(testToast).toHaveCount(0)
   const notifications = page.getByRole('region', { name: /Notifications/ })
@@ -344,6 +364,7 @@ test('测试通过后保存新密钥，请求与成功提示不被测试指纹�
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await expect(settings).toBeVisible()
   await expect(notifications.locator('[data-sonner-toast][data-type="success"]')).toHaveCount(1)
+  await connectionScreenshot('03-save-success.png')
   const successToast = notifications.locator('[data-sonner-toast][data-type="success"]').first()
   const closeSuccess = successToast.getByRole('button', { name: '关闭通知' })
   await expect(closeSuccess).toBeVisible()
@@ -527,6 +548,54 @@ test('无 reason 和未知 reason 只显示固定安全分类', async () => {
   await expect(toast).toBeVisible()
   await expect(toast).toContainText('模型服务未返回有效结果（上游响应未通过校验）')
   await expect(toast).not.toContainText('raw-provider-secret')
+})
+
+test('保存失败提示完整显示原因，不附带分类名称，也不压住设置弹窗', async () => {
+  await page.evaluate(() => {
+    window.opengalgame.saveSettings = async () => ({
+      code: 1408,
+      msg: '无法安全读取密钥，请重新填写'
+    })
+  })
+  await mount()
+  await openConnectionSettings(page)
+  await page.locator('#api-key').fill('test-key')
+  const measure = async () => {
+    await page.getByRole('button', { name: '保存', exact: true }).click()
+    const toast = page.locator('[data-sonner-toast][data-type="error"]')
+    await expect(toast).toContainText('无法安全读取密钥，请重新填写')
+    await expect(toast).not.toContainText('未分类')
+    await expect(toast.getByRole('button', { name: '重试保存' })).toBeVisible()
+    return toast.evaluate((node) => {
+      const rectOf = (element) => {
+        const { left, top, right, bottom } = element.getBoundingClientRect()
+        return { left, top, right, bottom, width: right - left, height: bottom - top }
+      }
+      return {
+        toast: rectOf(node),
+        content: rectOf(node.querySelector('[data-content]')),
+        description: rectOf(node.querySelector('[data-description]')),
+        button: rectOf(node.querySelector('[data-button]')),
+        dialog: rectOf(document.querySelector('dialog[open]'))
+      }
+    })
+  }
+
+  const besideDialog = await measure()
+  await connectionScreenshot('04-save-failure.png')
+  assert.ok(besideDialog.toast.left >= besideDialog.dialog.right, JSON.stringify(besideDialog))
+  assert.ok(besideDialog.content.width >= 160, JSON.stringify(besideDialog))
+  assert.ok(
+    besideDialog.button.top >= besideDialog.description.bottom,
+    JSON.stringify(besideDialog)
+  )
+  await page.locator('[data-sonner-toast]').getByRole('button', { name: '关闭通知' }).click()
+
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  const roomy = await measure()
+  assert.ok(roomy.content.width >= 240, JSON.stringify(roomy))
+  assert.ok(roomy.description.height < 28, JSON.stringify(roomy))
+  assert.ok(roomy.button.top < roomy.description.bottom, JSON.stringify(roomy))
 })
 
 test('入场完成不重复安装交互，离开首页清理视差监听和循环动画', async () => {

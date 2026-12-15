@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { SavedSceneVersionVO } from '@application/scene-export/vo/SavedSceneVersionVO'
+import type { SavedSceneVersion } from '@shared/scene-export'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
 import {
   latestSavedSceneVersionOfResult,
@@ -17,13 +17,13 @@ const contentBasis = {
   engineVersion: '4.6.5'
 }
 
-const previewVersion: SavedSceneVersionVO = {
+const previewVersion: SavedSceneVersion = {
   versionReference: { kind: 'preview-save', requestId: 'save-request-1' },
   revisionDigest: 'revision-1',
   contentBasis
 }
 
-const generationVersion: SavedSceneVersionVO = {
+const generationVersion: SavedSceneVersion = {
   versionReference: {
     kind: 'generation-commit',
     operationId: 'generation-operation-1',

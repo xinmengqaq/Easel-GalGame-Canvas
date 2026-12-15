@@ -8,36 +8,34 @@ import type {
   PiAgentExecutor,
   PiAgentRunRequest,
   PiAgentRunResult
-} from '@infrastructure/ai/pi/PiAgentExecutor'
-import type { FilePromptLoader } from '@infrastructure/ai/prompts/FilePromptLoader'
-import type { FileSkillLoader } from '@infrastructure/ai/skills/FileSkillLoader'
-import type { SceneArtifactGateway } from '@application/scene-generation/ports/SceneArtifactGateway'
-import type { SceneGenerationDomainService } from '@domain/scene-generation/services/SceneGenerationDomainService'
+} from '@main/ai/pi/PiAgentExecutor'
+import type { FilePromptLoader } from '@main/ai/prompts/FilePromptLoader'
+import type { FileSkillLoader } from '@main/ai/skills/FileSkillLoader'
+import type { SceneArtifactGateway } from '@main/scenes/generation/contracts'
+import type { SceneGenerationDomain } from '@main/scenes/generation/run/domain'
 import type {
   SceneGenerationCandidate,
   SceneGenerationExecution,
   SceneGenerationRuntime,
-  SceneGenerationWorkflowProgress
-} from '@application/scene-generation/models/SceneGenerationExecution'
-import type {
+  SceneGenerationWorkflowProgress,
   SceneValidationIssueCode,
   SceneValidationReport
-} from '@domain/scene-generation/models/SceneValidationReport'
-import { PiSceneGenerationWorkflow } from '@infrastructure/scene-generation/pi/PiSceneGenerationWorkflow'
-import { candidateInputDigest } from '@infrastructure/scene-generation/workflow/graph/candidateRevision'
+} from '@main/scenes/generation/state'
+import { PiSceneGenerationWorkflow } from '@main/scenes/generation/run/pi/workflow'
+import { candidateInputDigest } from '@main/scenes/generation/run/pi/candidateRevision'
 import {
   readPauseBoundary,
   writePauseBoundary,
   type PiPauseBoundary
-} from '@infrastructure/scene-generation/pi/PiPauseBoundary'
-import { FileSceneGenerationExecutionRepositoryImpl } from '@infrastructure/scene-generation/execution/FileSceneGenerationExecutionRepositoryImpl'
-import { WebGalSceneGenerationHistoryReaderImpl } from '@infrastructure/scene-generation/history/WebGalSceneGenerationHistoryReaderImpl'
-import { AiProjectFileSystemImpl } from '@infrastructure/ai/filesystem/AiProjectFileSystemImpl'
-import { ReadOnlyGenerationCheckpointStore } from '@infrastructure/workflow/checkpoints/ReadOnlyCheckpointStore'
+} from '@main/scenes/generation/run/pi/pauseBoundary'
+import { FileSceneGenerationExecutionRepository } from '@main/scenes/generation/run/executionRepository'
+import { WebGalSceneGenerationHistoryReader } from '@main/scenes/generation/query/historyReader'
+import { AiProjectFileSystem } from '@infrastructure/ai/AiProjectFileSystem'
+import { ReadOnlyGenerationCheckpointStore } from '@main/scenes/generation/workflow/checkpoints/ReadOnlyCheckpointStore'
 import {
   readDurableEffects,
   writeDurableEffect
-} from '@infrastructure/workflow/execution/durableEffect'
+} from '@main/scenes/generation/workflow/execution/durableEffect'
 
 const roots: string[] = []
 
@@ -54,14 +52,14 @@ interface Harness {
   readonly workspaceRoot: string
   readonly entry: string
   readonly stateRoot: string
-  readonly executions: FileSceneGenerationExecutionRepositoryImpl
-  readonly history: WebGalSceneGenerationHistoryReaderImpl
+  readonly executions: FileSceneGenerationExecutionRepository
+  readonly history: WebGalSceneGenerationHistoryReader
   readonly revisions: Map<string, SceneGenerationCandidate>
   readonly execution: SceneGenerationExecution
   readonly artifacts: Pick<SceneArtifactGateway, 'readCandidate' | 'saveCandidateRevision'>
   newWorkflow(
     agent: PiAgentExecutor,
-    domain?: SceneGenerationDomainService
+    domain?: SceneGenerationDomain
   ): PiSceneGenerationWorkflow
 }
 
@@ -74,9 +72,9 @@ async function harness(): Promise<Harness> {
   await writeFile(entry, 'say:种子 -clear;')
   const userRoot = join(root, 'state')
   const stateRoot = join(userRoot, 'ai')
-  const executions = new FileSceneGenerationExecutionRepositoryImpl(userRoot)
-  const files = new AiProjectFileSystemImpl(userRoot)
-  const history = new WebGalSceneGenerationHistoryReaderImpl(
+  const executions = new FileSceneGenerationExecutionRepository(userRoot)
+  const files = new AiProjectFileSystem(userRoot)
+  const history = new WebGalSceneGenerationHistoryReader(
     stateRoot,
     new ReadOnlyGenerationCheckpointStore(stateRoot),
     files,
@@ -311,7 +309,7 @@ it('接受后自动修正到可提交时暂停：保留 reviewAccepted 与 repai
     evaluateResult(report: SceneValidationReport) {
       return { status: contentJudgment, report }
     }
-  } as unknown as SceneGenerationDomainService
+  } as unknown as SceneGenerationDomain
 
   const generating = h.newWorkflow(
     {
@@ -532,9 +530,7 @@ it('在途写入回执不明时保持待核对，不再调用模型或补写候�
   )
   expect(runs).toBe(0)
   const effects = await readDurableEffects(h.stateRoot, paused)
-  expect(effects).toContainEqual(
-    expect.objectContaining({ stepId: 'repair-1', status: 'started' })
-  )
+  expect(effects).toContainEqual(expect.objectContaining({ stepId: 'repair-1', status: 'started' }))
   expect(await readFile(h.entry, 'utf8')).toBe(correctableScript)
 })
 
@@ -612,18 +608,15 @@ it('暂停期间保留的修改回复显式继续时只重放已完成写入，�
   expect(await readFile(h.entry, 'utf8')).toBe(correctableScript)
 })
 
-function domainOf(): SceneGenerationDomainService {
+function domainOf(): SceneGenerationDomain {
   return {
     evaluateResult(report: SceneValidationReport) {
       return { status: report.issues.length > 0 ? 'correctable' : 'acceptable', report }
     }
-  } as unknown as SceneGenerationDomainService
+  } as unknown as SceneGenerationDomain
 }
 
-function candidateOf(
-  candidateSnapshotId: string,
-  content: string
-): SceneGenerationCandidate {
+function candidateOf(candidateSnapshotId: string, content: string): SceneGenerationCandidate {
   const issues = content.includes('missing.svg')
     ? [
         {

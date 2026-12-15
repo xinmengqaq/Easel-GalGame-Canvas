@@ -8,7 +8,9 @@ const { join, resolve } = require('node:path')
 const { seedGuidePreference } = require('./support/guide-preference.cjs')
 
 const appRoot = resolve(__dirname, '..', '..')
-const evidenceDir = join(appRoot, 'artifacts', 'preview-r03')
+const evidenceDir = process.env.OPENGALGAME_SCENES_EVIDENCE_DIR
+  ? resolve(process.env.OPENGALGAME_SCENES_EVIDENCE_DIR)
+  : join(appRoot, 'artifacts', 'preview-r03')
 const originalScene = '小明:第一句;\n旁白:第二句;\n小明:第三句;\n'
 const sceneId = 'scene-1'
 const projectId = 'p-01'
@@ -252,7 +254,14 @@ test.beforeEach(async () => {
 
 test('打开预览显示真实会话，关闭后重开得到新的预览会话', async ({ page }) => {
   await openWorkbench(page)
+  const scenePath = join(world.projectRoot, 'game', 'scene', 'start.txt')
+  const headBefore = git(['rev-parse', 'HEAD'])
+  const statusBefore = git(['status', '--porcelain=v1'])
+  const bytesBefore = await readFile(scenePath)
   const first = await openPreview(page)
+  expect(git(['rev-parse', 'HEAD'])).toBe(headBefore)
+  expect(git(['status', '--porcelain=v1'])).toBe(statusBefore)
+  expect(await readFile(scenePath)).toEqual(bytesBefore)
   await expect(first.layer.getByRole('heading', { name: '预览工程' })).toBeVisible()
   await expect(first.layer).toContainText('试玩预览 · 当前场景')
   await page.screenshot({ path: join(evidenceDir, 'preview-open.png'), fullPage: false })

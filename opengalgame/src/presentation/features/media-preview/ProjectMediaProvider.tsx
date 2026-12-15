@@ -1,6 +1,6 @@
 import { useMemo, type ReactElement, type ReactNode } from 'react'
 
-import type { ProjectFilesClient } from '@interfaces/project-files/client/ProjectFilesClient'
+import type { ProjectFilesClient } from '@client/ProjectFilesClient'
 import { ProjectMediaContext } from './mediaContext'
 import { createProjectMediaCache } from './mediaCache'
 

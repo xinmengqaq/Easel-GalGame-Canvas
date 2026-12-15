@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { SystemPathClient } from '@interfaces/system-path/client/SystemPathClient'
+import type { SystemPathClient } from '@client/SystemPathClient'
 import {
   exportNoticeOf,
   exportRequestOf,
@@ -105,7 +105,9 @@ describe('工作台场景工具呈现', () => {
       isDefiniteExportFailure(new AppException({ code: ErrorCodes.internalError, msg: '打包失败' }))
     ).toBe(true)
     expect(
-      isDefiniteExportFailure(new AppException({ code: ErrorCodes.invalidRequest, msg: '请求无效' }))
+      isDefiniteExportFailure(
+        new AppException({ code: ErrorCodes.invalidRequest, msg: '请求无效' })
+      )
     ).toBe(true)
     expect(isDefiniteExportFailure(new Error('响应缺失'))).toBe(false)
   })
@@ -129,7 +131,9 @@ describe('工作台场景工具呈现', () => {
       openDirectory: vi.fn(async () => ({ code: 4701, msg: '只能打开本机已有的目录' }))
     }
 
-    await expect(openExportDirectory(client, directoryPath)).rejects.toThrow('只能打开本机已有的目录')
+    await expect(openExportDirectory(client, directoryPath)).rejects.toThrow(
+      '只能打开本机已有的目录'
+    )
   })
 
   it('文件大小只用于展示，极小文件也显示为 1 KB 以上', () => {

@@ -9,22 +9,21 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type {
   SceneGenerationBaseline,
   SceneGenerationCandidate,
-  SceneGenerationExecution
-} from '@application/scene-generation/models/SceneGenerationExecution'
-import type { SceneSourceLocation } from '@application/scenes/models/SceneSourceLocation'
-import type { SceneGenerationArtifact } from '@domain/scene-generation/models/SceneGenerationArtifact'
-import type { ProjectVersioningApplicationService } from '@application/project-versioning/services/ProjectVersioningApplicationService'
-import type { VersionSettlementVO } from '@application/project-versioning/vo/ProjectVersioningVO'
-import { ManageProjectVersioning } from '@application/project-versioning/services/impl/ManageProjectVersioning'
+  SceneGenerationExecution,
+  SceneGenerationArtifact
+} from '@main/scenes/generation/state'
+import type { SceneSourceLocation } from '@main/scenes/SceneSourceLocation'
+import type { VersionSettlementResult } from '@main/project-versioning/types'
+import { ManageProjectVersioning } from '@main/project-versioning/ManageProjectVersioning'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import { ProjectVersioningErrorCodes } from '@domain/project-versioning/errors/ProjectVersioningErrorCodes'
-import { SceneGenerationVersionConflict } from '@application/scene-generation/errors/SceneGenerationVersionConflict'
-import { AiProjectFileSystemImpl } from '@infrastructure/ai/filesystem/AiProjectFileSystemImpl'
-import { SceneVersionGatewayImpl } from '@infrastructure/scene-generation/versions/SceneVersionGatewayImpl'
+import { ProjectVersioningErrorCodes } from '@common/errors/ProjectVersioningErrorCodes'
+import { SceneGenerationVersionConflict } from '@main/scenes/generation/errors'
+import { AiProjectFileSystem } from '@infrastructure/ai/AiProjectFileSystem'
+import { ProjectSceneVersionGateway } from '@infrastructure/scene-generation/ProjectSceneVersionGateway'
 import { createProjectVersioningGateways } from '@infrastructure/project-versioning/createProjectVersioningGateways'
-import { readStageOids } from '@infrastructure/git/repository/WorkBaseline'
-import { applyTreeEdits } from '@infrastructure/git/objects/gitTree'
+import { readStageOids } from '@main/git/workBaseline'
+import { applyTreeEdits } from '@main/git/gitTree'
 import { realGitEffects, type GitEffects } from '@infrastructure/git/gitEffects'
 import { writeProjectRegistrations } from '@infrastructure/projects/projectRegistrations'
 
@@ -45,7 +44,7 @@ describe('场景生成版本窄端口', () => {
       projectId: 'project-1',
       initialPaths: [scriptPath, '.opengalgame/scene-locks.json']
     })
-    const gateway = new SceneVersionGatewayImpl(versioning, unusedProjects)
+    const gateway = new ProjectSceneVersionGateway(versioning, unusedProjects)
     const baseline = await gateway.readBaseline(world.source)
     await writeFile(join(world.projectRoot, '.opengalgame/scene-locks.json'), lockFile('locked'))
     let checked = false
@@ -67,7 +66,7 @@ describe('场景生成版本窄端口', () => {
       projectId: 'project-1',
       initialPaths: [scriptPath, '.opengalgame/scene-locks.json']
     })
-    const gateway = new SceneVersionGatewayImpl(versioning, unusedProjects)
+    const gateway = new ProjectSceneVersionGateway(versioning, unusedProjects)
     const baseline = await gateway.readBaseline(world.source)
     let checked = false
 
@@ -85,7 +84,7 @@ describe('场景生成版本窄端口', () => {
 
   it('已发布候选在新进程确认后进入作品，工作区变化不改变已保留内容', async () => {
     const world = await registeredScene()
-    const files = new AiProjectFileSystemImpl(world.userDirectory)
+    const files = new AiProjectFileSystem(world.userDirectory)
     const running = execution(world, {
       commitId: 'pending',
       affectedFiles: [{ relativePath: scriptPath, digest: 'pending' }],
@@ -106,7 +105,7 @@ describe('场景生成版本窄端口', () => {
       projectId: 'project-1',
       initialPaths: [scriptPath, '.opengalgame/scene-locks.json']
     })
-    const gateway = new SceneVersionGatewayImpl(versioning, unusedProjects)
+    const gateway = new ProjectSceneVersionGateway(versioning, unusedProjects)
     const baseline = await gateway.readBaseline(world.source)
     const committed = await gateway.commitCandidate(
       { ...running, baseline },
@@ -115,7 +114,7 @@ describe('场景生成版本窄端口', () => {
     )
 
     await expect(readFile(join(world.projectRoot, scriptPath), 'utf8')).resolves.toBe('确认稿')
-    const restarted = new SceneVersionGatewayImpl(
+    const restarted = new ProjectSceneVersionGateway(
       versioningFor(world.userDirectory, ['op-scene-unused', 'hist-scene-unused']),
       unusedProjects
     )
@@ -170,14 +169,14 @@ describe('场景生成版本窄端口', () => {
     const versioning = Object.assign(
       Object.create(Object.getPrototypeOf(unclearVersioning)),
       unclearVersioning
-    ) as ProjectVersioningApplicationService
+    ) as ManageProjectVersioning
     versioning.commitOperation = async () => {
       throw new AppException({
         code: ProjectVersioningErrorCodes.insufficientEvidence,
         msg: '提交结果不明，不能重试'
       })
     }
-    const unclear = new SceneVersionGatewayImpl(versioning, unusedProjects)
+    const unclear = new ProjectSceneVersionGateway(versioning, unusedProjects)
     const baseline = await unclear.readBaseline(world.source)
     await expect(
       unclear.commitCandidate(execution(world, baseline), candidate(), () => undefined)
@@ -205,7 +204,7 @@ describe('场景生成版本窄端口', () => {
       }
       return realCommit(request, requirePreconditions)
     }
-    const gateway = new SceneVersionGatewayImpl(versioning, unusedProjects)
+    const gateway = new ProjectSceneVersionGateway(versioning, unusedProjects)
     const baseline = await gateway.readBaseline(world.source)
     const running = execution(world, baseline)
 
@@ -225,7 +224,7 @@ describe('场景生成版本窄端口', () => {
       projectId: 'project-1',
       initialPaths: [scriptPath, '.opengalgame/scene-locks.json']
     })
-    const gateway = new SceneVersionGatewayImpl(versioning, unusedProjects)
+    const gateway = new ProjectSceneVersionGateway(versioning, unusedProjects)
     const baseline = await gateway.readBaseline(world.source)
     const running = execution(world, baseline)
     const prepared = await versioning.prepareOperation({
@@ -268,7 +267,7 @@ describe('场景生成版本窄端口', () => {
     )
     await expect(readFile(join(world.projectRoot, scriptPath), 'utf8')).resolves.toBe('确认稿')
 
-    const restarted = new SceneVersionGatewayImpl(
+    const restarted = new ProjectSceneVersionGateway(
       versioningFor(world.userDirectory, ['op-scene-unused', 'hist-scene-unused']),
       unusedProjects
     )
@@ -280,7 +279,7 @@ describe('场景生成版本窄端口', () => {
     expect(rolled.rollbackCommitId).not.toBe(committed.revisionRef)
     await expect(readFile(join(world.projectRoot, scriptPath), 'utf8')).resolves.toBe('原稿')
 
-    const replay = new SceneVersionGatewayImpl(
+    const replay = new ProjectSceneVersionGateway(
       versioningFor(world.userDirectory, ['op-scene-again', 'hist-scene-again']),
       unusedProjects
     )
@@ -302,7 +301,7 @@ describe('场景生成版本窄端口', () => {
       projectId: 'project-1',
       initialPaths: [scriptPath, '.opengalgame/scene-locks.json', sidePath]
     })
-    const gateway = new SceneVersionGatewayImpl(versioning, unusedProjects)
+    const gateway = new ProjectSceneVersionGateway(versioning, unusedProjects)
     const running = execution(world, await gateway.readBaseline(world.source))
     const revisionId = await storedCandidate(world, running)
     const unrelated = await commitOutside(world.projectRoot, sidePath, '旁路确认')
@@ -311,11 +310,7 @@ describe('场景生成版本窄端口', () => {
       baselineState: 'unchanged',
       lockState: 'unlocked'
     })
-    const committed = await gateway.commitCandidate(
-      running,
-      candidate(revisionId),
-      () => undefined
-    )
+    const committed = await gateway.commitCandidate(running, candidate(revisionId), () => undefined)
 
     await expect(readFile(join(world.projectRoot, scriptPath), 'utf8')).resolves.toBe('确认稿')
     await expect(readFile(join(world.projectRoot, sidePath), 'utf8')).resolves.toBe('旁路确认')
@@ -378,7 +373,7 @@ describe('场景生成版本窄端口', () => {
       projectId: 'project-1',
       initialPaths: [scriptPath, '.opengalgame/scene-locks.json', sidePath]
     })
-    const gateway = new SceneVersionGatewayImpl(versioning, unusedProjects)
+    const gateway = new ProjectSceneVersionGateway(versioning, unusedProjects)
     const current = await gateway.readBaseline(world.source)
     const legacy = {
       ...current,
@@ -391,7 +386,7 @@ describe('场景生成版本窄端口', () => {
     await expect(gateway.inspectBaseline(running)).resolves.toMatchObject({
       baselineState: 'unchanged'
     })
-    const restarted = new SceneVersionGatewayImpl(
+    const restarted = new ProjectSceneVersionGateway(
       versioningFor(world.userDirectory, ['op-legacy-restart', 'hist-legacy-restart']),
       unusedProjects
     )
@@ -413,7 +408,7 @@ describe('场景生成版本窄端口', () => {
       projectId: 'project-1',
       initialPaths: [scriptPath, '.opengalgame/scene-locks.json']
     })
-    const gateway = new SceneVersionGatewayImpl(versioning, unusedProjects)
+    const gateway = new ProjectSceneVersionGateway(versioning, unusedProjects)
     const current = await gateway.readBaseline(world.source)
     const running = execution(world, {
       ...current,
@@ -440,7 +435,7 @@ describe('场景生成版本窄端口', () => {
       projectId: 'project-1',
       initialPaths: [scriptPath, '.opengalgame/scene-locks.json', sidePath]
     })
-    const gateway = new SceneVersionGatewayImpl(versioning, unusedProjects)
+    const gateway = new ProjectSceneVersionGateway(versioning, unusedProjects)
     const running = execution(world, await gateway.readBaseline(world.source))
     const revisionId = await storedCandidate(world, running)
     const realCommit = versioning.commitOperation.bind(versioning)
@@ -451,11 +446,7 @@ describe('场景生成版本窄端口', () => {
         await requirePreconditions()
       })
 
-    const committed = await gateway.commitCandidate(
-      running,
-      candidate(revisionId),
-      () => undefined
-    )
+    const committed = await gateway.commitCandidate(running, candidate(revisionId), () => undefined)
     expect(concurrent).toBeTruthy()
     await expect(readFile(join(world.projectRoot, scriptPath), 'utf8')).resolves.toBe('确认稿')
     await expect(readFile(join(world.projectRoot, sidePath), 'utf8')).resolves.toBe('边界旁路')
@@ -484,11 +475,7 @@ describe('场景生成版本窄端口', () => {
         return realGitEffects.updateBranch(projectRoot, branchRef, oid, expectedOid)
       }
     }
-    const versioning = versioningFor(
-      world.userDirectory,
-      ['op-cas-race', 'hist-cas-race'],
-      effects
-    )
+    const versioning = versioningFor(world.userDirectory, ['op-cas-race', 'hist-cas-race'], effects)
     await versioning.initializeBaseline({
       projectId: 'project-1',
       initialPaths: [scriptPath, '.opengalgame/scene-locks.json', sidePath]
@@ -497,15 +484,11 @@ describe('场景生成版本窄端口', () => {
     await git.add({ fs, dir: world.projectRoot, filepath: stagedPath })
     const stagedBefore = (await readStageOids(world.projectRoot, [stagedPath])).get(stagedPath)
     expect(stagedBefore).toBeTruthy()
-    const gateway = new SceneVersionGatewayImpl(versioning, unusedProjects)
+    const gateway = new ProjectSceneVersionGateway(versioning, unusedProjects)
     const running = execution(world, await gateway.readBaseline(world.source))
     const revisionId = await storedCandidate(world, running)
 
-    const committed = await gateway.commitCandidate(
-      running,
-      candidate(revisionId),
-      () => undefined
-    )
+    const committed = await gateway.commitCandidate(running, candidate(revisionId), () => undefined)
 
     expect(branchAttempts).toBe(2)
     expect(concurrent).toBeTruthy()
@@ -530,7 +513,7 @@ describe('场景生成版本窄端口', () => {
       projectId: 'project-1',
       initialPaths: [scriptPath, '.opengalgame/scene-locks.json']
     })
-    const gateway = new SceneVersionGatewayImpl(versioning, unusedProjects)
+    const gateway = new ProjectSceneVersionGateway(versioning, unusedProjects)
     const running = execution(world, await gateway.readBaseline(world.source))
     const revisionId = await storedCandidate(world, running)
     await rewriteHistoryWithSameTree(world.projectRoot)
@@ -552,7 +535,7 @@ describe('场景生成版本窄端口', () => {
       projectId: 'project-1',
       initialPaths: [scriptPath, '.opengalgame/scene-locks.json']
     })
-    const gateway = new SceneVersionGatewayImpl(versioning, unusedProjects)
+    const gateway = new ProjectSceneVersionGateway(versioning, unusedProjects)
     const running = execution(world, await gateway.readBaseline(world.source))
     const revisionId = await storedCandidate(world, running)
     const realCommit = versioning.commitOperation.bind(versioning)
@@ -574,9 +557,7 @@ describe('场景生成版本窄端口', () => {
     expect(staged).toBe(true)
     await expect(readFile(join(world.projectRoot, scriptPath), 'utf8')).resolves.toBe('原稿')
     expect((await git.log({ fs, dir: world.projectRoot })).length).toBe(1)
-    const stageOid = (
-      await readStageOids(world.projectRoot, [scriptPath])
-    ).get(scriptPath)
+    const stageOid = (await readStageOids(world.projectRoot, [scriptPath])).get(scriptPath)
     expect(stageOid).toBeTruthy()
     const stagedBlob = await git.readBlob({ fs, dir: world.projectRoot, oid: stageOid! })
     expect(Buffer.from(stagedBlob.blob).toString()).toBe('边界暂存')
@@ -589,7 +570,7 @@ describe('场景生成版本窄端口', () => {
       projectId: 'project-1',
       initialPaths: [scriptPath, '.opengalgame/scene-locks.json']
     })
-    const gateway = new SceneVersionGatewayImpl(versioning, unusedProjects)
+    const gateway = new ProjectSceneVersionGateway(versioning, unusedProjects)
     const running = execution(world, await gateway.readBaseline(world.source))
     const revisionId = await storedCandidate(world, running)
     const realCommit = versioning.commitOperation.bind(versioning)
@@ -612,7 +593,7 @@ describe('场景生成版本窄端口', () => {
     expect(messages.some((message) => message.includes('确认场景生成'))).toBe(false)
   })
 })
-function gatewayOver(settlement: VersionSettlementVO): SceneVersionGatewayImpl {
+function gatewayOver(settlement: VersionSettlementResult): ProjectSceneVersionGateway {
   const versioning = {
     readWorkBaseline: async () => ({ baselineRef: 'baseline-1', revisionRef: 'base' }),
     prepareOperation: async () => ({
@@ -640,8 +621,8 @@ function gatewayOver(settlement: VersionSettlementVO): SceneVersionGatewayImpl {
     rollbackOperation: async () => {
       throw new Error('不应回退')
     }
-  } as unknown as ProjectVersioningApplicationService
-  return new SceneVersionGatewayImpl(versioning, unusedProjects)
+  } as unknown as ManageProjectVersioning
+  return new ProjectSceneVersionGateway(versioning, unusedProjects)
 }
 
 function versioningFor(
@@ -717,7 +698,7 @@ async function idleSource(): Promise<{
 
 async function prepareCandidateWorld(): Promise<
   TestSceneWorld & {
-    gateway: SceneVersionGatewayImpl
+    gateway: ProjectSceneVersionGateway
     running: SceneGenerationExecution
     revisionId: string
   }
@@ -728,7 +709,7 @@ async function prepareCandidateWorld(): Promise<
     projectId: 'project-1',
     initialPaths: [scriptPath, '.opengalgame/scene-locks.json']
   })
-  const gateway = new SceneVersionGatewayImpl(versioning, unusedProjects)
+  const gateway = new ProjectSceneVersionGateway(versioning, unusedProjects)
   const running = execution(world, await gateway.readBaseline(world.source))
   const revisionId = await storedCandidate(world, running)
   return { ...world, gateway, running, revisionId }
@@ -739,7 +720,7 @@ async function storedCandidate(
   running: SceneGenerationExecution,
   content = '确认稿'
 ): Promise<string> {
-  const files = new AiProjectFileSystemImpl(world.userDirectory)
+  const files = new AiProjectFileSystem(world.userDirectory)
   const workspace = await files.createWorkspace({
     projectId: running.projectId,
     threadId: running.threadId,

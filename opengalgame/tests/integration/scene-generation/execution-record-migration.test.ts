@@ -4,12 +4,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
-import type { SceneGenerationHistoryReader } from '@application/scene-generation/ports/SceneGenerationHistoryReader'
-import { toHistorySummary } from '@application/scene-generation/mapping/SceneGenerationRenderProjection'
-import { QuerySceneGenerationHistory } from '@application/scene-generation/services/impl/QuerySceneGenerationHistory'
-import { FileSceneGenerationExecutionRepositoryImpl } from '@infrastructure/scene-generation/execution/FileSceneGenerationExecutionRepositoryImpl'
-import { planExecutionRecordMigration } from '@infrastructure/scene-generation/execution/ExecutionRecordMigration'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
+import type { SceneGenerationHistoryReader } from '@main/scenes/generation/contracts'
+import { toHistorySummary } from '@main/scenes/generation/query/renderHistory'
+import { QuerySceneGenerationHistory } from '@main/scenes/generation/query/history'
+import { FileSceneGenerationExecutionRepository } from '@main/scenes/generation/run/executionRepository'
+import { planExecutionRecordMigration } from '@main/scenes/generation/recovery/executionMigration'
 
 const roots: string[] = []
 afterEach(async () => {
@@ -19,7 +19,7 @@ afterEach(async () => {
 it('首访工程自动迁移：当前历史可见集合不变，legacy 只进归档且不可续跑', async () => {
   const stateRoot = await mkdtemp(join(tmpdir(), 'execution-repo-migration-'))
   roots.push(stateRoot)
-  const repository = new FileSceneGenerationExecutionRepositoryImpl(stateRoot)
+  const repository = new FileSceneGenerationExecutionRepository(stateRoot)
   const dated = currentRecord({
     operationId: 'operation-dated',
     updatedAt: '2026-11-01T02:00:00.000Z',
@@ -168,7 +168,7 @@ it('首访工程自动迁移：当前历史可见集合不变，legacy 只进归
 it('归档失败时产品读取明确拒绝且源不变，修复归档后重试成功', async () => {
   const stateRoot = await mkdtemp(join(tmpdir(), 'execution-repo-migration-failure-'))
   roots.push(stateRoot)
-  const repository = new FileSceneGenerationExecutionRepositoryImpl(stateRoot)
+  const repository = new FileSceneGenerationExecutionRepository(stateRoot)
   const legacy = legacyRecord({ operationId: 'operation-legacy' })
   const sourceBytes = Buffer.from(JSON.stringify({ version: 1, executions: [legacy] }))
   const path = await writeProjectDocument(stateRoot, 'project-1', sourceBytes)
@@ -235,7 +235,7 @@ it('归档失败时产品读取明确拒绝且源不变，修复归档后重试�
 it('首访遇到未结束旧记录时明确阻断且零写，旧版结算为终态后再迁移', async () => {
   const stateRoot = await mkdtemp(join(tmpdir(), 'execution-repo-blocked-'))
   roots.push(stateRoot)
-  const repository = new FileSceneGenerationExecutionRepositoryImpl(stateRoot)
+  const repository = new FileSceneGenerationExecutionRepository(stateRoot)
   const current = currentRecord({ operationId: 'operation-current' })
   const waiting = legacyRecord({
     operationId: 'operation-waiting-repair',
@@ -243,9 +243,7 @@ it('首访遇到未结束旧记录时明确阻断且零写，旧版结算为终�
     checkpointId: 'checkpoint-waiting',
     candidateSnapshotId: 'candidate-waiting'
   })
-  const sourceBytes = Buffer.from(
-    JSON.stringify({ version: 1, executions: [current, waiting] })
-  )
+  const sourceBytes = Buffer.from(JSON.stringify({ version: 1, executions: [current, waiting] }))
   const path = await writeProjectDocument(stateRoot, 'project-1', sourceBytes)
   const archiveRoot = join(stateRoot, 'scene-generation/projects/project-1/legacy-executions')
   const checkpointPath = join(

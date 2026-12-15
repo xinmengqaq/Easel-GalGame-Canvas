@@ -2,9 +2,8 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { ConnectionSettingsDTO } from '@application/settings/connections/dto/ConnectionSettingsDTO'
-import type { ConnectionSettingsVO } from '@application/settings/connections/vo/ConnectionSettingsVO'
-import type { ConnectionSettingsClient } from '@interfaces/settings/connections/client/ConnectionSettingsClient'
+import type { ConnectionSettingsInput, ConnectionSettings } from '@shared/connections'
+import type { ConnectionSettingsClient } from '@client/ConnectionSettingsClient'
 import { connectionActionFingerprint } from './connectionActionFacts'
 import {
   connectionFailureActionHint,
@@ -55,7 +54,7 @@ function failureToastDescription(
     return '本地设置服务暂时不可用，请重试。'
   }
   const label = connectionFailureDiagnostic(code, reason).label
-  const head = message === label ? message : `${message}（${label}）`
+  const head = label === null || message === label ? message : `${message}（${label}）`
   const hint = connectionFailureActionHint(code, reason)
   return hint === null ? head : `${head}\n${hint}`
 }
@@ -64,7 +63,7 @@ export interface SettingsFlow {
   state: SettingsViewState
   loadError: string | null
   dirty: boolean
-  providerId: ConnectionSettingsDTO['providerId']
+  providerId: ConnectionSettingsInput['providerId']
   baseUrl: string
   model: string
   apiKey: string
@@ -80,7 +79,7 @@ export interface SettingsFlow {
   extensionClearConfirming: boolean
   models: string[]
   summarySource: SettingsSummarySource
-  setProviderId: (value: ConnectionSettingsDTO['providerId']) => void
+  setProviderId: (value: ConnectionSettingsInput['providerId']) => void
   setBaseUrl: (value: string) => void
   setModel: (value: string) => void
   setApiKey: (value: string) => void
@@ -122,7 +121,7 @@ export function useConnectionSettings(
   const [state, setState] = useState<SettingsViewState>('closed')
   const [loadError, setLoadError] = useState<string | null>(null)
   const [providerId, setProviderId] =
-    useState<ConnectionSettingsDTO['providerId']>('openai-compatible')
+    useState<ConnectionSettingsInput['providerId']>('openai-compatible')
   const [baseUrl, setBaseUrl] = useState('')
   const [model, setModel] = useState('')
   const [apiKey, setApiKey] = useState('')
@@ -145,7 +144,7 @@ export function useConnectionSettings(
   const lastTestedFingerprint = useRef<string | null>(null)
   const lastTestOutcome = useRef<'success' | 'failure' | null>(null)
   const lastSavedSummary = useRef<string | null>(null)
-  const lastSummary = useRef<ConnectionSettingsVO | null>(null)
+  const lastSummary = useRef<ConnectionSettings | null>(null)
 
   useEffect(
     () => () => {
@@ -194,7 +193,7 @@ export function useConnectionSettings(
     onConnectionChanged?.()
   }, [state, fingerprint, savedSummaryFingerprint, onConnectionChanged])
 
-  function applySavedSummary(saved: ConnectionSettingsVO): void {
+  function applySavedSummary(saved: ConnectionSettings): void {
     setProviderId(saved.providerId)
     setBaseUrl(saved.baseUrl)
     setModel(saved.model)
@@ -326,7 +325,7 @@ export function useConnectionSettings(
     return { providerId, baseUrl, model, contextWindow, maxOutputTokens, temperature, topP, apiKey }
   }
 
-  function buildRequest(): ConnectionSettingsDTO {
+  function buildRequest(): ConnectionSettingsInput {
     return buildConnectionSettingsRequest(draftFields(), connectionExtensionRequest(extension))
   }
 

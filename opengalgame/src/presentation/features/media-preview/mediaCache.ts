@@ -1,7 +1,6 @@
-import type { AjaxResult } from '@common/contracts/AjaxResult'
+import type { AjaxResult } from '@shared/result'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { ProjectFileAssetKind } from '@application/project-files/vo/ProjectInputSourceVO'
-import type { ProjectMediaVO } from '@application/project-files/vo/ProjectMediaVO'
+import type { ProjectFileAssetKind, ProjectMedia } from '@shared/project-files'
 
 export type ProjectMediaView =
   | {
@@ -45,7 +44,7 @@ type CacheEntry = {
 }
 
 interface ProjectMediaCacheDeps {
-  read: (sourceId: string) => Promise<AjaxResult<ProjectMediaVO>>
+  read: (sourceId: string) => Promise<AjaxResult<ProjectMedia>>
   createObjectUrl?: (blob: Blob) => string
   revokeObjectUrl?: (url: string) => void
 }

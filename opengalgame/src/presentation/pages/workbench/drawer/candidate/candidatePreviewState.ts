@@ -1,8 +1,8 @@
-import type { SceneGenerationRenderStatusVO } from '@application/scene-generation/vo/SceneGenerationRenderVO'
+import type { SceneGenerationRenderStatus } from '@shared/sceneGenerationRender'
 import type {
-  CandidatePreviewIssueVO,
-  CandidatePreviewVO
-} from '@application/scene-preview/vo/CandidatePreviewVO'
+  CandidatePreviewIssue,
+  CandidatePreview
+} from '@shared/scene-preview'
 import type { GameStageEvent } from '@presentation/features/game-stage/gameStageEvents'
 
 import { isTerminalState } from '../generation/generationPresentation'
@@ -18,7 +18,7 @@ export type CandidatePreviewTarget = Readonly<{
 }>
 
 export function candidatePreviewTargetOf(
-  status: SceneGenerationRenderStatusVO | null
+  status: SceneGenerationRenderStatus | null
 ): CandidatePreviewTarget | null {
   if (!status || !status.previewAvailable) return null
   const readOnlyTerminal = isCandidateReadOnlyTerminal(status)
@@ -57,7 +57,7 @@ export function candidatePreviewTargetOf(
   }
 }
 
-function isCandidateReadOnlyTerminal(status: SceneGenerationRenderStatusVO): boolean {
+function isCandidateReadOnlyTerminal(status: SceneGenerationRenderStatus): boolean {
   return isTerminalState(status.state) || (status.state === 'interrupted' && status.stage !== 'paused')
 }
 
@@ -101,7 +101,7 @@ export type CandidatePreviewState = {
   readonly sceneName: string | null
   readonly stageUrl: string | null
   readonly expiresAt: number | null
-  readonly issues: readonly CandidatePreviewIssueVO[]
+  readonly issues: readonly CandidatePreviewIssue[]
   readonly readMessage: string | null
   readonly failureMessage: string | null
   readonly stageFailureMessage: string | null
@@ -149,7 +149,7 @@ export type CandidatePreviewAction =
     }
   | { readonly type: 'open-failed'; readonly message: string; readonly unsupported: boolean }
   | { readonly type: 'read-started' }
-  | { readonly type: 'read-succeeded'; readonly preview: CandidatePreviewVO }
+  | { readonly type: 'read-succeeded'; readonly preview: CandidatePreview }
   | {
       readonly type: 'read-failed'
       readonly message: string

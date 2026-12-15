@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import type { SceneGenerationReplyDTO } from '@application/scene-generation/dto/SceneGenerationDTO'
+import type { SceneGenerationReplyInput } from '@shared/sceneGenerationRequest'
 import type {
-  SceneGenerationForkVO,
-  SceneGenerationRenderStatusVO
-} from '@application/scene-generation/vo/SceneGenerationRenderVO'
+  SceneGenerationFork,
+  SceneGenerationRenderStatus
+} from '@shared/sceneGenerationRender'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { ProjectClient } from '@interfaces/client/ProjectClient'
-import type { SceneGenerationClient } from '@interfaces/scene-generation/client/SceneGenerationClient'
+import type { ProjectClient } from '@client/ProjectClient'
+import type { SceneGenerationClient } from '@client/SceneGenerationClient'
 import { failureOf, requireSuccess, type FailureState } from '@presentation/feedback/failure'
 import { PROJECT_WORKSPACE_NOT_READY_CODE } from '@presentation/feedback/workbenchFeedback'
 import { promptReferenceFailureOf } from '@presentation/features/workbench-session/promptReferences'
@@ -69,10 +69,10 @@ type StartRequestOutcome =
   | StartGateOutcome
   /** 保存或启动抛出的结构化失败；必须经由结果通道，切走后也不能静默丢弃。 */
   | { kind: 'request-failed'; failure: FailureState }
-  | { code: number; msg: string; data?: SceneGenerationRenderStatusVO }
+  | { code: number; msg: string; data?: SceneGenerationRenderStatus }
 
 type RepairRequestOutcome =
-  StartGateOutcome | { code: number; msg: string; data?: SceneGenerationRenderStatusVO }
+  StartGateOutcome | { code: number; msg: string; data?: SceneGenerationRenderStatus }
 
 function actionFailureRecord(
   token: GenerationSelectionToken,
@@ -101,7 +101,7 @@ export const START_SWITCHED_UNKNOWN_NOTICE =
 const ACTION_IDENTITY_MISMATCH_MESSAGE = '生成状态与当前操作不一致，已保留当前视图。'
 
 function statusIsActionTarget(
-  status: SceneGenerationRenderStatusVO,
+  status: SceneGenerationRenderStatus,
   token: GenerationSelectionToken,
   projectId: string,
   sceneId: string
@@ -115,7 +115,7 @@ function statusIsActionTarget(
 }
 
 function statusInScope(
-  status: SceneGenerationRenderStatusVO,
+  status: SceneGenerationRenderStatus,
   projectId: string,
   sceneId: string
 ): boolean {
@@ -215,7 +215,7 @@ interface UseGenerationActionsOptions {
 export type ForkFromHistoryOutcome =
   | {
       kind: 'forked'
-      fork: SceneGenerationForkVO
+      fork: SceneGenerationFork
       /**
        * 后端已确认创建，但结果到达时当前视图已被作者显式切走时为 false：
        * 页面没有自动采纳新分支，不能把它降级成可重试的失败。
@@ -369,8 +369,8 @@ export function useGenerationActions({
   const runAction = useCallback(
     async (
       kind: GenerationActionKind,
-      request: () => Promise<{ code: number; msg: string; data?: SceneGenerationRenderStatusVO }>,
-      onConfirmed?: (status: SceneGenerationRenderStatusVO) => void
+      request: () => Promise<{ code: number; msg: string; data?: SceneGenerationRenderStatus }>,
+      onConfirmed?: (status: SceneGenerationRenderStatus) => void
     ): Promise<void> => {
       const token = selectionToken()
       await performGenerationAction({
@@ -626,7 +626,7 @@ export function useGenerationActions({
   ])
 
   const submitReply = useCallback(
-    async (reply: SceneGenerationReplyDTO | null): Promise<void> => {
+    async (reply: SceneGenerationReplyInput | null): Promise<void> => {
       const current = scopedStatus()
       const interaction = current?.interaction
       if (!current || !interaction || reply === null) return

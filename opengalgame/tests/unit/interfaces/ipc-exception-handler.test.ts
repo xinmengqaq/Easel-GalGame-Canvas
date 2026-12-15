@@ -2,12 +2,10 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { LogContext } from '@common/logging/LogContext'
-import type { LoggerGateway } from '@common/logging/LoggerGateway'
-import { communicationFailureResult } from '@interfaces/client/communicationFailure'
-import { IpcErrorMapper } from '@interfaces/ipc/errors/IpcErrorMapper'
-import { IpcExceptionHandler } from '@interfaces/ipc/errors/IpcExceptionHandler'
-
+import type { LogContext } from '@main/logging/LogContext'
+import type { LoggerGateway } from '@main/logging/LoggerGateway'
+import { communicationFailureResult } from '@client/communicationFailure'
+import { IpcExceptionHandler, toFailureResult } from '@main/ipc'
 interface LogCall {
   level: string
   event: string
@@ -33,8 +31,7 @@ function createLogger(): { logger: LoggerGateway; calls: LogCall[] } {
   return { logger, calls }
 }
 
-describe('IpcErrorMapper', () => {
-  const mapper = new IpcErrorMapper()
+describe('toFailureResult', () => {
 
   it('原样保留调用方的数字码和消息，不把局部码改成 5103', () => {
     const error = new AppException({
@@ -42,7 +39,7 @@ describe('IpcErrorMapper', () => {
       msg: '工程已保存，但项目登记失败，请重试登记'
     })
 
-    expect(mapper.map(error)).toEqual({
+    expect(toFailureResult(error)).toEqual({
       code: 1306,
       msg: '工程已保存，但项目登记失败，请重试登记'
     })
@@ -52,7 +49,7 @@ describe('IpcErrorMapper', () => {
     const error = new Error('C:\\Users\\secret\\api-key.txt')
     error.stack = 'Error: C:\\Users\\secret\\api-key.txt\n    at readSecret'
 
-    const result = mapper.map(error)
+    const result = toFailureResult(error)
     const body = JSON.stringify(result)
 
     expect(result).toEqual({
@@ -62,14 +59,14 @@ describe('IpcErrorMapper', () => {
     expect(body).not.toContain('secret')
     expect(body).not.toContain('api-key')
     expect(body).not.toContain('readSecret')
-    expect(mapper.map('boom')).toEqual(result)
+    expect(toFailureResult('boom')).toEqual(result)
   })
 })
 
 describe('IpcExceptionHandler', () => {
   it('直接返回的取消和业务失败都不改写、不记失败', async () => {
     const { logger, calls } = createLogger()
-    const handler = new IpcExceptionHandler(logger, new IpcErrorMapper())
+    const handler = new IpcExceptionHandler(logger)
     const context = { requestId: 'req-1', operationId: 'op-1' }
 
     const cancelled = await handler.handle(context, () => ({
@@ -93,7 +90,7 @@ describe('IpcExceptionHandler', () => {
 
   it('抛出的异常只记录一次，且日志不含消息正文', async () => {
     const { logger, calls } = createLogger()
-    const handler = new IpcExceptionHandler(logger, new IpcErrorMapper())
+    const handler = new IpcExceptionHandler(logger)
 
     const result = await handler.handle({ requestId: 'req-1', operationId: 'op-1' }, async () => {
       throw new AppException({ code: 1101, msg: '项目名称不能为空' })
@@ -112,7 +109,7 @@ describe('IpcExceptionHandler', () => {
 
   it('没有 operationId 时日志不补这个字段', async () => {
     const { logger, calls } = createLogger()
-    const handler = new IpcExceptionHandler(logger, new IpcErrorMapper())
+    const handler = new IpcExceptionHandler(logger)
 
     await handler.handle({ requestId: 'req-2' }, () => {
       throw new AppException({ code: ErrorCodes.invalidRequest, msg: '请求参数格式不正确' })
@@ -125,7 +122,7 @@ describe('IpcExceptionHandler', () => {
     const codes = [1101, 1306, 4201, 4301, ErrorCodes.invalidRequest, ErrorCodes.internalError]
     for (const code of codes) {
       const { logger, calls } = createLogger()
-      const handler = new IpcExceptionHandler(logger, new IpcErrorMapper())
+      const handler = new IpcExceptionHandler(logger)
       await handler.handle({ requestId: `req-${code}` }, () => {
         throw new AppException({ code, msg: '安全消息' })
       })
@@ -155,7 +152,7 @@ describe('IpcExceptionHandler', () => {
         throw new Error('log failed')
       }
     }
-    const handler = new IpcExceptionHandler(logger, new IpcErrorMapper())
+    const handler = new IpcExceptionHandler(logger)
 
     const result = await handler.handle({ requestId: 'req-3' }, () => {
       throw new AppException({
@@ -172,9 +169,8 @@ describe('IpcExceptionHandler', () => {
 
   it('带 reason 的异常只映射一次且映射结果原样交回', async () => {
     const { logger, calls } = createLogger()
-    const mapper = new IpcErrorMapper()
-    const map = vi.spyOn(mapper, 'map')
-    const handler = new IpcExceptionHandler(logger, mapper)
+    const map = vi.fn(toFailureResult)
+    const handler = new IpcExceptionHandler(logger, map)
 
     const result = await handler.handle({ requestId: 'req-4' }, () => {
       throw new AppException({
@@ -198,7 +194,6 @@ describe('IpcExceptionHandler', () => {
       }
     ])
     expect(JSON.stringify(calls)).not.toContain('r19-baseline-reason')
-    map.mockRestore()
   })
 
   it('日志出口抛错时带 reason 的异常仍原样返回失败结果', async () => {
@@ -216,7 +211,7 @@ describe('IpcExceptionHandler', () => {
         throw new Error('log failed')
       }
     }
-    const handler = new IpcExceptionHandler(logger, new IpcErrorMapper())
+    const handler = new IpcExceptionHandler(logger)
 
     const result = await handler.handle({ requestId: 'req-5' }, () => {
       throw new AppException({

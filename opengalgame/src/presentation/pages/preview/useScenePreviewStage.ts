@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import type { DialogueTextEditDTO } from '@application/scene-preview/dto/DialogueSaveDTO'
-import type { PreviewUpdateVO } from '@application/scene-preview/vo/DialogueSaveVO'
 import type {
+  DialogueTextEdit,
+  PreviewUpdate,
   PreviewPhase,
-  PreviewPositionVO
-} from '@application/scene-preview/vo/PreviewRuntimeVO'
-import type { ScenePreviewSessionVO } from '@application/scene-preview/vo/ScenePreviewSessionVO'
+  PreviewPosition,
+  ScenePreviewSession
+} from '@shared/scene-preview'
+
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { ScenePreviewClient } from '@interfaces/scene-preview/client/ScenePreviewClient'
+import type { ScenePreviewClient } from '@client/ScenePreviewClient'
 import {
   subscribeRuntimeStage,
   type GameStageEvent,
@@ -44,7 +45,7 @@ interface UseScenePreviewStageOptions {
   readonly client: ScenePreviewClient
   readonly projectId: string
   readonly sceneId: string
-  readonly session: ScenePreviewSessionVO | null
+  readonly session: ScenePreviewSession | null
   readonly selectedDialogueIdRef: MutableRef<string | null>
   readonly draftsRef: MutableRef<Record<string, string>>
   readonly baselineRef: MutableRef<Record<string, string>>
@@ -55,7 +56,7 @@ interface UseScenePreviewStageOptions {
 export interface UseScenePreviewStageResult {
   readonly stage: PreviewStageUiState
   readonly phase: PreviewPhase
-  readonly position: PreviewPositionVO
+  readonly position: PreviewPosition
   readonly stageBusy: boolean
   readonly iframeLoaded: boolean
   readonly startupPending: boolean
@@ -80,8 +81,8 @@ export interface UseScenePreviewStageResult {
   readonly flushDraft: () => void
   readonly waitForIdle: () => Promise<void>
   readonly adoptRuntimeGeneration: (runtimeGeneration: number) => void
-  readonly acknowledgeSaved: (edits: readonly DialogueTextEditDTO[]) => void
-  readonly applyPreviewUpdate: (update: PreviewUpdateVO, dialogueId: string | null) => void
+  readonly acknowledgeSaved: (edits: readonly DialogueTextEdit[]) => void
+  readonly applyPreviewUpdate: (update: PreviewUpdate, dialogueId: string | null) => void
   readonly showSettlementSyncNotice: (dialogueId: string | null) => void
   readonly clearPreviewUpdateNotice: () => void
   readonly resetStage: () => void
@@ -126,7 +127,7 @@ export function useScenePreviewStage({
 }: UseScenePreviewStageOptions): UseScenePreviewStageResult {
   const [stage, setStage] = useState<PreviewStageUiState>({ status: 'idle' })
   const [phase, setPhase] = useState<PreviewPhase>('unknown')
-  const [position, setPosition] = useState<PreviewPositionVO>({ kind: 'unknown' })
+  const [position, setPosition] = useState<PreviewPosition>({ kind: 'unknown' })
   const [stageBusy, setStageBusy] = useState(false)
   const [iframeLoaded, setIframeLoaded] = useState(false)
   const [startupPending, setStartupPending] = useState(false)
@@ -137,10 +138,10 @@ export function useScenePreviewStage({
   const [draftNotice, setDraftNotice] = useState<string | null>(null)
   const [subscriptionNotice, setSubscriptionNotice] = useState<string | null>(null)
 
-  const sessionRef = useRef<ScenePreviewSessionVO | null>(session)
+  const sessionRef = useRef<ScenePreviewSession | null>(session)
   const stageRef = useRef<PreviewStageUiState>({ status: 'idle' })
   const phaseRef = useRef<PreviewPhase>('unknown')
-  const positionRef = useRef<PreviewPositionVO>({ kind: 'unknown' })
+  const positionRef = useRef<PreviewPosition>({ kind: 'unknown' })
   const generationRef = useRef(0)
   const queueRef = useRef<Promise<void>>(Promise.resolve())
   const queueTokenRef = useRef(0)
@@ -201,7 +202,7 @@ export function useScenePreviewStage({
   }, [])
 
   const runPrepare = useCallback(
-    (target: ScenePreviewSessionVO) => {
+    (target: ScenePreviewSession) => {
       setIframeLoaded(false)
       setStartupPending(false)
       setFrameToken((value) => value + 1)
@@ -579,12 +580,12 @@ export function useScenePreviewStage({
     generationRef.current = runtimeGeneration
   }, [])
 
-  const acknowledgeSaved = useCallback((edits: readonly DialogueTextEditDTO[]) => {
+  const acknowledgeSaved = useCallback((edits: readonly DialogueTextEdit[]) => {
     for (const edit of edits) sentDraftIdsRef.current.delete(edit.dialogueId)
   }, [])
 
   const applyPreviewUpdate = useCallback(
-    (update: PreviewUpdateVO, dialogueId: string | null) => {
+    (update: PreviewUpdate, dialogueId: string | null) => {
       if (update.status === 'kept') {
         applyRuntimeStage(update.stage, false)
         setPreviewUpdateNotice(null)

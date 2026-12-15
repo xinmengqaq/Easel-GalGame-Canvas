@@ -1,9 +1,9 @@
-import { createSceneGeneration } from '@bootstrap/sceneGeneration'
+import { createSceneGeneration } from '@main/scenes/generation/create'
 import {
   generationFixture,
   validScript,
   type GenerationFixture
-} from '../../../../harness/acceptance/support/generationFixture'
+} from '../../support/generationFixture'
 import { streamingFetch } from '../ai/streamingFetch'
 
 export type ClarificationQuestionFixture = {
@@ -149,9 +149,7 @@ export async function blockedWriteFixture(reason: string): Promise<GenerationFix
       })
     const last = body.messages.at(-1)
     const call =
-      last?.role === 'user'
-        ? { name: 'reportBlocked', arguments: { reason } }
-        : undefined
+      last?.role === 'user' ? { name: 'reportBlocked', arguments: { reason } } : undefined
     return Response.json({
       object: 'chat.completion',
       created: 1,

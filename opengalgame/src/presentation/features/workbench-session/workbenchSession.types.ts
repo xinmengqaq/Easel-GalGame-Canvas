@@ -1,22 +1,22 @@
-import type { ProjectFileDiagnosticVO } from '@application/project-files/vo/ProjectFilesInspectionVO'
 import type {
-  ProjectInputSourceSummaryVO,
-  ProjectInputSourceVO
-} from '@application/project-files/vo/ProjectInputSourceVO'
+  ProjectFileDiagnosticView,
+  ProjectInputSourceSummaryView,
+  ProjectInputSourceView
+} from '@shared/project-files'
 import type {
-  SceneCanvasAnimationCardVO,
-  SceneCanvasAudioCardVO,
-  SceneCanvasCardLayoutVO,
-  SceneCanvasCardVO,
-  SceneCanvasDocumentCardVO,
-  SceneCanvasEffectCardVO,
-  SceneCanvasImageCardVO,
-  SceneCanvasPromptCardVO,
-  SceneCanvasRelationVO,
-  SceneCanvasSourceCardVO,
-  SceneCanvasVideoCardVO,
-  SceneCanvasViewportVO
-} from '@application/scene-canvas/vo/SceneCanvasArrangementVO'
+  SceneCanvasAnimationCardView,
+  SceneCanvasAudioCardView,
+  SceneCanvasCardLayoutView,
+  SceneCanvasCardView,
+  SceneCanvasDocumentCardView,
+  SceneCanvasEffectCardView,
+  SceneCanvasImageCardView,
+  SceneCanvasPromptCardView,
+  SceneCanvasRelationView,
+  SceneCanvasSourceCardView,
+  SceneCanvasVideoCardView,
+  SceneCanvasViewportView
+} from '@shared/scene-canvas'
 import type { FailureState } from '../../feedback/failure'
 
 export const FIRST_SCENE_LABEL = '当前场景'
@@ -24,17 +24,17 @@ export const FIRST_SCENE_LABEL = '当前场景'
 export const SOURCE_DRAG_MIME = 'application/x-opengalgame-source'
 export const HISTORY_LIMIT = 40
 
-export type SessionCard = SceneCanvasCardVO
-export type SessionRelation = SceneCanvasRelationVO
-export type SessionCardLayout = SceneCanvasCardLayoutVO
-export type SessionViewport = SceneCanvasViewportVO
-export type SessionSourceCard = SceneCanvasSourceCardVO
-export type SessionDocumentCard = SceneCanvasDocumentCardVO
-export type SessionImageCard = SceneCanvasImageCardVO
-export type SessionAudioCard = SceneCanvasAudioCardVO
-export type SessionVideoCard = SceneCanvasVideoCardVO
-export type SessionPromptCard = SceneCanvasPromptCardVO
-export type SessionFieldCard = SceneCanvasAnimationCardVO | SceneCanvasEffectCardVO
+export type SessionCard = SceneCanvasCardView
+export type SessionRelation = SceneCanvasRelationView
+export type SessionCardLayout = SceneCanvasCardLayoutView
+export type SessionViewport = SceneCanvasViewportView
+export type SessionSourceCard = SceneCanvasSourceCardView
+export type SessionDocumentCard = SceneCanvasDocumentCardView
+export type SessionImageCard = SceneCanvasImageCardView
+export type SessionAudioCard = SceneCanvasAudioCardView
+export type SessionVideoCard = SceneCanvasVideoCardView
+export type SessionPromptCard = SceneCanvasPromptCardView
+export type SessionFieldCard = SceneCanvasAnimationCardView | SceneCanvasEffectCardView
 export type SessionCardKind = SessionCard['kind']
 
 export type InputSourceDragPayload = {
@@ -76,11 +76,11 @@ export type PromptReferenceAlert = {
 export type WorkbenchSessionState = WorkbenchSessionIdentity & {
   catalogStatus: WorkspaceLoadStatus
   catalogError: FailureState | null
-  sources: readonly ProjectInputSourceSummaryVO[]
-  sourceDetails: Readonly<Record<string, ProjectInputSourceVO>>
+  sources: readonly ProjectInputSourceSummaryView[]
+  sourceDetails: Readonly<Record<string, ProjectInputSourceView>>
   arrangementStatus: WorkspaceLoadStatus
   arrangementError: FailureState | null
-  inspectionDiagnostics: readonly ProjectFileDiagnosticVO[]
+  inspectionDiagnostics: readonly ProjectFileDiagnosticView[]
   cards: SessionCard[]
   relations: SessionRelation[]
   selectedCardId: string | null

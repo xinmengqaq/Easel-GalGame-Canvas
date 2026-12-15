@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
-import { SceneGenerationContextAssemblerImpl } from '@infrastructure/scene-generation/agents/context/SceneGenerationContextAssemblerImpl'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
+import { SceneGenerationContextAssembler } from '@main/scenes/generation/run/context'
 import { encodeStorageKey } from '@infrastructure/project-files/projectFilePaths'
 import {
   neutralSceneAssetReference,
   projectAssetRelativePaths,
   projectPathsForGameRequest,
   resolveSceneAssetReference
-} from '@infrastructure/webgal/assetPath'
+} from '@main/webgal/assetPath'
 
 const sourceId = 'b98970a8-2b4c-4285-b3f8-04a377d5c27c'
 
@@ -93,7 +93,7 @@ describe('编排登记路径', () => {
 
   it('交给模型的绑定使用编排登记路径算出的命令引用', () => {
     const assembled = JSON.parse(
-      new SceneGenerationContextAssemblerImpl().assemble({
+      new SceneGenerationContextAssembler().assemble({
         mode: 'generate',
         execution: {
           projectId: 'project',
@@ -142,7 +142,7 @@ describe('编排登记路径', () => {
     const audioKey = encodeStorageKey(audioSourceId)
     const audioPath = `assets/${audioKey}/duck.ogg`
     const assembled = JSON.parse(
-      new SceneGenerationContextAssemblerImpl().assemble({
+      new SceneGenerationContextAssembler().assemble({
         mode: 'generate',
         execution: {
           projectId: 'project',

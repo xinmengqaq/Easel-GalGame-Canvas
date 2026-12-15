@@ -1,8 +1,8 @@
 import { expect, it, vi, type Mock } from 'vitest'
 
-import { PauseSceneGenerationUseCase } from '@application/scene-generation/services/impl/PauseSceneGenerationUseCase'
-import type { SceneGenerationServiceContext } from '@application/scene-generation/services/impl/SceneGenerationServiceContext'
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
+import { PauseSceneGeneration } from '@main/scenes/generation/interaction/control'
+import type { SceneGenerationServiceContext } from '@main/scenes/generation/run/application'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
 
 const execution = {
   projectId: 'project',
@@ -41,7 +41,12 @@ const execution = {
 } as unknown as SceneGenerationExecution
 
 function contextOf(options: {
-  readonly capabilities: { resume: boolean; pause: boolean; continueInteraction: boolean; fork: boolean }
+  readonly capabilities: {
+    resume: boolean
+    pause: boolean
+    continueInteraction: boolean
+    fork: boolean
+  }
   readonly active: boolean
 }): {
   context: SceneGenerationServiceContext
@@ -80,7 +85,7 @@ it('工作流没有暂停能力时，在写入暂停意图前拒绝', async () =
   })
 
   await expect(
-    new PauseSceneGenerationUseCase(context).pauseSceneGeneration({
+    new PauseSceneGeneration(context).pauseSceneGeneration({
       projectId: 'project',
       sceneId: 'scene',
       operationId: 'operation'
@@ -100,7 +105,7 @@ it('没有活动运行时拒绝暂停，不写入无法消费的暂停意图', a
   })
 
   await expect(
-    new PauseSceneGenerationUseCase(context).pauseSceneGeneration({
+    new PauseSceneGeneration(context).pauseSceneGeneration({
       projectId: 'project',
       sceneId: 'scene',
       operationId: 'operation'
@@ -119,7 +124,7 @@ it('活动运行持久写入暂停意图后通知工作流在安全检查点停�
     active: true
   })
 
-  await new PauseSceneGenerationUseCase(context).pauseSceneGeneration({
+  await new PauseSceneGeneration(context).pauseSceneGeneration({
     projectId: 'project',
     sceneId: 'scene',
     operationId: 'operation'

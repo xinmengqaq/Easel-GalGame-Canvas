@@ -1,4 +1,4 @@
-import type { SceneCanvasSaveReason } from '@application/scene-canvas/dto/SceneCanvasDTO'
+import type { SceneCanvasSaveReason } from '@shared/scene-canvas'
 import { sessionIsDirty, useWorkbenchSessionStore } from './workbenchSession.store'
 import type { WorkbenchSaveState } from './workbenchSession.types'
 

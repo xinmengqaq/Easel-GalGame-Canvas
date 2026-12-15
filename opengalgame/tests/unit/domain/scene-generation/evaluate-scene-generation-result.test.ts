@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import type { SceneGenerationArtifact } from '@domain/scene-generation/models/SceneGenerationArtifact'
-import type { SceneGenerationRequest } from '@domain/scene-generation/models/SceneGenerationRequest'
-import type { SceneCandidateJudgment } from '@domain/scene-generation/models/SceneCandidateJudgment'
-import { evaluateSceneGenerationResult } from '@domain/scene-generation/services/evaluateSceneGenerationResult'
-import { validateSceneArtifact } from '@domain/scene-generation/services/validateSceneArtifact'
+import type { SceneGenerationArtifact, SceneCandidateJudgment } from '@main/scenes/generation/state'
+import type { SceneGenerationRequest } from '@main/scenes/generation/request'
+import { evaluateSceneGenerationResult } from '@main/scenes/generation/interaction/evaluateResult'
+import { validateSceneArtifact } from '@main/scenes/generation/run/validation'
 
 function generationRequest(
   overrides: Partial<SceneGenerationRequest> = {}

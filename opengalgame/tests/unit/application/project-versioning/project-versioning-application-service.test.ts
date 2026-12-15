@@ -1,33 +1,25 @@
 import { describe, expect, it } from 'vitest'
 
-import { ManageProjectVersioning } from '@application/project-versioning/services/impl/ManageProjectVersioning'
-import type { ProjectVersioningApplicationService } from '@application/project-versioning/services/ProjectVersioningApplicationService'
-import type {
-  CommitVersionOperationDTO,
-  VersionSaveMode
-} from '@application/project-versioning/dto/ProjectVersioningDTO'
-import type { VersionContentGateway } from '@application/project-versioning/ports/VersionContentGateway'
-import type {
-  VersionClearMarker,
-  VersionHistoryGateway,
-  VersionHistoryProjection
-} from '@application/project-versioning/ports/VersionHistoryGateway'
-import type {
-  VersionOperationRecord,
-  VersionOperationRecordGateway,
-  VersionPreparedRecord
-} from '@application/project-versioning/ports/VersionOperationRecordGateway'
+import { ManageProjectVersioning } from '@main/project-versioning/ManageProjectVersioning'
+import type { CommitVersionOperation, VersionCommit } from '@main/project-versioning/types'
 import type {
   VersionBaselineFact,
+  VersionClearMarker,
   VersionCommitExecution,
+  VersionContentGateway,
+  VersionHistoryGateway,
+  VersionHistoryProjection,
+  VersionOperationRecord,
+  VersionOperationRecordGateway,
+  VersionPreparedRecord,
   VersionRollbackExecution,
   VersionTransactionGateway,
   VersionTransactionView
-} from '@application/project-versioning/ports/VersionTransactionGateway'
-import type { VersionCommitVO } from '@application/project-versioning/vo/ProjectVersioningVO'
+} from '@main/project-versioning/contracts'
+import type { VersionSaveMode } from '@shared/project-versioning'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import { ProjectVersioningErrorCodes } from '@domain/project-versioning/errors/ProjectVersioningErrorCodes'
+import { ProjectVersioningErrorCodes } from '@common/errors/ProjectVersioningErrorCodes'
 
 const projectId = 'project-1'
 
@@ -296,7 +288,7 @@ function key(project: string, operationId: string): string {
 }
 
 function createService(): {
-  service: ProjectVersioningApplicationService
+  service: ManageProjectVersioning
   ports: MemoryVersionPorts
 } {
   const ports = new MemoryVersionPorts()
@@ -313,7 +305,7 @@ function createService(): {
 
 async function withBaseline(
   ports: MemoryVersionPorts,
-  service: ProjectVersioningApplicationService
+  service: ManageProjectVersioning
 ): Promise<void> {
   await service.initializeBaseline({ projectId, initialPaths: ['story/a.txt'] })
   if (!ports.baseline) throw new Error('baseline was not stored')
@@ -325,7 +317,7 @@ function commitRequest(
   bytes: readonly number[],
   title: string,
   saveMode: VersionSaveMode
-): CommitVersionOperationDTO {
+): CommitVersionOperation {
   return {
     projectId,
     operationId,
@@ -348,11 +340,11 @@ function commitRequest(
 }
 
 async function commitNew(
-  service: ProjectVersioningApplicationService,
+  service: ManageProjectVersioning,
   bytes: readonly number[],
   title: string,
   saveMode: VersionSaveMode = 'system'
-): Promise<{ operationId: string; result: VersionCommitVO }> {
+): Promise<{ operationId: string; result: VersionCommit }> {
   const prepared = await service.prepareOperation({
     projectId,
     sourceModule: 'scene-canvas',
@@ -469,7 +461,7 @@ describe('版本应用编排', () => {
       changePaths: ['story/a.txt'],
       watchedPaths: []
     })
-    const request: CommitVersionOperationDTO = {
+    const request: CommitVersionOperation = {
       projectId,
       operationId: prepared.operationId,
       baselineRef: prepared.baselineRef,

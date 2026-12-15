@@ -1,5 +1,5 @@
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import { FailureReasons } from '@common/errors/FailureReasons'
+import { FailureReasons } from '@shared/failureReasons'
 
 import {
   cardIconProps,

@@ -6,15 +6,15 @@ import { homeWorkspaceFailure } from '../../feedback/homeResult'
 import { PROJECT_WORKSPACE_NOT_READY_CODE } from '../../feedback/workbenchFeedback'
 import { projectListQueryKey } from '../../pages/projects/useProjectsList'
 import { useNavigationStore } from '../../stores/navigation.store'
-import type { ProjectOperationVO } from '@application/projects/vo/ProjectVO'
-import type { ProjectClient } from '@interfaces/client/ProjectClient'
+import type { ProjectOperationOutcome } from '@shared/projects'
+import type { ProjectClient } from '@client/ProjectClient'
 
 export type ImportViewState =
   'idle' | 'selecting' | 'inspecting' | 'importing' | 'success' | 'failure'
 
 export interface ProjectImportFlow {
   state: ImportViewState
-  result: Extract<ProjectOperationVO, { status: 'completed' }> | null
+  result: Extract<ProjectOperationOutcome, { status: 'completed' }> | null
   error: FailureState | null
   importProject: () => Promise<void>
   dismiss: () => void
@@ -24,7 +24,7 @@ export interface ProjectImportFlow {
 export function useProjectImport(client: ProjectClient): ProjectImportFlow {
   const queryClient = useQueryClient()
   const [state, setState] = useState<ImportViewState>('idle')
-  const [result, setResult] = useState<Extract<ProjectOperationVO, { status: 'completed' }> | null>(
+  const [result, setResult] = useState<Extract<ProjectOperationOutcome, { status: 'completed' }> | null>(
     null
   )
   const [error, setError] = useState<FailureState | null>(null)

@@ -1,0 +1,115 @@
+import type { ClientOptions as AnthropicClientOptions } from '@anthropic-ai/sdk'
+import type { ClientOptions as OpenAIClientOptions } from 'openai'
+
+import { AppException } from '@common/errors/AppException'
+import { ConnectionErrorCodes } from '@shared/connections'
+import type {
+  ConnectionAccess,
+  ConnectionExtension
+} from '@main/connections/ConnectionSettings'
+
+const allowedProviderOptionKeys = {
+  'openai-compatible': [
+    'defaultHeaders',
+    'defaultQuery',
+    'fetchOptions'
+  ] as const satisfies readonly (keyof OpenAIClientOptions)[],
+  anthropic: [
+    'defaultHeaders',
+    'defaultQuery',
+    'fetchOptions'
+  ] as const satisfies readonly (keyof AnthropicClientOptions)[]
+}
+
+const rejectedProviderOptionKeys = [
+  'logLevel',
+  'timeout',
+  'maxRetries',
+  'apiKey',
+  'authToken',
+  'baseURL',
+  'fetch',
+  'dangerouslyAllowBrowser',
+  'logger'
+] as const satisfies readonly (keyof OpenAIClientOptions | keyof AnthropicClientOptions)[]
+
+const knownRejectedKey: Record<string, true> = {}
+for (const key of rejectedProviderOptionKeys) knownRejectedKey[key] = true
+
+type AllowedProviderOptionKey =
+  | (typeof allowedProviderOptionKeys)['openai-compatible'][number]
+  | (typeof allowedProviderOptionKeys.anthropic)[number]
+
+export function validateProviderOptions(
+  providerId: ConnectionAccess['providerId'],
+  extension: ConnectionExtension
+): void {
+  const allowedKeySet: Record<string, true> = {}
+  for (const key of allowedProviderOptionKeys[providerId]) allowedKeySet[key] = true
+  for (const key of Object.keys(extension)) {
+    if (!allowedKeySet[key]) throw rejectedKey(key, knownRejectedKey[key] === true)
+    validateAllowedValue(key as AllowedProviderOptionKey, extension[key])
+  }
+}
+
+function validateAllowedValue(key: AllowedProviderOptionKey, value: unknown): void {
+  if (key === 'defaultHeaders' || key === 'defaultQuery') {
+    requireStringRecord(value, key)
+    return
+  }
+  if (key === 'fetchOptions') {
+    if (!isPlainObject(value)) throw invalidValue(key)
+    rejectNonJson(value, key)
+  }
+}
+
+function requireStringRecord(value: unknown, key: string): void {
+  if (!isPlainObject(value)) throw invalidValue(key)
+  for (const [entryKey, entryValue] of Object.entries(value)) {
+    if (entryKey.trim() === '' || typeof entryValue !== 'string') throw invalidValue(key)
+  }
+}
+
+function rejectNonJson(value: unknown, key: string, seen = new Set<unknown>()): void {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw invalidValue(key)
+    return
+  }
+  if (typeof value !== 'object') throw invalidValue(key)
+  if (seen.has(value)) throw invalidValue(key)
+  seen.add(value)
+  if (Array.isArray(value)) {
+    for (const item of value) rejectNonJson(item, key, seen)
+    return
+  }
+  if (!isPlainObject(value)) throw invalidValue(key)
+  for (const entryKey of Object.keys(value)) {
+    if (entryKey === '__proto__' || entryKey === 'constructor' || entryKey === 'prototype')
+      throw rejectedKey(entryKey)
+    if (entryKey === 'dispatcher') throw rejectedKey(entryKey)
+    rejectNonJson(value[entryKey], key, seen)
+  }
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const prototype = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
+}
+
+function rejectedKey(key: string, knownIneffective = false): AppException {
+  return new AppException({
+    code: ConnectionErrorCodes.invalidConnectionConfig,
+    msg: knownIneffective
+      ? `扩展 JSON 的键 ${key} 由应用控制或不会按填写值生效`
+      : `扩展 JSON 的键 ${key} 不能用于当前供应商`
+  })
+}
+
+function invalidValue(key: string): AppException {
+  return new AppException({
+    code: ConnectionErrorCodes.invalidConnectionConfig,
+    msg: `扩展 JSON 的键 ${key} 格式不正确`
+  })
+}

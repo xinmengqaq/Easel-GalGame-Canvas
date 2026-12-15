@@ -1,18 +1,18 @@
 import { expect, it } from 'vitest'
 
+import { toHistorySummary } from '@main/scenes/generation/query/renderHistory'
 import {
   recentProgress,
-  toHistorySummary,
   toRenderProgressEvent,
-  toRenderStatusVO
-} from '@application/scene-generation/mapping/SceneGenerationRenderProjection'
-import { toStatusVO } from '@application/scene-generation/mapping/SceneGenerationViewMapper'
-import { phaseOf } from '@application/scene-generation/mapping/SceneGenerationStateProjection'
-import { parseSceneGenerationStatusResult } from '@interfaces/scene-generation/contracts/SceneGenerationResponseSchema'
+  toRenderStatus
+} from '@main/scenes/generation/query/renderProjection'
+import { toCheckpoint, toOperation, toStatus } from '@main/scenes/generation/query/viewMapping'
+import { phaseOf } from '@main/scenes/generation/query/stateProjection'
+import { parseSceneGenerationStatusResult } from '@client/SceneGenerationResponseSchema'
 import {
   retrySceneGenerationRepairSchema,
   startSceneGenerationSchema
-} from '@interfaces/scene-generation/ipc/SceneGenerationRequestSchema'
+} from '@main/scenes/generation/ipc/SceneGenerationRequestSchema'
 import {
   generationPhaseOf,
   mergeRenderStatus,
@@ -21,35 +21,41 @@ import {
   type GenerationPhase
 } from '@presentation/pages/workbench/drawer/generation/generationPresentation'
 
-import type { SceneCanvasArrangementVO } from '@application/scene-canvas/vo/SceneCanvasArrangementVO'
+import type { SceneCanvasArrangementView } from '@shared/scene-canvas'
 import type {
-  ResumeSceneGenerationDTO,
-  SceneGenerationInputsDTO,
-  StartSceneGenerationDTO
-} from '@application/scene-generation/dto/SceneGenerationDTO'
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
+  ResumeSceneGeneration,
+  SceneGenerationInputs,
+  StartSceneGeneration
+} from '@shared/sceneGenerationRequest'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
 import type {
-  SceneGenerationRenderProgressEventVO,
+  SceneGenerationRenderProgressEvent,
   SceneGenerationRenderStage
-} from '@application/scene-generation/vo/SceneGenerationRenderVO'
-import type { SceneGenerationStateVO } from '@application/scene-generation/vo/SceneGenerationVO'
+} from '@shared/sceneGenerationRender'
+import type {
+  SceneGenerationCheckpointView,
+  SceneGenerationState
+} from '@shared/sceneGenerationView'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import { ProjectErrorCodes } from '@domain/projects/errors/ProjectErrorCodes'
-import { SceneCanvasErrorCodes } from '@common/errors/SceneCanvasErrorCodes'
-import { PreviewSceneGenerationCandidate } from '@application/scene-generation/services/impl/PreviewSceneGenerationCandidate'
-import { ControlSceneGeneration } from '@application/scene-generation/services/impl/ControlSceneGeneration'
-import { LaunchSceneGeneration } from '@application/scene-generation/services/impl/LaunchSceneGeneration'
-import { QuerySceneGenerationRender } from '@application/scene-generation/services/impl/QuerySceneGenerationRender'
-import type { SceneGenerationRenderDependencies } from '@application/scene-generation/services/impl/SceneGenerationRenderDependencies'
+import { ProjectErrorCodes } from '@shared/projects'
+import { SceneCanvasErrorCodes } from '@shared/sceneCanvasErrorCodes'
+import { PreviewSceneGenerationCandidate } from '@main/scenes/generation/interaction/candidatePreview'
+import { ControlSceneGeneration } from '@main/scenes/generation/interaction/control'
+import { LaunchSceneGeneration } from '@main/scenes/generation/start/launch'
+import {
+  QuerySceneGenerationRender,
+  type SceneGenerationRenderDependencies
+} from '@main/scenes/generation/query/render'
 import {
   createSceneGenerationFixture,
   generationRequest,
+  waitForInteraction,
   waitingInteraction,
   type SceneGenerationTestFixture
 } from './sceneGenerationFixture'
 
-const arrangement: SceneCanvasArrangementVO = {
+const arrangement: SceneCanvasArrangementView = {
   projectId: 'project-1',
   sceneId: 'scene-1',
   canvasId: 'canvas-1',
@@ -257,6 +263,304 @@ it('成功启动绑定素材正文和编排版本，并固定候选审阅', asyn
   ).rejects.toMatchObject({ code: 4103 })
 })
 
+it('渲染状态查询只读检查点，不写入也不触发续跑', async () => {
+  const f = createSceneGenerationFixture()
+  waitForInteraction(f)
+  const started = await f.service.generateScene(generationRequest)
+  await f.runNext()
+  const executionsBefore = structuredClone([...f.executions.values()])
+  const callsBefore = {
+    createExecution: f.workflow.createExecution.mock.calls.length,
+    writeExecution: f.workflow.writeExecution.mock.calls.length,
+    executeGeneration: f.workflow.executeGeneration.mock.calls.length,
+    readCheckpoint: f.workflow.readCheckpoint.mock.calls.length
+  }
+  const activeBefore = f.coordinator.activeExecutions.size
+
+  const status = await new QuerySceneGenerationRender(
+    f.deps,
+    f.coordinator
+  ).getSceneGenerationRenderStatus({
+    projectId: generationRequest.projectId,
+    sceneId: generationRequest.sceneId,
+    operationId: started.operationId
+  })
+
+  expect(status.state).toBe('waiting')
+  expect(status.interaction).toMatchObject({ kind: 'review' })
+  expect(f.workflow.readCheckpoint).toHaveBeenCalledTimes(callsBefore.readCheckpoint + 1)
+  expect(f.workflow.createExecution).toHaveBeenCalledTimes(callsBefore.createExecution)
+  expect(f.workflow.writeExecution).toHaveBeenCalledTimes(callsBefore.writeExecution)
+  expect(f.workflow.executeGeneration).toHaveBeenCalledTimes(callsBefore.executeGeneration)
+  expect(f.workflow.resumeGeneration).not.toHaveBeenCalled()
+  expect(f.workflow.continueInteraction).not.toHaveBeenCalled()
+  expect(f.workflow.forkGeneration).not.toHaveBeenCalled()
+  expect(f.jobs).toHaveLength(0)
+  expect(f.coordinator.activeExecutions.size).toBe(activeBefore)
+  expect([...f.executions.values()]).toEqual(executionsBefore)
+})
+
+it('状态查询只读检查点，不写入也不触发续跑', async () => {
+  const f = createSceneGenerationFixture()
+  f.input.readInputs.mockResolvedValue(await materialInputs('saved-version'))
+  honorPauseAtReady(f)
+  const started = await launchFor(f, async () => {}, 'saved-version').startSceneGeneration(
+    startRequest()
+  )
+  await new ControlSceneGeneration(f.deps, f.coordinator, f.generation).pauseSceneGeneration({
+    projectId: 'project-1',
+    sceneId: 'scene-1',
+    operationId: started.operationId
+  })
+  await f.runNext()
+  const execution = f.executions.get(started.operationId)!
+  expect(execution.checkpointId).toBeTruthy()
+  const executionsBefore = structuredClone([...f.executions.values()])
+  const jobsBefore = f.jobs.length
+  const activeBefore = f.coordinator.activeExecutions.size
+  const callsBefore = {
+    createExecution: f.workflow.createExecution.mock.calls.length,
+    writeExecution: f.workflow.writeExecution.mock.calls.length,
+    executeGeneration: f.workflow.executeGeneration.mock.calls.length,
+    readCheckpoint: f.workflow.readCheckpoint.mock.calls.length,
+    createWorkspace: f.artifacts.createWorkspace.mock.calls.length
+  }
+
+  const status = await f.service.getSceneGenerationStatus({
+    projectId: execution.projectId,
+    sceneId: execution.sceneId,
+    operationId: execution.operationId
+  })
+
+  expect(status.state).toBe('interrupted')
+  expect(status.canResume).toBe(true)
+  expect(f.workflow.readCheckpoint).toHaveBeenCalledTimes(callsBefore.readCheckpoint + 1)
+  expect(f.workflow.createExecution).toHaveBeenCalledTimes(callsBefore.createExecution)
+  expect(f.workflow.writeExecution).toHaveBeenCalledTimes(callsBefore.writeExecution)
+  expect(f.workflow.executeGeneration).toHaveBeenCalledTimes(callsBefore.executeGeneration)
+  expect(f.workflow.resumeGeneration).not.toHaveBeenCalled()
+  expect(f.workflow.continueInteraction).not.toHaveBeenCalled()
+  expect(f.workflow.forkGeneration).not.toHaveBeenCalled()
+  expect(f.artifacts.createWorkspace).toHaveBeenCalledTimes(callsBefore.createWorkspace)
+  expect(f.jobs).toHaveLength(jobsBefore)
+  expect(f.coordinator.activeExecutions.size).toBe(activeBefore)
+  expect([...f.executions.values()]).toEqual(executionsBefore)
+})
+
+it('状态查询不可续跑时按当前事实给出原因，不借用其它分支文案', async () => {
+  const f = createSceneGenerationFixture()
+  const paused = projectionExecution({
+    state: 'interrupted',
+    interruptReason: 'paused',
+    checkpointId: 'checkpoint-1',
+    sequence: 2
+  })
+  f.executions.set(paused.operationId, paused)
+  const scope = {
+    projectId: paused.projectId,
+    sceneId: paused.sceneId,
+    operationId: paused.operationId
+  }
+  f.workflow.readCheckpoint.mockResolvedValueOnce({
+    execution: paused,
+    candidateSnapshotId: paused.candidateSnapshotId,
+    view: {
+      projectId: paused.projectId,
+      sceneId: paused.sceneId,
+      operationId: paused.operationId,
+      threadId: paused.threadId,
+      branchId: paused.branchId,
+      checkpointId: 'checkpoint-1',
+      phase: 'waiting',
+      summary: '检查点',
+      decisions: [],
+      differences: [],
+      canView: true,
+      canContinue: false,
+      canFork: true,
+      reason: '候选快照缺失'
+    }
+  })
+
+  const blocked = await f.service.getSceneGenerationStatus(scope)
+  expect(blocked).toMatchObject({ canResume: false, resumeReason: '候选快照缺失' })
+  expect(f.workflow.readCheckpoint).toHaveBeenCalledTimes(1)
+
+  f.workflow.capabilities.mockReturnValue({
+    resume: false,
+    pause: true,
+    continueInteraction: true,
+    fork: true
+  })
+  const disabled = await f.service.getSceneGenerationStatus(scope)
+  expect(disabled).toMatchObject({ canResume: false, resumeReason: '当前构建尚未启用继续执行' })
+  expect(f.workflow.readCheckpoint).toHaveBeenCalledTimes(1)
+
+  f.executions.set(paused.operationId, {
+    ...paused,
+    state: 'failed',
+    interruptReason: undefined,
+    failure: { code: ErrorCodes.operationConflict, message: '模型连接中断，本次生成未完成。' }
+  })
+  const terminal = await f.service.getSceneGenerationStatus(scope)
+  expect(terminal).toMatchObject({
+    canResume: false,
+    resumeReason: '操作已结束，候选仅供查看，不能继续或接受旧交互'
+  })
+  expect(f.workflow.readCheckpoint).toHaveBeenCalledTimes(1)
+})
+
+it('身份投影只保留五个字段，额外内部字段与执行记录互不污染', () => {
+  const execution = projectionExecution()
+  const withInternal = {
+    ...execution,
+    projectRoot: 'D:/secret/project',
+    internalNote: 'D:/secret/note'
+  }
+  const operation = toOperation(withInternal)
+  expect(operation).toEqual({
+    projectId: 'project-1',
+    sceneId: 'scene-1',
+    operationId: 'operation-1',
+    threadId: 'thread-1',
+    branchId: 'branch-1'
+  })
+  expect(operation).not.toBe(withInternal)
+  expect(JSON.stringify(operation)).not.toContain('D:/secret')
+  operation.projectId = 'mutated'
+  expect(withInternal.projectId).toBe('project-1')
+})
+
+it('状态与检查点投影使用显式白名单，嵌套副本与原记录双向隔离', () => {
+  const interaction = {
+    interactionId: 'interaction-1',
+    checkpointId: 'checkpoint-1',
+    kind: 'decision' as const,
+    message: '请确认开场',
+    options: [],
+    questions: [
+      {
+        questionId: 'q1',
+        prompt: '开场停在哪里？',
+        options: [{ id: 'q1o1', label: '门外', description: '保留悬念' }]
+      }
+    ],
+    allowedReplies: ['answers' as const]
+  }
+  const execution = projectionExecution({
+    state: 'waiting',
+    checkpointId: 'checkpoint-1',
+    candidateSnapshotId: 'snapshot-1',
+    interaction,
+    failure: {
+      code: ErrorCodes.operationConflict,
+      message: '模型连接中断，本次生成未完成。',
+      reason: 'modelFailure',
+      failureClass: 'modelTransient',
+      nextActions: ['retryOperation', 'viewCandidate'],
+      diagnosticRef: '0123456789ab'
+    }
+  })
+  const withInternal = {
+    ...execution,
+    source: { ...execution.source, projectRoot: 'D:/secret/project' },
+    internalNote: 'D:/secret/note'
+  }
+  const status = toStatus(withInternal, false)
+  expect(status).not.toBe(withInternal)
+  expect(JSON.stringify(status)).not.toContain('D:/secret')
+  for (const key of [
+    'source',
+    'fingerprint',
+    'inputSnapshot',
+    'policy',
+    'baseline',
+    'replies',
+    'internalNote'
+  ]) {
+    expect(status).not.toHaveProperty(key)
+  }
+  expect(status.interaction?.questions?.[0]?.options[0]?.label).toBe('门外')
+  Object.assign(status.interaction!.questions![0]!.options[0]!, { label: '被投影污染' })
+  expect(interaction.questions[0].options[0].label).toBe('门外')
+  const projectedActions = status.failure?.nextActions as unknown as string[]
+  projectedActions.push('discard')
+  expect(execution.failure?.nextActions).toEqual(['retryOperation', 'viewCandidate'])
+  interaction.questions[0].options[0].label = '源记录修改'
+  expect(status.interaction?.questions?.[0]?.options[0]?.label).toBe('被投影污染')
+
+  const view: SceneGenerationCheckpointView = {
+    projectId: 'project-1',
+    sceneId: 'scene-1',
+    operationId: 'operation-1',
+    threadId: 'thread-1',
+    branchId: 'branch-1',
+    checkpointId: 'checkpoint-1',
+    phase: 'waiting',
+    summary: '检查点',
+    decisions: [{ interactionId: 'interaction-1', reply: { kind: 'accept' } }],
+    differences: [{ filePath: 'scenes/scene-1/start.txt' }],
+    canView: true,
+    canContinue: true,
+    canFork: true
+  }
+  const checkpointView = {
+    ...view,
+    internalPath: 'D:/secret/checkpoint',
+    execution: { projectRoot: 'D:/secret' }
+  }
+  const projected = toCheckpoint(checkpointView)
+  expect(projected).not.toBe(checkpointView)
+  expect(JSON.stringify(projected)).not.toContain('D:/secret')
+  expect(projected).not.toHaveProperty('internalPath')
+  expect(projected).not.toHaveProperty('execution')
+  expect(projected).not.toHaveProperty('canReply')
+  Object.assign(projected.decisions[0]!, { interactionId: 'mutated' })
+  expect(view.decisions[0]!.interactionId).toBe('interaction-1')
+  view.differences[0]!.filePath = '源记录修改'
+  expect(projected.differences[0]!.filePath).toBe('scenes/scene-1/start.txt')
+})
+
+it('渲染投影不共享执行记录的可变嵌套，额外字段不泄露', () => {
+  const execution = projectionExecution({
+    state: 'failed',
+    interaction: {
+      interactionId: 'interaction-1',
+      checkpointId: 'checkpoint-1',
+      kind: 'review',
+      message: '是否接受这个候选？',
+      options: [],
+      allowedReplies: ['accept', 'revise', 'discard'],
+      candidateSnapshotId: 'snapshot-1'
+    },
+    mode: 'repair',
+    repairSource: {
+      operationId: 'source-operation',
+      threadId: 'source-thread',
+      branchId: 'source-branch',
+      checkpointId: 'source-checkpoint',
+      candidateSnapshotId: 'previous-candidate'
+    },
+    failure: { code: ErrorCodes.operationConflict, message: '模型连接中断，本次生成未完成。' }
+  })
+  const withInternal = { ...execution, internalNote: 'D:/secret/note' }
+  const rendered = toRenderStatus(withInternal)
+  expect(rendered).not.toBe(withInternal)
+  expect(rendered).not.toHaveProperty('internalNote')
+  expect(JSON.stringify(rendered)).not.toContain('D:/secret')
+  expect(rendered.repairSource).toEqual(execution.repairSource)
+  expect(rendered.repairSource).not.toBe(execution.repairSource)
+  Object.assign(rendered.repairSource!, { checkpointId: 'mutated' })
+  expect(execution.repairSource?.checkpointId).toBe('source-checkpoint')
+  const replies = rendered.interaction!.allowedReplies as unknown as string[]
+  replies.push('discard')
+  expect(execution.interaction?.allowedReplies).toEqual(['accept', 'revise', 'discard'])
+  Object.assign(execution.repairSource!, { checkpointId: '源记录修改' })
+  expect(rendered.repairSource?.checkpointId).toBe('mutated')
+  Object.assign(execution.interaction!.allowedReplies as unknown as string[], { 0: 'discard' })
+  expect(rendered.interaction?.allowedReplies[0]).toBe('accept')
+})
+
 it('已发布但缺少对白上下文的候选不能打开预览，齐备候选仍可授权', async () => {
   const f = createSceneGenerationFixture()
   f.input.readInputs.mockResolvedValue(await materialInputs('saved-version'))
@@ -336,7 +640,7 @@ it('已发布但缺少对白上下文的候选不能打开预览，齐备候选�
 })
 
 it('素材增强诊断只透出安全引用事实，工程路径不进渲染状态', () => {
-  const rendered = toRenderStatusVO(
+  const rendered = toRenderStatus(
     projectionExecution({
       artifactValidation: {
         issues: [
@@ -380,7 +684,7 @@ it('素材增强诊断只透出安全引用事实，工程路径不进渲染状�
     })?.data?.knownIssues
   ).toEqual(rendered.knownIssues)
 
-  const legacy = toRenderStatusVO(
+  const legacy = toRenderStatus(
     projectionExecution({
       artifactValidation: {
         issues: [
@@ -430,7 +734,7 @@ it('暂停后的渲染状态带当前检查点，旧检查点和错绑身份仍�
   })
   expect(paused.checkpointId).toBe(execution.checkpointId)
   expect(paused.checkpointId).toBeTruthy()
-  expect(toRenderStatusVO({ ...execution, checkpointId: undefined }).checkpointId).toBeUndefined()
+  expect(toRenderStatus({ ...execution, checkpointId: undefined }).checkpointId).toBeUndefined()
   const parsed = parseSceneGenerationStatusResult({
     code: 2000,
     msg: '生成状态已读取',
@@ -587,7 +891,7 @@ function honorPauseAtReady(
   })
 }
 
-function startRequest(): StartSceneGenerationDTO {
+function startRequest(): StartSceneGeneration {
   return {
     projectId: 'project-1',
     sceneId: 'scene-1',
@@ -648,7 +952,7 @@ function renderDependencies(
   }
 }
 
-async function materialInputs(arrangementVersion: string): Promise<SceneGenerationInputsDTO> {
+async function materialInputs(arrangementVersion: string): Promise<SceneGenerationInputs> {
   const documentBody = [
     '# 角色与场景',
     '',
@@ -696,14 +1000,14 @@ async function materialInputs(arrangementVersion: string): Promise<SceneGenerati
 type PausedProgressObservation = {
   fixture: SceneGenerationTestFixture
   control: ControlSceneGeneration
-  expectedRequest: ResumeSceneGenerationDTO
+  expectedRequest: ResumeSceneGeneration
   eventText: string
   report: {
     phase: GenerationPhase
     button: '继续生成' | null
     reason: string | null
     canResume: boolean
-    state: SceneGenerationStateVO
+    state: SceneGenerationState
     stage: SceneGenerationRenderStage
     checkpointId: string | undefined
     candidateSnapshotId: string | undefined
@@ -712,7 +1016,7 @@ type PausedProgressObservation = {
     pauseStage: SceneGenerationRenderStage
     eventCanResume: boolean | null
     otherEventsResumable: boolean
-    request: ResumeSceneGenerationDTO | null
+    request: ResumeSceneGeneration | null
   }
 }
 
@@ -739,17 +1043,13 @@ async function observePausedProgress(
     startRequest()
   )
   const render = new QuerySceneGenerationRender(fixture.deps, fixture.coordinator)
-  const control = new ControlSceneGeneration(
-    fixture.deps,
-    fixture.coordinator,
-    fixture.generation
-  )
+  const control = new ControlSceneGeneration(fixture.deps, fixture.coordinator, fixture.generation)
   const scope = {
     projectId: started.projectId,
     sceneId: started.sceneId,
     operationId: started.operationId
   }
-  const events: SceneGenerationRenderProgressEventVO[] = []
+  const events: SceneGenerationRenderProgressEvent[] = []
   let adopted = started
   const stop = render.subscribeSceneGenerationProgress(scope, (event) => {
     events.push(event)
@@ -840,23 +1140,23 @@ it('失败按原因使用固定安全文案，未知原文回退阶段文案', (
     replies: [],
     failure: { code: ErrorCodes.operationConflict, message: '模型连接中断，本次生成未完成。' }
   }
-  expect(toRenderStatusVO(failed).failure).toEqual({
+  expect(toRenderStatus(failed).failure).toEqual({
     code: ErrorCodes.operationConflict,
     message: '模型连接中断，本次生成未完成。',
     unverified: false
   })
-  expect(toRenderStatusVO(failed).updatedAt).toBeUndefined()
-  expect(toRenderStatusVO({ ...failed, updatedAt: '2026-10-31T12:34:56.789Z' }).updatedAt).toBe(
+  expect(toRenderStatus(failed).updatedAt).toBeUndefined()
+  expect(toRenderStatus({ ...failed, updatedAt: '2026-10-31T12:34:56.789Z' }).updatedAt).toBe(
     '2026-10-31T12:34:56.789Z'
   )
   expect(
-    toRenderStatusVO({
+    toRenderStatus({
       ...failed,
       failure: { ...failed.failure, message: '' }
     }).failure?.message
   ).toBe('本次生成未完成')
   expect(
-    toRenderStatusVO({
+    toRenderStatus({
       ...failed,
       failure: {
         code: ErrorCodes.operationConflict,
@@ -873,7 +1173,7 @@ it('失败按原因使用固定安全文案，未知原文回退阶段文案', (
     candidateSnapshotId: 'candidate-1'
   })
   expect(
-    toRenderStatusVO({
+    toRenderStatus({
       ...failed,
       failure: {
         ...failed.failure,
@@ -881,7 +1181,7 @@ it('失败按原因使用固定安全文案，未知原文回退阶段文案', (
       }
     }).failure?.message
   ).toBe('重复读取没有获得新内容，本次生成已停止')
-  const sensitiveFailure = toRenderStatusVO({
+  const sensitiveFailure = toRenderStatus({
     ...failed,
     failure: {
       ...failed.failure,
@@ -892,7 +1192,7 @@ it('失败按原因使用固定安全文案，未知原文回退阶段文案', (
   expect(JSON.stringify(sensitiveFailure)).not.toContain('secret.txt')
   expect(JSON.stringify(sensitiveFailure)).not.toContain('sk-live')
   expect(
-    toRenderStatusVO({
+    toRenderStatus({
       ...failed,
       failure: {
         ...failed.failure,
@@ -914,7 +1214,7 @@ it('失败按原因使用固定安全文案，未知原文回退阶段文案', (
     correctionsExhausted: '自动修正次数已用尽，请审阅候选后手动修改'
   } as const
   for (const [reason, message] of Object.entries(expectedMessages)) {
-    const failure = toRenderStatusVO({
+    const failure = toRenderStatus({
       ...failed,
       failure: {
         ...failed.failure,
@@ -979,7 +1279,7 @@ it('commitUnknown 与 writeUnknown 标记待核对，5102 本身不改变核对�
     }
   }
   expect(
-    toRenderStatusVO({
+    toRenderStatus({
       ...failed,
       state: 'interrupted',
       interruptReason: 'commitUnknown'
@@ -992,7 +1292,7 @@ it('commitUnknown 与 writeUnknown 标记待核对，5102 本身不改变核对�
     unverified: true
   })
   expect(
-    toRenderStatusVO({
+    toRenderStatus({
       ...failed,
       state: 'interrupted',
       interruptReason: 'writeUnknown'
@@ -1005,7 +1305,7 @@ it('commitUnknown 与 writeUnknown 标记待核对，5102 本身不改变核对�
     unverified: true
   })
   expect(
-    toRenderStatusVO({
+    toRenderStatus({
       ...failed,
       state: 'interrupted',
       interruptReason: 'candidateConflict'
@@ -1018,7 +1318,7 @@ it('commitUnknown 与 writeUnknown 标记待核对，5102 本身不改变核对�
     unverified: false
   })
   expect(
-    toRenderStatusVO({
+    toRenderStatus({
       ...failed,
       failure: { code: ErrorCodes.communicationFailed, message: '提交结果待核对' }
     }).failure
@@ -1027,7 +1327,7 @@ it('commitUnknown 与 writeUnknown 标记待核对，5102 本身不改变核对�
     message: '提交结果待核对',
     unverified: false
   })
-  expect(toRenderStatusVO({ ...failed, failure: undefined }).failure).toBeUndefined()
+  expect(toRenderStatus({ ...failed, failure: undefined }).failure).toBeUndefined()
 })
 
 it('旧记录没有 live 时仍可渲染，进行中记录投影活动', () => {
@@ -1065,11 +1365,11 @@ it('旧记录没有 live 时仍可渲染，进行中记录投影活动', () => {
     budget: { correctionsUsed: 0, modelCallsUsed: 2, toolCallsUsed: 3, activeElapsedMs: 0 },
     replies: []
   }
-  const legacy = toRenderStatusVO(running)
+  const legacy = toRenderStatus(running)
   expect(legacy.activity).toBeUndefined()
   expect(legacy.usage.modelCalls).toBe(2)
   expect(legacy.usage.toolCalls).toBe(3)
-  const live = toRenderStatusVO({
+  const live = toRenderStatus({
     ...running,
     live: {
       activity: 'tool',
@@ -1084,7 +1384,7 @@ it('旧记录没有 live 时仍可渲染，进行中记录投影活动', () => {
     lastToolName: 'readTextRange',
     noNewInformationStreak: 1
   })
-  const unknownTool = toRenderStatusVO({
+  const unknownTool = toRenderStatus({
     ...running,
     live: {
       activity: 'tool',
@@ -1099,7 +1399,7 @@ it('旧记录没有 live 时仍可渲染，进行中记录投影活动', () => {
     noNewInformationStreak: 1
   })
   expect(
-    toRenderStatusVO({
+    toRenderStatus({
       ...running,
       state: 'failed',
       step: undefined,
@@ -1204,7 +1504,7 @@ it('失败候选投影只读授权、修复正文和来源身份，不带路径�
       previewAuthorization: 'readOnly' as const
     }
   }
-  const rendered = toRenderStatusVO(failed)
+  const rendered = toRenderStatus(failed)
   expect(rendered.previewAvailable).toBe(true)
   expect(rendered.previewAuthorization).toBe('readOnly')
   expect(rendered.mode).toBe('repair')
@@ -1250,7 +1550,7 @@ it('待核对中断可按只读授权查看已有候选，暂停不授予只读�
       previewAuthorization: 'readOnly' as const
     }
   }
-  const rendered = toRenderStatusVO(projectionExecution(facts))
+  const rendered = toRenderStatus(projectionExecution(facts))
   expect(rendered.previewAuthorization).toBe('readOnly')
   expect(rendered.failure).toMatchObject({
     message: '提交结果待核对',
@@ -1259,7 +1559,7 @@ it('待核对中断可按只读授权查看已有候选，暂停不授予只读�
   })
   expect(rendered.failure?.nextActions).toEqual(['retryOperation', 'viewCandidate'])
 
-  const paused = toRenderStatusVO(
+  const paused = toRenderStatus(
     projectionExecution({ ...facts, interruptReason: 'paused', failure: undefined })
   )
   expect(paused.previewAuthorization).toBeUndefined()
@@ -1275,7 +1575,7 @@ it('最近进度只取执行时间线最后 6 条安全文案，旧记录保持�
     stage: 'generating' as const,
     message: 'AI 正在生成候选脚本'
   }))
-  const rendered = toRenderStatusVO(
+  const rendered = toRenderStatus(
     projectionExecution({ state: 'running', step: 'generating', timeline })
   )
   expect(rendered.recentProgress).toHaveLength(6)
@@ -1288,7 +1588,7 @@ it('最近进度只取执行时间线最后 6 条安全文案，旧记录保持�
   })
   expect(JSON.stringify(rendered)).not.toContain('projectRoot')
   expect(JSON.stringify(rendered)).not.toContain('/project')
-  const unsafe = toRenderStatusVO(
+  const unsafe = toRenderStatus(
     projectionExecution({
       timeline: [
         {
@@ -1351,7 +1651,7 @@ it('历史摘要只补执行记录已有的安全失败原因，不补造原因�
 })
 
 it('执行记录的安全分类和动作原样投影', () => {
-  const rendered = toRenderStatusVO(
+  const rendered = toRenderStatus(
     projectionExecution({
       failure: {
         code: ErrorCodes.operationConflict,
@@ -1381,10 +1681,10 @@ it('有安全分类但缺下一步动作时保持缺失，不在投影补造', (
       failureClass: 'outputContract'
     }
   })
-  expect(toRenderStatusVO(execution).failure).toMatchObject({
+  expect(toRenderStatus(execution).failure).toMatchObject({
     failureClass: 'outputContract'
   })
-  expect(toRenderStatusVO(execution).failure).not.toHaveProperty('nextActions')
+  expect(toRenderStatus(execution).failure).not.toHaveProperty('nextActions')
   expect(toHistorySummary(execution, '2026-11-04T12:00:00.000Z')).toMatchObject({
     boundary: 'failed',
     failureReason: 'missingStructuredResult'
@@ -1416,7 +1716,7 @@ it('待核对或候选冲突中断不补历史失败原因', () => {
 })
 
 it('渲染失败只公开安全分类和动作，诊断分类、状态和原因名不进入状态', () => {
-  const rendered = toRenderStatusVO(
+  const rendered = toRenderStatus(
     projectionExecution({
       failure: {
         code: ErrorCodes.operationConflict,
@@ -1446,7 +1746,7 @@ it('渲染失败只公开安全分类和动作，诊断分类、状态和原因�
 
 it('running 态不再输出上一轮审阅交互，waiting 态保留交互', () => {
   expect(
-    toRenderStatusVO(projectionExecution({ state: 'running', interaction: waitingInteraction }))
+    toRenderStatus(projectionExecution({ state: 'running', interaction: waitingInteraction }))
       .interaction
   ).toBeUndefined()
   expect(
@@ -1455,7 +1755,7 @@ it('running 态不再输出上一轮审阅交互，waiting 态保留交互', () 
     ).interaction
   ).toBeUndefined()
 
-  const waiting = toRenderStatusVO(
+  const waiting = toRenderStatus(
     projectionExecution({ state: 'waiting', interaction: waitingInteraction })
   )
   expect(waiting.interaction).toMatchObject({
@@ -1469,17 +1769,17 @@ it('running 态不再输出上一轮审阅交互，waiting 态保留交互', () 
 
 it('状态查询在 running 时不透出上一轮人工交互，waiting 仍可查询到', () => {
   expect(
-    toStatusVO(projectionExecution({ state: 'running', interaction: waitingInteraction }), true)
+    toStatus(projectionExecution({ state: 'running', interaction: waitingInteraction }), true)
       .interaction
   ).toBeUndefined()
   expect(
-    toStatusVO(projectionExecution({ state: 'waiting', interaction: waitingInteraction }), false)
+    toStatus(projectionExecution({ state: 'waiting', interaction: waitingInteraction }), false)
       .interaction
   ).toMatchObject({ interactionId: 'interaction-1', kind: 'review' })
 })
 
 it('输入摘要附带文档、提示词和关系明细，不泄露正文与路径', () => {
-  const rendered = toRenderStatusVO(projectionExecution({ inputSnapshot: detailInputs() }))
+  const rendered = toRenderStatus(projectionExecution({ inputSnapshot: detailInputs() }))
   expect(rendered.inputSummary.details).toEqual({
     documents: ['角色与场景', '世界观'],
     prompts: ['基础生成 · 场景', '卡片提示 · 卡片×2、关系×1'],
@@ -1505,7 +1805,7 @@ it('输入摘要明细最多 12 条，超出显示等 N 项', () => {
     topics: [],
     usage: { targetIds: [] }
   }))
-  const overflow = toRenderStatusVO(
+  const overflow = toRenderStatus(
     projectionExecution({
       inputSnapshot: { ...emptyInputs(), documents }
     })
@@ -1514,7 +1814,7 @@ it('输入摘要明细最多 12 条，超出显示等 N 项', () => {
   expect(overflow?.documents?.[0]).toBe('文档 1')
   expect(overflow?.documents?.[11]).toBe('等 4 项')
 
-  const exact = toRenderStatusVO(
+  const exact = toRenderStatus(
     projectionExecution({
       inputSnapshot: { ...emptyInputs(), documents: documents.slice(0, 12) }
     })
@@ -1524,11 +1824,11 @@ it('输入摘要明细最多 12 条，超出显示等 N 项', () => {
 })
 
 it('没有快照明细时不输出 details', () => {
-  expect(toRenderStatusVO(projectionExecution()).inputSummary.details).toBeUndefined()
+  expect(toRenderStatus(projectionExecution()).inputSummary.details).toBeUndefined()
 })
 
 it('提示词没有标题时回退为未命名提示词，重复名称编号且不展示正文', () => {
-  const prompt = (id: string, title: string): SceneGenerationInputsDTO['prompts'][number] => ({
+  const prompt = (id: string, title: string): SceneGenerationInputs['prompts'][number] => ({
     id,
     title,
     body: '提示词正文不应进入输入摘要',
@@ -1536,7 +1836,7 @@ it('提示词没有标题时回退为未命名提示词，重复名称编号且�
     references: [],
     usage: { targetIds: [] }
   })
-  const rendered = toRenderStatusVO(
+  const rendered = toRenderStatus(
     projectionExecution({
       inputSnapshot: {
         ...emptyInputs(),
@@ -1552,7 +1852,7 @@ it('提示词没有标题时回退为未命名提示词，重复名称编号且�
   expect(serialized).not.toContain('prompt-uuid')
   expect(serialized).not.toContain('正文')
 
-  const single = toRenderStatusVO(
+  const single = toRenderStatus(
     projectionExecution({
       inputSnapshot: { ...emptyInputs(), prompts: [prompt('prompt-uuid-3', 'prompt-uuid-3')] }
     })
@@ -1564,8 +1864,8 @@ it('同名关系按数据顺序编号并保留记录说明，唯一名称不编�
   const relation = (
     relationId: string,
     specificName: string,
-    record: SceneGenerationInputsDTO['relations'][number]['record']
-  ): SceneGenerationInputsDTO['relations'][number] => ({
+    record: SceneGenerationInputs['relations'][number]['record']
+  ): SceneGenerationInputs['relations'][number] => ({
     relationId,
     fromCardId: 'card-a',
     toCardId: 'document-1',
@@ -1573,7 +1873,7 @@ it('同名关系按数据顺序编号并保留记录说明，唯一名称不编�
     specificName,
     record
   })
-  const rendered = toRenderStatusVO(
+  const rendered = toRenderStatus(
     projectionExecution({
       inputSnapshot: {
         ...emptyInputs(),
@@ -1624,7 +1924,7 @@ it('同名关系按数据顺序编号并保留记录说明，唯一名称不编�
 })
 
 it('重复文档标题按数据顺序编号，唯一标题保持原样', () => {
-  const document = (id: string, title: string): SceneGenerationInputsDTO['documents'][number] => ({
+  const document = (id: string, title: string): SceneGenerationInputs['documents'][number] => ({
     id,
     sourceId: `source-${id}`,
     title,
@@ -1633,7 +1933,7 @@ it('重复文档标题按数据顺序编号，唯一标题保持原样', () => {
     topics: [],
     usage: { targetIds: [] }
   })
-  const rendered = toRenderStatusVO(
+  const rendered = toRenderStatus(
     projectionExecution({
       inputSnapshot: {
         ...emptyInputs(),
@@ -1654,7 +1954,7 @@ it('重复文档标题按数据顺序编号，唯一标题保持原样', () => {
 
 it('重名编号后单条明细仍不超过 80 字符', () => {
   const longTitle = 'x'.repeat(60)
-  const prompt = (id: string): SceneGenerationInputsDTO['prompts'][number] => ({
+  const prompt = (id: string): SceneGenerationInputs['prompts'][number] => ({
     id,
     title: longTitle,
     body: '',
@@ -1666,7 +1966,7 @@ it('重名编号后单条明细仍不超过 80 字符', () => {
     usage: { targetIds: [] }
   })
   const details =
-    toRenderStatusVO(
+    toRenderStatus(
       projectionExecution({
         inputSnapshot: { ...emptyInputs(), prompts: [prompt('prompt-1'), prompt('prompt-2')] }
       })
@@ -1676,7 +1976,7 @@ it('重名编号后单条明细仍不超过 80 字符', () => {
   expect(details.every((detail) => detail.length <= 80)).toBe(true)
 })
 
-function emptyInputs(): SceneGenerationInputsDTO {
+function emptyInputs(): SceneGenerationInputs {
   return {
     canvasId: 'canvas-1',
     arrangementVersion: 'saved-version',
@@ -1689,7 +1989,7 @@ function emptyInputs(): SceneGenerationInputsDTO {
   }
 }
 
-function detailInputs(): SceneGenerationInputsDTO {
+function detailInputs(): SceneGenerationInputs {
   return {
     ...emptyInputs(),
     documents: [
@@ -1799,8 +2099,8 @@ it('历史摘要把写前题组呈现为等待确认，而不是已就绪候选'
   const summary = toHistorySummary(execution, '2026-11-21T00:00:00.000Z')
   expect(summary).toMatchObject({ boundary: 'waitingDecision', message: '等待你确认创作问题' })
   expect(summary?.candidateSnapshotId).toBeUndefined()
-  expect(toRenderStatusVO(execution).interaction?.questions).toHaveLength(1)
-  expect(toRenderStatusVO(execution).stageMessage).toBe('等待你确认创作问题')
+  expect(toRenderStatus(execution).interaction?.questions).toHaveLength(1)
+  expect(toRenderStatus(execution).stageMessage).toBe('等待你确认创作问题')
 })
 
 function projectionExecution(

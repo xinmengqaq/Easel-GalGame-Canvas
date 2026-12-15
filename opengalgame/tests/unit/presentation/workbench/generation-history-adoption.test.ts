@@ -1,17 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type {
-  SceneGenerationHistoryPageVO,
-  SceneGenerationHistorySummaryVO,
-  SceneGenerationRenderProgressEventVO,
-  SceneGenerationRenderStatusVO
-} from '@application/scene-generation/vo/SceneGenerationRenderVO'
-import type { AjaxResult } from '@common/contracts/AjaxResult'
+  SceneGenerationHistoryPage,
+  SceneGenerationHistorySummary,
+  SceneGenerationRenderProgressEvent,
+  SceneGenerationRenderStatus
+} from '@shared/sceneGenerationRender'
+import type { AjaxResult } from '@shared/result'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { DesktopBridge } from '@interfaces/client/DesktopBridge'
-import { SceneGenerationClientImpl } from '@interfaces/scene-generation/client/SceneGenerationClientImpl'
-import type { SceneGenerationClient } from '@interfaces/scene-generation/client/SceneGenerationClient'
-import type { ProjectClient } from '@interfaces/client/ProjectClient'
+import type { DesktopBridge } from '@client/DesktopBridge'
+import { SceneGenerationClient } from '@client/SceneGenerationClient'
+import type { ProjectClient } from '@client/ProjectClient'
 import { AppException } from '@common/errors/AppException'
 import { PROJECT_WORKSPACE_NOT_READY_CODE } from '@presentation/feedback/workbenchFeedback'
 import {
@@ -39,15 +38,15 @@ function ok<T>(data: T): AjaxResult<T> {
 }
 
 function historyPage(
-  items: readonly SceneGenerationHistorySummaryVO[],
-  unfinished: readonly SceneGenerationRenderStatusVO[] = []
-): SceneGenerationHistoryPageVO {
+  items: readonly SceneGenerationHistorySummary[],
+  unfinished: readonly SceneGenerationRenderStatus[] = []
+): SceneGenerationHistoryPage {
   return { items, unfinished }
 }
 
 function status(
-  overrides: Partial<SceneGenerationRenderStatusVO> = {}
-): SceneGenerationRenderStatusVO {
+  overrides: Partial<SceneGenerationRenderStatus> = {}
+): SceneGenerationRenderStatus {
   return {
     projectId: 'project-1',
     sceneId: 'scene-1',
@@ -78,7 +77,7 @@ function status(
   }
 }
 
-function failedHistory(): SceneGenerationRenderStatusVO {
+function failedHistory(): SceneGenerationRenderStatus {
   return status({
     candidateSnapshotId: 'candidate-1',
     checkpointId: 'checkpoint-1',
@@ -174,7 +173,7 @@ describe('生成历史投影', () => {
 
   it('历史非空仍合并无检查点未完成操作，不带终态过滤', async () => {
     const latest = failedHistory()
-    const summary: SceneGenerationHistorySummaryVO = {
+    const summary: SceneGenerationHistorySummary = {
       projectId: 'project-1',
       sceneId: 'scene-1',
       operationId: latest.operationId,
@@ -206,9 +205,7 @@ describe('生成历史投影', () => {
         unverified: true
       }
     })
-    const listHistory = vi.fn(async () =>
-      ok(historyPage([summary], [orphan, pendingVerification]))
-    )
+    const listHistory = vi.fn(async () => ok(historyPage([summary], [orphan, pendingVerification])))
     const readStatus = vi.fn(async () => ok(latest))
     const client = {
       listHistory,
@@ -408,7 +405,7 @@ describe('生成历史读取错误与启动前工作区核对', () => {
   })
 
   it('历史存在但状态读取失败时不伪造空态或最近执行', async () => {
-    const summary: SceneGenerationHistorySummaryVO = {
+    const summary: SceneGenerationHistorySummary = {
       projectId: 'project-1',
       sceneId: 'scene-1',
       operationId: 'operation-1',
@@ -470,12 +467,13 @@ describe('生成历史读取错误与启动前工作区核对', () => {
   })
 })
 
-
 describe('进度事件载荷过滤', () => {
   it('只把同一身份的新序号事件交给消费者，事件驱动状态投影可见更新', async () => {
-    let emit: ((event: SceneGenerationRenderProgressEventVO) => void) | undefined
+    let emit: ((event: SceneGenerationRenderProgressEvent) => void) | undefined
     const bridge = {
-      onSceneGenerationProgress: (listener: (event: SceneGenerationRenderProgressEventVO) => void) => {
+      onSceneGenerationProgress: (
+        listener: (event: SceneGenerationRenderProgressEvent) => void
+      ) => {
         emit = listener
         return () => {
           emit = undefined
@@ -483,7 +481,7 @@ describe('进度事件载荷过滤', () => {
       },
       subscribeSceneGenerationProgress: vi.fn(async () => ok(null))
     } as unknown as DesktopBridge
-    const client = new SceneGenerationClientImpl(bridge)
+    const client = new SceneGenerationClient(bridge)
     const scope = {
       projectId: 'project-1',
       sceneId: 'scene-1',
@@ -495,7 +493,7 @@ describe('进度事件载荷过滤', () => {
     const stop = client.subscribeProgress(scope, (event) => seen.push(event.sequence))
     if (!emit) throw new Error('客户端没有注册进度监听')
 
-    const event: SceneGenerationRenderProgressEventVO = {
+    const event: SceneGenerationRenderProgressEvent = {
       ...status({ state: 'running', stage: 'generating', sequence: 6 }),
       message: 'AI 正在生成候选脚本'
     }
@@ -508,7 +506,7 @@ describe('进度事件载荷过滤', () => {
     emit(event)
     expect(seen).toEqual([6])
 
-    const validating: SceneGenerationRenderProgressEventVO = {
+    const validating: SceneGenerationRenderProgressEvent = {
       ...event,
       sequence: 7,
       stage: 'validating',

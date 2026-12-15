@@ -1,28 +1,22 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { ExportSavedSceneDTO } from '@application/scene-export/dto/ExportSavedSceneDTO'
-import type { ChooseSceneExportDirectoryService } from '@application/scene-export/services/ChooseSceneExportDirectory'
-import type { ReadLatestSavedSceneVersionService } from '@application/scene-export/services/ReadLatestSavedSceneVersionUseCase'
-import type { SceneExportApplicationService } from '@application/scene-export/services/SceneExportApplicationService'
-import type { SceneExportDirectoryChoiceVO } from '@application/scene-export/vo/SceneExportDestinationVO'
-import type { SavedSceneVersionVO } from '@application/scene-export/vo/SavedSceneVersionVO'
-import type { SceneExportResultVO } from '@application/scene-export/vo/SceneExportVO'
-import type { OpenDirectoryApplicationService } from '@application/system-path/services/OpenDirectoryApplicationService'
+import type {
+  ExportSavedScene,
+  SceneExportDirectoryChoice,
+  SavedSceneVersion,
+  SceneExportResult
+} from '@shared/scene-export'
+import type { SceneExportApplication } from '@main/scenes/export/application'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { LoggerGateway } from '@common/logging/LoggerGateway'
-import { createBrowserDesktopBridge } from '@bootstrap/browser/BrowserDesktopBridge'
-import { SceneExportErrorCodes } from '@domain/scene-export/errors/SceneExportErrorCodes'
-import { SystemPathErrorCodes } from '@domain/system-path/errors/SystemPathErrorCodes'
-import { IpcErrorMapper } from '@interfaces/ipc/errors/IpcErrorMapper'
-import { IpcExceptionHandler } from '@interfaces/ipc/errors/IpcExceptionHandler'
-import { createDesktopBridge } from '@interfaces/preload/DesktopBridge'
-import { SceneExportClientImpl } from '@interfaces/scene-export/client/SceneExportClientImpl'
-import { SceneExportController } from '@interfaces/scene-export/ipc/SceneExportController'
-import { registerSceneExportIpc } from '@interfaces/scene-export/ipc/registerSceneExportIpc'
-import { SystemPathClientImpl } from '@interfaces/system-path/client/SystemPathClientImpl'
-import { SystemPathController } from '@interfaces/system-path/ipc/SystemPathController'
-import { registerSystemPathIpc } from '@interfaces/system-path/ipc/registerSystemPathIpc'
+import type { LoggerGateway } from '@main/logging/LoggerGateway'
+import { createBrowserDesktopBridge } from '@dev/browser/BrowserDesktopBridge'
+import { SceneExportErrorCodes } from '@main/scenes/export/errors'
+import { IpcExceptionHandler } from '@main/ipc'
+import { createDesktopBridge } from '@preload/DesktopBridge'
+import { SceneExportClient } from '@client/SceneExportClient'
+import { SceneExportHandlers } from '@main/scenes/export/ipc/SceneExportHandlers'
+import { registerSceneExportIpc } from '@main/scenes/export/ipc/registerSceneExportIpc'
 
 const ipc = vi.hoisted(() => ({
   handlers: new Map<string, (event: unknown, input: unknown) => Promise<unknown>>()
@@ -48,7 +42,7 @@ const fixedChannels = [
   'scene-export:choose-directory'
 ]
 
-function request(): ExportSavedSceneDTO {
+function request(): ExportSavedScene {
   return {
     projectId: 'project-1',
     sceneId: 'scene-1',
@@ -57,7 +51,7 @@ function request(): ExportSavedSceneDTO {
   }
 }
 
-function savedVersion(): SavedSceneVersionVO {
+function savedVersion(): SavedSceneVersion {
   return {
     versionReference: { kind: 'preview-save', requestId: 'request-1' },
     revisionDigest: 'a'.repeat(64),
@@ -65,7 +59,7 @@ function savedVersion(): SavedSceneVersionVO {
   }
 }
 
-function unavailable(): SceneExportResultVO {
+function unavailable(): SceneExportResult {
   return {
     status: 'unavailable',
     reason: 'windowsPackagerUnavailable',
@@ -84,46 +78,39 @@ function loggerOf(): { logger: LoggerGateway; logs: string[] } {
   return { logger, logs }
 }
 
+type LatestVersionService = Pick<SceneExportApplication, 'readLatestSavedSceneVersion'>
+type ChooseDirectoryService = Pick<SceneExportApplication, 'chooseSceneExportDirectory'>
+
 function controller(
-  exportSavedScene: SceneExportApplicationService['exportSavedScene'] = vi.fn(
-    async () => unavailable()
-  ),
-  latestSavedSceneVersion: ReadLatestSavedSceneVersionService = {
+  exportSavedScene: SceneExportApplication['exportSavedScene'] = vi.fn(async () => unavailable()),
+  latestSavedSceneVersion: LatestVersionService = {
     readLatestSavedSceneVersion: vi.fn(async () => null)
   },
-  chooseDirectory: ChooseSceneExportDirectoryService = {
+  chooseDirectory: ChooseDirectoryService = {
     chooseSceneExportDirectory: vi.fn(async () => ({ status: 'canceled' as const }))
   }
 ): {
-  controller: SceneExportController
+  controller: SceneExportHandlers
   exportSavedScene: typeof exportSavedScene
-  latestSavedSceneVersion: ReadLatestSavedSceneVersionService
-  chooseDirectory: ChooseSceneExportDirectoryService
+  latestSavedSceneVersion: LatestVersionService
+  chooseDirectory: ChooseDirectoryService
   logs: string[]
 } {
   const { logger, logs } = loggerOf()
-  const service: SceneExportApplicationService = { exportSavedScene }
+  const service: SceneExportApplication = {
+    exportSavedScene,
+    readLatestSavedSceneVersion: latestSavedSceneVersion.readLatestSavedSceneVersion,
+    chooseSceneExportDirectory: chooseDirectory.chooseSceneExportDirectory
+  }
   return {
     logs,
     exportSavedScene,
     latestSavedSceneVersion,
     chooseDirectory,
-    controller: new SceneExportController(
+    controller: new SceneExportHandlers(
       service,
-      latestSavedSceneVersion,
-      chooseDirectory,
-      new IpcExceptionHandler(logger, new IpcErrorMapper())
+      new IpcExceptionHandler(logger)
     )
-  }
-}
-
-function systemPathController(
-  openDirectory: OpenDirectoryApplicationService['openDirectory']
-): { controller: SystemPathController; logs: string[] } {
-  const { logger, logs } = loggerOf()
-  return {
-    logs,
-    controller: new SystemPathController({ openDirectory }, new IpcExceptionHandler(logger, new IpcErrorMapper()))
   }
 }
 
@@ -231,10 +218,7 @@ describe('单场景导出用户接口', () => {
     const saved = request()
 
     await expect(
-      sceneExport.exportSavedScene(
-        { ...saved, destination: { kind: 'workspace' } },
-        access
-      )
+      sceneExport.exportSavedScene({ ...saved, destination: { kind: 'workspace' } }, access)
     ).resolves.toEqual({
       code: ErrorCodes.success,
       msg: '场景导出已返回',
@@ -320,7 +304,7 @@ describe('单场景导出用户接口', () => {
       },
       subscribe: () => () => undefined
     })
-    const client = new SceneExportClientImpl(bridge)
+    const client = new SceneExportClient(bridge)
     const rejected = await client.exportSavedScene(request())
     expect(rejected.code).toBe(ErrorCodes.communicationFailed)
     expect(JSON.stringify(rejected)).not.toContain('secret')
@@ -361,7 +345,7 @@ describe('单场景导出用户接口', () => {
       },
       subscribe: () => () => undefined
     })
-    const client = new SceneExportClientImpl(bridge)
+    const client = new SceneExportClient(bridge)
     await expect(client.exportSavedScene(request())).resolves.toEqual({
       code: ErrorCodes.success,
       msg: '场景导出已返回',
@@ -374,9 +358,9 @@ describe('选择导出目录用户接口', () => {
   const selectionId = '00000000-0000-4000-8000-000000000000'
 
   it('注册固定选择通道，取消返回成功结果且不携带路径', async () => {
-    const chooseSceneExportDirectory = vi.fn(
-      async (): Promise<SceneExportDirectoryChoiceVO> => ({ status: 'canceled' })
-    )
+    const chooseSceneExportDirectory = vi.fn(async (): Promise<SceneExportDirectoryChoice> => ({
+      status: 'canceled'
+    }))
     const { controller: sceneExport } = controller(undefined, undefined, {
       chooseSceneExportDirectory
     })
@@ -409,10 +393,7 @@ describe('选择导出目录用户接口', () => {
       )
     ).resolves.toMatchObject({ code: ErrorCodes.invalidRequest })
     await expect(
-      sceneExport.chooseSceneExportDirectory(
-        { projectId: 'project-1', sceneId: 'scene-1' },
-        denied
-      )
+      sceneExport.chooseSceneExportDirectory({ projectId: 'project-1', sceneId: 'scene-1' }, denied)
     ).resolves.toMatchObject({ code: ErrorCodes.forbidden })
     expect(chooseSceneExportDirectory).toHaveBeenCalledOnce()
     detach()
@@ -420,22 +401,17 @@ describe('选择导出目录用户接口', () => {
   })
 
   it('选中目录只回传 selectionId 与展示路径', async () => {
-    const chooseSceneExportDirectory = vi.fn(
-      async (): Promise<SceneExportDirectoryChoiceVO> => ({
-        status: 'selected',
-        selectionId,
-        directoryPath: 'D:/chosen-parent'
-      })
-    )
+    const chooseSceneExportDirectory = vi.fn(async (): Promise<SceneExportDirectoryChoice> => ({
+      status: 'selected',
+      selectionId,
+      directoryPath: 'D:/chosen-parent'
+    }))
     const { controller: sceneExport } = controller(undefined, undefined, {
       chooseSceneExportDirectory
     })
 
     await expect(
-      sceneExport.chooseSceneExportDirectory(
-        { projectId: 'project-1', sceneId: 'scene-1' },
-        access
-      )
+      sceneExport.chooseSceneExportDirectory({ projectId: 'project-1', sceneId: 'scene-1' }, access)
     ).resolves.toEqual({
       code: ErrorCodes.success,
       msg: '导出位置选择已返回',
@@ -456,7 +432,7 @@ describe('选择导出目录用户接口', () => {
       },
       subscribe: () => () => undefined
     })
-    const client = new SceneExportClientImpl(bridge)
+    const client = new SceneExportClient(bridge)
     await expect(
       client.chooseSceneExportDirectory({ projectId: 'project-1', sceneId: 'scene-1' })
     ).resolves.toEqual({
@@ -473,7 +449,7 @@ describe('选择导出目录用户接口', () => {
       }),
       subscribe: () => () => undefined
     })
-    const rejected = await new SceneExportClientImpl(malformed).chooseSceneExportDirectory({
+    const rejected = await new SceneExportClient(malformed).chooseSceneExportDirectory({
       projectId: 'project-1',
       sceneId: 'scene-1'
     })
@@ -497,9 +473,12 @@ describe('选择导出目录用户接口', () => {
 describe('最新可导出正式保存版本查询用户接口', () => {
   it('注册查询通道并原样返回最近版本，非法输入在调用前拒绝', async () => {
     const readLatestSavedSceneVersion = vi.fn(async () => savedVersion())
-    const { controller: sceneExport } = controller(vi.fn(async () => unavailable()), {
-      readLatestSavedSceneVersion
-    })
+    const { controller: sceneExport } = controller(
+      vi.fn(async () => unavailable()),
+      {
+        readLatestSavedSceneVersion
+      }
+    )
     const detach = registerSceneExportIpc({
       sceneExport,
       getWindow: () => ({}) as never,
@@ -508,7 +487,10 @@ describe('最新可导出正式保存版本查询用户接口', () => {
 
     expect([...ipc.handlers.keys()]).toEqual(fixedChannels)
     await expect(
-      sceneExport.readLatestSavedSceneVersion({ projectId: 'project-1', sceneId: 'scene-1' }, access)
+      sceneExport.readLatestSavedSceneVersion(
+        { projectId: 'project-1', sceneId: 'scene-1' },
+        access
+      )
     ).resolves.toEqual({
       code: ErrorCodes.success,
       msg: '最新可导出正式版本已返回',
@@ -532,7 +514,10 @@ describe('最新可导出正式保存版本查询用户接口', () => {
       sceneExport.readLatestSavedSceneVersion({ projectId: '   ', sceneId: 'scene-1' }, access)
     ).resolves.toMatchObject({ code: ErrorCodes.invalidRequest })
     await expect(
-      sceneExport.readLatestSavedSceneVersion({ projectId: 'project-1', sceneId: 'scene-1' }, denied)
+      sceneExport.readLatestSavedSceneVersion(
+        { projectId: 'project-1', sceneId: 'scene-1' },
+        denied
+      )
     ).resolves.toMatchObject({ code: ErrorCodes.forbidden })
     expect(readLatestSavedSceneVersion).toHaveBeenCalledOnce()
     detach()
@@ -542,7 +527,10 @@ describe('最新可导出正式保存版本查询用户接口', () => {
   it('没有已结算版本时原样返回 null', async () => {
     const { controller: sceneExport, latestSavedSceneVersion } = controller()
     await expect(
-      sceneExport.readLatestSavedSceneVersion({ projectId: 'project-1', sceneId: 'scene-1' }, access)
+      sceneExport.readLatestSavedSceneVersion(
+        { projectId: 'project-1', sceneId: 'scene-1' },
+        access
+      )
     ).resolves.toEqual({
       code: ErrorCodes.success,
       msg: '最新可导出正式版本已返回',
@@ -564,7 +552,7 @@ describe('最新可导出正式保存版本查询用户接口', () => {
       },
       subscribe: () => () => undefined
     })
-    const client = new SceneExportClientImpl(bridge)
+    const client = new SceneExportClient(bridge)
     await expect(
       client.readLatestSavedSceneVersion({ projectId: 'project-1', sceneId: 'scene-1' })
     ).resolves.toEqual({
@@ -585,7 +573,7 @@ describe('最新可导出正式保存版本查询用户接口', () => {
       }),
       subscribe: () => () => undefined
     })
-    const rejected = await new SceneExportClientImpl(malformed).readLatestSavedSceneVersion({
+    const rejected = await new SceneExportClient(malformed).readLatestSavedSceneVersion({
       projectId: 'project-1',
       sceneId: 'scene-1'
     })
@@ -602,102 +590,6 @@ describe('最新可导出正式保存版本查询用户接口', () => {
     ).resolves.toMatchObject({
       code: ErrorCodes.forbidden,
       msg: '当前环境不支持读取场景保存版本'
-    })
-  })
-})
-
-describe('打开本机目录用户接口', () => {
-  it('只注册打开目录通道，并把校验失败原样返回', async () => {
-    const openDirectory = vi.fn(async () => undefined)
-    const { controller: systemPath } = systemPathController(openDirectory)
-    const detach = registerSystemPathIpc({
-      systemPath,
-      getWindow: () => ({}) as never,
-      rendererUrl: 'http://127.0.0.1:5173/'
-    })
-
-    expect([...ipc.handlers.keys()]).toEqual(['system:open-directory'])
-    await expect(
-      systemPath.openDirectory({ path: 'D:/project/exports/scene-1' }, access)
-    ).resolves.toEqual({
-      code: ErrorCodes.success,
-      msg: '目录已交给系统打开',
-      data: null
-    })
-    expect(openDirectory).toHaveBeenCalledWith({ path: 'D:/project/exports/scene-1' })
-
-    await expect(systemPath.openDirectory(null, access)).resolves.toMatchObject({
-      code: ErrorCodes.invalidRequest
-    })
-    await expect(systemPath.openDirectory({}, access)).resolves.toMatchObject({
-      code: ErrorCodes.invalidRequest
-    })
-    await expect(systemPath.openDirectory({ path: '   ' }, access)).resolves.toMatchObject({
-      code: ErrorCodes.invalidRequest
-    })
-    await expect(
-      systemPath.openDirectory({ path: 'D:/project/exports/scene-1', args: ['/c'] }, access)
-    ).resolves.toMatchObject({ code: ErrorCodes.invalidRequest })
-    await expect(
-      systemPath.openDirectory({ path: 'D:/project/exports/scene-1' }, denied)
-    ).resolves.toMatchObject({ code: ErrorCodes.forbidden })
-    expect(openDirectory).toHaveBeenCalledOnce()
-
-    openDirectory.mockRejectedValueOnce(
-      new AppException({
-        code: SystemPathErrorCodes.pathRejected,
-        msg: '只能打开本机已有的目录'
-      })
-    )
-    await expect(
-      systemPath.openDirectory({ path: 'D:/project/exports/missing' }, access)
-    ).resolves.toEqual({
-      code: SystemPathErrorCodes.pathRejected,
-      msg: '只能打开本机已有的目录'
-    })
-    detach()
-    expect(ipc.handlers.size).toBe(0)
-  })
-
-  it('客户端只接受安全结果，浏览器桥固定返回不支持', async () => {
-    const bridge = createDesktopBridge({
-      invoke: async (channel) => {
-        if (channel !== 'system:open-directory')
-          return { code: ErrorCodes.invalidRequest, msg: '错误通道' }
-        return { code: ErrorCodes.success, msg: '目录已交给系统打开', data: null }
-      },
-      subscribe: () => () => undefined
-    })
-    const client = new SystemPathClientImpl(bridge)
-    await expect(
-      client.openDirectory({ path: 'D:/project/exports/scene-1' })
-    ).resolves.toEqual({ code: ErrorCodes.success, msg: '目录已交给系统打开', data: null })
-
-    const malformed = createDesktopBridge({
-      invoke: async () => ({
-        code: ErrorCodes.success,
-        msg: '目录已交给系统打开',
-        data: { path: 'D:/secret' }
-      }),
-      subscribe: () => () => undefined
-    })
-    const rejected = await new SystemPathClientImpl(malformed).openDirectory({
-      path: 'D:/project/exports/scene-1'
-    })
-    expect(rejected.code).toBe(ErrorCodes.communicationFailed)
-    expect(JSON.stringify(rejected)).not.toContain('secret')
-
-    vi.stubGlobal('window', { location: { search: '' } })
-    vi.stubGlobal('document', {
-      createElement: () => ({ setAttribute: () => undefined, hidden: false }),
-      body: { append: () => undefined }
-    })
-    const browser = createBrowserDesktopBridge()
-    await expect(
-      browser.openDirectory({ path: 'D:/project/exports/scene-1' })
-    ).resolves.toMatchObject({
-      code: ErrorCodes.forbidden,
-      msg: '当前环境不能打开本机目录'
     })
   })
 })

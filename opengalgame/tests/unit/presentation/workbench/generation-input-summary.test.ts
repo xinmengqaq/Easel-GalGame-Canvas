@@ -4,7 +4,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
-import type { SceneGenerationRenderStatusVO } from '@application/scene-generation/vo/SceneGenerationRenderVO'
+import type { SceneGenerationRenderStatus } from '@shared/sceneGenerationRender'
 import type { SessionCard } from '@presentation/features/workbench-session/workbenchSession.types'
 import {
   GenerationInputSummaryBar,
@@ -68,8 +68,8 @@ function effectCard(cardId: string, preset: { command: string; name: string } | 
 }
 
 function baseStatus(
-  summary: Partial<SceneGenerationRenderStatusVO['inputSummary']> = {}
-): SceneGenerationRenderStatusVO {
+  summary: Partial<SceneGenerationRenderStatus['inputSummary']> = {}
+): SceneGenerationRenderStatus {
   return {
     projectId: 'project-1',
     sceneId: 'scene-1',
@@ -102,7 +102,7 @@ function baseStatus(
 
 function view(
   cards: readonly SessionCard[],
-  status: SceneGenerationRenderStatusVO | null = null,
+  status: SceneGenerationRenderStatus | null = null,
   extras: { loading?: boolean; loadError?: string | null } = {}
 ): string {
   return renderToStaticMarkup(
@@ -110,7 +110,7 @@ function view(
   )
 }
 
-function bar(status: SceneGenerationRenderStatusVO | null, cards: readonly SessionCard[]): string {
+function bar(status: SceneGenerationRenderStatus | null, cards: readonly SessionCard[]): string {
   return renderToStaticMarkup(
     createElement(GenerationInputSummaryBar, {
       cards,

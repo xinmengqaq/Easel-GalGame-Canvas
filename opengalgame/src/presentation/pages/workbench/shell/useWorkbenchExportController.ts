@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-import type { SceneExportDestinationDTO } from '@application/scene-export/dto/ExportSavedSceneDTO'
-import type { SceneExportClient } from '@interfaces/scene-export/client/SceneExportClient'
+import type { SceneExportDestinationChoice } from '@shared/scene-export'
+import type { SceneExportClient } from '@client/SceneExportClient'
 
 import { failureOf, requireSuccess } from '@presentation/feedback/failure'
 import type { WorkbenchCommands } from '@presentation/features/workbench-session/workbenchCommands'
@@ -18,11 +18,7 @@ import {
   sceneExportEntryOf,
   type SceneExportEntry
 } from './sceneExportEntry'
-import {
-  exportNoticeOf,
-  exportRequestOf,
-  isDefiniteExportFailure
-} from './sceneTaskPresentation'
+import { exportNoticeOf, exportRequestOf, isDefiniteExportFailure } from './sceneTaskPresentation'
 import type { SavedSceneVersionFact } from './WorkbenchPreviewLayer'
 
 const EXPORT_NOTICE_CLEAR_MS = 5000
@@ -96,7 +92,7 @@ export interface WorkbenchExportController {
   ) => void
   readonly dismissNotice: () => void
   readonly beginExport: () => void
-  readonly runExport: (destination?: SceneExportDestinationDTO) => Promise<void>
+  readonly runExport: (destination?: SceneExportDestinationChoice) => Promise<void>
 }
 
 /** 工作台导出唯一所有者：目的地弹窗、最新可导出正式版本、导出提示、运行守卫与前置恢复。 */
@@ -238,7 +234,7 @@ export function useWorkbenchExportController(
   })
 
   const runExport = useCallback(
-    async (destination?: SceneExportDestinationDTO): Promise<void> => {
+    async (destination?: SceneExportDestinationChoice): Promise<void> => {
       const version = savedSceneVersion
       if (!version || exportingRef.current || !entry.canRun) return
       exportingRef.current = true

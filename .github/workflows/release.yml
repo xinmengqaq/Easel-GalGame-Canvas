@@ -15,16 +15,12 @@ jobs:
         working-directory: opengalgame
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: |
-            opengalgame/package-lock.json
-            vendor/md-blockkit/package-lock.json
+          cache-dependency-path: opengalgame/package-lock.json
 
       - name: Pin npm version
         run: npm install -g npm@11.19.0
@@ -41,9 +37,6 @@ jobs:
             echo "tag $GITHUB_REF_NAME 与 package.json 版本 v$version 不一致。" >&2
             exit 1
           fi
-
-      - name: Install and build md-blockkit
-        run: npm run build:md-blockkit
 
       - name: Install application dependencies
         run: npm ci

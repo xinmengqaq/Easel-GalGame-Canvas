@@ -3,10 +3,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
-import { SCENE_GENERATION_START_CONFLICT_MESSAGE } from '@application/scene-generation/policies/SceneGenerationStartConflict'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
+import { SCENE_GENERATION_START_CONFLICT_MESSAGE } from '@main/scenes/generation/policies'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import { FileSceneGenerationExecutionRepositoryImpl } from '@infrastructure/scene-generation/execution/FileSceneGenerationExecutionRepositoryImpl'
+import { FileSceneGenerationExecutionRepository } from '@main/scenes/generation/run/executionRepository'
 
 const roots: string[] = []
 const second = { operationId: 'operation-2', threadId: 'thread-2', branchId: 'branch-2' }
@@ -14,10 +14,10 @@ afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
 })
 
-async function repository(): Promise<FileSceneGenerationExecutionRepositoryImpl> {
+async function repository(): Promise<FileSceneGenerationExecutionRepository> {
   const stateRoot = await mkdtemp(join(tmpdir(), 'execution-start-conflict-'))
   roots.push(stateRoot)
-  return new FileSceneGenerationExecutionRepositoryImpl(stateRoot)
+  return new FileSceneGenerationExecutionRepository(stateRoot)
 }
 
 describe('创建执行记录时的场景生成守卫', () => {
@@ -25,9 +25,7 @@ describe('创建执行记录时的场景生成守卫', () => {
     const repo = await repository()
     await repo.createExecution(execution())
 
-    await expect(
-      repo.createExecution(execution(second))
-    ).rejects.toMatchObject({
+    await expect(repo.createExecution(execution(second))).rejects.toMatchObject({
       code: ErrorCodes.operationConflict,
       message: SCENE_GENERATION_START_CONFLICT_MESSAGE
     })
@@ -38,9 +36,9 @@ describe('创建执行记录时的场景生成守卫', () => {
     const repo = await repository()
     await repo.createExecution(execution({ mode: undefined }))
 
-    await expect(
-      repo.createExecution(execution(second))
-    ).resolves.toMatchObject({ operationId: 'operation-2' })
+    await expect(repo.createExecution(execution(second))).resolves.toMatchObject({
+      operationId: 'operation-2'
+    })
     await expect(repo.listSceneExecutions(sceneRequest())).resolves.toHaveLength(2)
   })
 
@@ -48,33 +46,37 @@ describe('创建执行记录时的场景生成守卫', () => {
     const repo = await repository()
     await repo.createExecution(execution({ mode: 'repair' }))
 
-    await expect(
-      repo.createExecution(execution(second))
-    ).resolves.toMatchObject({ operationId: 'operation-2' })
+    await expect(repo.createExecution(execution(second))).resolves.toMatchObject({
+      operationId: 'operation-2'
+    })
   })
 
   it('已有生成进入终态后允许新的生成', async () => {
     const repo = await repository()
     await repo.createExecution(execution({ state: 'succeeded' }))
 
-    await expect(
-      repo.createExecution(execution(second))
-    ).resolves.toMatchObject({ operationId: 'operation-2' })
+    await expect(repo.createExecution(execution(second))).resolves.toMatchObject({
+      operationId: 'operation-2'
+    })
   })
 
   it('其他场景的进行中生成不阻塞本场景', async () => {
     const repo = await repository()
     await repo.createExecution(execution({ sceneId: 'scene-2' }))
 
-    await expect(
-      repo.createExecution(execution(second))
-    ).resolves.toMatchObject({ operationId: 'operation-2' })
+    await expect(repo.createExecution(execution(second))).resolves.toMatchObject({
+      operationId: 'operation-2'
+    })
   })
 
   it('等待来源的检查点或候选在创建分叉时已变化则拒绝', async () => {
     const repo = await repository()
     await repo.createExecution(
-      execution({ state: 'waiting', checkpointId: 'checkpoint-1', candidateSnapshotId: 'snapshot-1' })
+      execution({
+        state: 'waiting',
+        checkpointId: 'checkpoint-1',
+        candidateSnapshotId: 'snapshot-1'
+      })
     )
     const fork = execution({
       operationId: 'fork-1',
@@ -153,9 +155,7 @@ function sceneRequest(): { projectId: string; sceneId: string; limit: number } {
   return { projectId: 'project-1', sceneId: 'scene-1', limit: 100 }
 }
 
-function execution(
-  overrides: Partial<SceneGenerationExecution> = {}
-): SceneGenerationExecution {
+function execution(overrides: Partial<SceneGenerationExecution> = {}): SceneGenerationExecution {
   return {
     projectId: 'project-1',
     sceneId: 'scene-1',

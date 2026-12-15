@@ -12,11 +12,7 @@ import {
 } from 'lucide-react'
 import type { ReactElement } from 'react'
 
-import type {
-  PreviewPhase,
-  PreviewPositionVO
-} from '@application/scene-preview/vo/PreviewRuntimeVO'
-import type { SceneDialogueVO } from '@application/scene-preview/vo/ScenePreviewSessionVO'
+import type { PreviewPhase, PreviewPosition, SceneDialogue } from '@shared/scene-preview'
 
 import { GameStageFrame } from '@presentation/features/game-stage/GameStageFrame'
 import { GameStageLoading } from '@presentation/features/game-stage/GameStageLoading'
@@ -37,8 +33,8 @@ import type { PreviewStageUiState, PreviewUpdateNotice } from './useScenePreview
 interface PreviewStagePanelProps {
   readonly stage: PreviewStageUiState
   readonly phase: PreviewPhase
-  readonly position: PreviewPositionVO
-  readonly dialogues: readonly SceneDialogueVO[]
+  readonly position: PreviewPosition
+  readonly dialogues: readonly SceneDialogue[]
   readonly dirtyCount: number
   readonly stageBusy: boolean
   readonly iframeLoaded: boolean

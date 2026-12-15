@@ -6,12 +6,12 @@ import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import * as git from 'isomorphic-git'
 
-import { browserDevFilesPlugin } from '@bootstrap/browser/devFilePlugin'
-import { createBrowserDesktopBridge } from '@bootstrap/browser/BrowserDesktopBridge'
-import { createDevFileBackend } from '@bootstrap/browser/devFileBackend'
+import { browserDevFilesPlugin } from '@dev/server/plugin'
+import { createBrowserDesktopBridge } from '@dev/browser/BrowserDesktopBridge'
+import { createDevFileBackend } from '@dev/server/backend'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import { ProjectFileErrorCodes } from '@domain/project-files/errors/ProjectFileErrorCodes'
+import { ProjectFileErrorCodes } from '@shared/project-files'
 import { writeProjectRegistrations } from '@infrastructure/projects/projectRegistrations'
 
 const directories: string[] = []
@@ -162,6 +162,68 @@ it('浏览器开发后端在真实工程里新建文件夹并保存正文，再�
     })
   } finally {
     await backend.close()
+  }
+})
+
+it('浏览器夹具与开发后端对 listProjects 使用同一请求与响应外形', async () => {
+  const userDirectory = await mkdtemp(join(tmpdir(), 'opengalgame-dev-user-'))
+  directories.push(userDirectory)
+  vi.stubGlobal('window', { location: { search: '' } })
+  vi.stubGlobal('document', {
+    createElement: () => ({
+      type: '',
+      multiple: false,
+      hidden: false,
+      accept: '',
+      value: '',
+      files: [],
+      setAttribute: () => undefined,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      click: () => undefined
+    }),
+    body: { append: () => undefined }
+  })
+  const backend = await createDevFileBackend(userDirectory)
+  try {
+    const request = { offset: 0, limit: 24 }
+    const node = await backend.call('listProjects', request)
+    const fixture = await createBrowserDesktopBridge().listProjects(request)
+    for (const result of [node, fixture]) {
+      expect(result).toMatchObject({
+        code: ErrorCodes.success,
+        msg: '项目列表读取成功',
+        data: { offset: 0, limit: 24 }
+      })
+      const data = result.data as {
+        entries: Array<Record<string, unknown>>
+        total: number
+        offset: number
+        limit: number
+      }
+      expect(Array.isArray(data.entries)).toBe(true)
+      expect(data.entries).toHaveLength(Math.min(data.total, request.limit))
+      for (const entry of data.entries) {
+        if (entry.status === 'available') {
+          expect(entry).toMatchObject({
+            status: 'available',
+            id: expect.any(String),
+            name: expect.any(String),
+            synopsis: expect.any(String)
+          })
+        } else {
+          expect(entry).toMatchObject({
+            status: 'unavailable',
+            code: expect.any(Number),
+            msg: expect.any(String)
+          })
+        }
+      }
+    }
+    expect(node.data).toMatchObject({ total: 0, entries: [] })
+  } finally {
+    await backend.close()
+    vi.unstubAllGlobals()
   }
 })
 
@@ -346,7 +408,7 @@ it('开发启动把旧目录基线并入已有规范目录，再次启动不重�
   process.env.OPENGALGAME_DEV_USER_DIRECTORY = canonical
   try {
     vi.resetModules()
-    const firstModule = await import('@bootstrap/browser/devFileBackend')
+    const firstModule = await import('@dev/server/backend')
     const first = await firstModule.loadDevFileBackend()
     const listed = await first.call('listProjects', { offset: 0, limit: 24 })
     expect(listed.code).toBe(ErrorCodes.success)
@@ -357,7 +419,7 @@ it('开发启动把旧目录基线并入已有规范目录，再次启动不重�
     await first.close()
 
     vi.resetModules()
-    const secondModule = await import('@bootstrap/browser/devFileBackend')
+    const secondModule = await import('@dev/server/backend')
     const second = await secondModule.loadDevFileBackend()
     const again = await second.call('listProjects', { offset: 0, limit: 24 })
     expect(again.data).toMatchObject({ total: 3 })
@@ -376,7 +438,7 @@ it('开发用户目录带尾随空格时以 5101 拒绝且不创建该目录', a
   process.env.OPENGALGAME_DEV_USER_DIRECTORY = spaced
   try {
     vi.resetModules()
-    const loaded = await import('@bootstrap/browser/devFileBackend')
+    const loaded = await import('@dev/server/backend')
     await expect(Promise.resolve().then(() => loaded.loadDevFileBackend())).rejects.toMatchObject({
       code: ErrorCodes.invalidConfig
     })

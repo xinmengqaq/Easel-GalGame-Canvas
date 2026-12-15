@@ -1,5 +1,5 @@
-import type { ProjectFileScopeDTO } from '@application/project-files/dto/ProjectFilesDTO'
-import type { ProjectFilesClient } from '@interfaces/project-files/client/ProjectFilesClient'
+import type { ProjectFileScope } from '@shared/project-files'
+import type { ProjectFilesClient } from '@client/ProjectFilesClient'
 import { toast } from 'sonner'
 
 import { failureOf, requireSuccess } from '../../feedback/failure'
@@ -11,7 +11,7 @@ const interactiveSelector =
   'button, input, textarea, select, a, [contenteditable=""], [contenteditable="true"], .react-flow__handle, .react-flow__resize-control, .react-flow__node-resizer'
 
 export type CanvasCardOpenAction =
-  { kind: 'document'; cardId: string } | { kind: 'file'; request: ProjectFileScopeDTO }
+  { kind: 'document'; cardId: string } | { kind: 'file'; request: ProjectFileScope }
 
 export function canvasCardOpenAction(
   card: SessionCard,
@@ -43,7 +43,7 @@ function isCanvasOpenControl(target: EventTarget | null): boolean {
 
 export async function openCanvasSourceFile(
   client: ProjectFilesClient,
-  request: ProjectFileScopeDTO
+  request: ProjectFileScope
 ): Promise<void> {
   try {
     requireSuccess(await client.openProjectFile(request))

@@ -16,16 +16,16 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { readOperationRecord } from '@infrastructure/git/transaction/OperationRecord'
-import { FileSceneGenerationExecutionRepositoryImpl } from '@infrastructure/scene-generation/execution/FileSceneGenerationExecutionRepositoryImpl'
-import { SCENE_GENERATION_EXECUTION_DOCUMENT_VERSION } from '@infrastructure/scene-generation/execution/SceneGenerationExecutionDocument'
-import { LocalSceneCanvasArrangementInspectionGatewayImpl } from '@infrastructure/scene-canvas/LocalSceneCanvasArrangementInspectionGatewayImpl'
-import { SCENE_CANVAS_ARRANGEMENT_FORMAT_VERSION } from '@infrastructure/scene-canvas/documents/SceneCanvasArrangementDocument'
+import { readOperationRecord } from '@main/git/operationRecord'
+import { FileSceneGenerationExecutionRepository } from '@main/scenes/generation/run/executionRepository'
+import { SCENE_GENERATION_EXECUTION_DOCUMENT_VERSION } from '@main/scenes/generation/run/executionDocument'
+import { LocalSceneCanvasArrangementInspectionGateway } from '@main/scenes/canvas/adapters/LocalSceneCanvasArrangementInspectionGateway'
+import { SCENE_CANVAS_ARRANGEMENT_FORMAT_VERSION } from '@main/scenes/canvas/SceneCanvasArrangementDocument'
 import {
   PROJECT_ARRANGEMENT_FORMAT_VERSION,
   sceneCanvasArrangementDocumentSchema as legacyV3DocumentSchema
-} from '@infrastructure/scene-canvas/migration/legacy/documents/LegacySceneCanvasArrangementDocument'
-import { SCENE_CANVAS_ARRANGEMENT_V4_FORMAT_VERSION } from '@infrastructure/scene-canvas/migration/legacy/documents/SceneCanvasArrangementV4Document'
+} from '@main/scenes/canvas/adapters/migration/legacy/documents/LegacySceneCanvasArrangementDocument'
+import { SCENE_CANVAS_ARRANGEMENT_V4_FORMAT_VERSION } from '@main/scenes/canvas/adapters/migration/legacy/documents/SceneCanvasArrangementV4Document'
 import { arrangementPath } from '@infrastructure/scene-canvas/sceneCanvasPaths'
 
 const temporaryRoots: string[] = []
@@ -323,10 +323,7 @@ async function seedMigrationSource(): Promise<MigrationSource> {
     stateRoot,
     projectRoot,
     canvasPath,
-    executionPath: join(
-      stateRoot,
-      'scene-generation/projects/project-1/executions.json'
-    ),
+    executionPath: join(stateRoot, 'scene-generation/projects/project-1/executions.json'),
     operationPath
   }
 }
@@ -374,7 +371,7 @@ describe('R27 基线：新用户空初始化', () => {
     const projectRoot = join(root, 'project')
     await writeProjectManifest(projectRoot)
 
-    const repository = new FileSceneGenerationExecutionRepositoryImpl(stateRoot)
+    const repository = new FileSceneGenerationExecutionRepository(stateRoot)
     await expect(
       repository.listSceneExecutions({ projectId: 'project-1', sceneId: 'scene-1', limit: 20 })
     ).resolves.toEqual([])
@@ -385,12 +382,10 @@ describe('R27 基线：新用户空初始化', () => {
         operationId: 'operation-missing'
       })
     ).resolves.toBeNull()
-    await expect(
-      repository.findLatestSceneExecution('project-1', 'scene-1')
-    ).resolves.toBeNull()
+    await expect(repository.findLatestSceneExecution('project-1', 'scene-1')).resolves.toBeNull()
 
     await expect(
-      new LocalSceneCanvasArrangementInspectionGatewayImpl().inspectSceneCanvasArrangements({
+      new LocalSceneCanvasArrangementInspectionGateway().inspectSceneCanvasArrangements({
         projectId: 'project-1',
         location: { directory: projectRoot }
       })
@@ -415,14 +410,10 @@ describe('R27 基线：当前格式正常', () => {
     await writeProjectManifest(projectRoot)
 
     const canvas = currentCanvasDocument()
-    await writeAt(
-      projectRoot,
-      arrangementPath('scene-1', 'canvas-current'),
-      JSON.stringify(canvas)
-    )
+    await writeAt(projectRoot, arrangementPath('scene-1', 'canvas-current'), JSON.stringify(canvas))
 
     const inspection =
-      await new LocalSceneCanvasArrangementInspectionGatewayImpl().inspectSceneCanvasArrangements({
+      await new LocalSceneCanvasArrangementInspectionGateway().inspectSceneCanvasArrangements({
         projectId: 'project-1',
         location: { directory: projectRoot }
       })
@@ -450,7 +441,7 @@ describe('R27 基线：当前格式正常', () => {
       updatedAt: '2026-11-14T02:00:00.000Z'
     })
     await writeExecutions(stateRoot, SCENE_GENERATION_EXECUTION_DOCUMENT_VERSION, [execution])
-    const repository = new FileSceneGenerationExecutionRepositoryImpl(stateRoot)
+    const repository = new FileSceneGenerationExecutionRepository(stateRoot)
     await expect(
       repository.readExecution({
         projectId: 'project-1',
@@ -477,9 +468,7 @@ describe('R27 基线：当前格式正常', () => {
       operationId: 'op-current',
       phase: 'published'
     })
-    expect(Buffer.from(read.record.indexBytesBase64, 'base64').toString('utf8')).toBe(
-      'index-bytes'
-    )
+    expect(Buffer.from(read.record.indexBytesBase64, 'base64').toString('utf8')).toBe('index-bytes')
   })
 })
 
@@ -499,21 +488,13 @@ describe('R27 基线：旧数据读取', () => {
       summary: '旧 v3 摘要',
       usage: { characterId: 'char-v3', targetIds: ['target-v3'] }
     })
-    await writeAt(
-      projectRoot,
-      arrangementPath('scene-1', 'canvas-v3'),
-      JSON.stringify(v3)
-    )
+    await writeAt(projectRoot, arrangementPath('scene-1', 'canvas-v3'), JSON.stringify(v3))
 
     const v4 = legacyV4CanvasDocument()
-    await writeAt(
-      projectRoot,
-      arrangementPath('scene-1', 'canvas-v4'),
-      JSON.stringify(v4)
-    )
+    await writeAt(projectRoot, arrangementPath('scene-1', 'canvas-v4'), JSON.stringify(v4))
 
     const inspection =
-      await new LocalSceneCanvasArrangementInspectionGatewayImpl().inspectSceneCanvasArrangements({
+      await new LocalSceneCanvasArrangementInspectionGateway().inspectSceneCanvasArrangements({
         projectId: 'project-1',
         location: { directory: projectRoot }
       })
@@ -532,7 +513,7 @@ describe('R27 基线：旧数据读取', () => {
     delete stored.step
     await writeExecutions(stateRoot, 1, [stored])
 
-    const repository = new FileSceneGenerationExecutionRepositoryImpl(stateRoot)
+    const repository = new FileSceneGenerationExecutionRepository(stateRoot)
     const loaded = await repository.readExecution({
       projectId: 'project-1',
       sceneId: 'scene-1',
@@ -621,9 +602,7 @@ describe('R27 基线：旧数据读取', () => {
     )
     expect(archivedBytes).toEqual(sourceBytes)
 
-    const report = JSON.parse(
-      await readFile(join(archiveDirectory, 'report.json'), 'utf8')
-    ) as {
+    const report = JSON.parse(await readFile(join(archiveDirectory, 'report.json'), 'utf8')) as {
       field: {
         name: string
         disposition: string
@@ -671,13 +650,10 @@ describe('R27 基线：不可续跑权限', () => {
       updatedAt: '2026-11-14T02:00:00.000Z'
     })
     await writeExecutions(stateRoot, 1, [legacy, current])
-    const path = join(
-      stateRoot,
-      'scene-generation/projects/project-1/executions.json'
-    )
+    const path = join(stateRoot, 'scene-generation/projects/project-1/executions.json')
     const before = await readFile(path)
 
-    const repository = new FileSceneGenerationExecutionRepositoryImpl(stateRoot)
+    const repository = new FileSceneGenerationExecutionRepository(stateRoot)
     await expect(
       repository.readExecution({
         projectId: 'project-1',
@@ -699,9 +675,9 @@ describe('R27 基线：不可续跑权限', () => {
       limit: 20
     })
     expect(visible.map((execution) => execution.operationId)).toEqual(['operation-current'])
-    await expect(repository.findLatestSceneExecution('project-1', 'scene-1')).resolves.toMatchObject(
-      { operationId: 'operation-current' }
-    )
+    await expect(
+      repository.findLatestSceneExecution('project-1', 'scene-1')
+    ).resolves.toMatchObject({ operationId: 'operation-current' })
     await expect(
       repository.listThread({
         projectId: 'project-1',
@@ -881,9 +857,7 @@ describe('R27 CLI：inventory/backup/verify/restore', () => {
       unvisitedProjects: { known: false, count: null }
     })
     expect(manifest.entries).toHaveLength(3)
-    const originals = await Promise.all(
-      sourcePaths.map(async (path) => realpath(path))
-    )
+    const originals = await Promise.all(sourcePaths.map(async (path) => realpath(path)))
     expect(manifest.entries.map((entry) => entry.originalPath).sort()).toEqual(
       [...originals].sort()
     )
@@ -1080,12 +1054,7 @@ describe('R27 CLI：inventory/backup/verify/restore', () => {
     const { manifestPath } = await backupSource(source, backupParent, 'batch-unreadable')
     const deniedVerify = await runCli(['verify', '--manifest', manifestPath])
     expect(deniedVerify.code).toBe(3)
-    const verified = await runCli([
-      'verify',
-      '--manifest',
-      manifestPath,
-      '--allow-unreadable'
-    ])
+    const verified = await runCli(['verify', '--manifest', manifestPath, '--allow-unreadable'])
     expect(verified.code).toBe(0)
     expect(verified.json).toMatchObject({
       ok: true,
@@ -1205,9 +1174,9 @@ describe('R27 CLI：inventory/backup/verify/restore', () => {
     await writeFile(manifestPath, JSON.stringify(familyTamper))
     const familyResult = await runCli(restoreArgs)
     expect(familyResult.code).toBe(3)
-    await expect(readFile(join(source.projectRoot, '.git', 'config'), 'utf8')).rejects.toMatchObject(
-      { code: 'ENOENT' }
-    )
+    await expect(
+      readFile(join(source.projectRoot, '.git', 'config'), 'utf8')
+    ).rejects.toMatchObject({ code: 'ENOENT' })
     expect(await fileHashes(sourcePaths)).toEqual(before)
   })
 
@@ -1300,10 +1269,7 @@ describe('R27 CLI：inventory/backup/verify/restore', () => {
       }
     }
     const records = Object.fromEntries(
-      inventory.families.execution[0]!.records.map((record) => [
-        String(record.operationId),
-        record
-      ])
+      inventory.families.execution[0]!.records.map((record) => [String(record.operationId), record])
     ) as Record<string, Record<string, unknown>>
     expect(records['op-nested']).toMatchObject({
       classification: 'legacy',
@@ -1334,10 +1300,7 @@ describe('R27 CLI：inventory/backup/verify/restore', () => {
       '.opengalgame/canvases',
       Buffer.from('scene-1').toString('hex')
     )
-    const operationsDirectory = join(
-      source.projectRoot,
-      '.git/opengalgame/operations'
-    )
+    const operationsDirectory = join(source.projectRoot, '.git/opengalgame/operations')
     const operationBefore = await readFile(source.operationPath)
     await rm(sceneDirectory, { recursive: true, force: true })
     try {

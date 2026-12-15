@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { FilePromptLoader } from '@infrastructure/ai/prompts/FilePromptLoader'
+import { FilePromptLoader } from '@main/ai/prompts/FilePromptLoader'
 
 const roots: string[] = []
 

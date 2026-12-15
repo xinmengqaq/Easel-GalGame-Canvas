@@ -2,15 +2,14 @@ import { useCallback, useEffect, useRef } from 'react'
 
 import type {
   PreviewPhase,
-  PreviewPositionVO
-} from '@application/scene-preview/vo/PreviewRuntimeVO'
-import type {
-  SceneDialogueVO,
-  ScenePreviewIssueVO,
+  PreviewPosition,
+  SceneDialogue,
+  ScenePreviewIssue,
   ScenePreviewLockState,
-  ScenePreviewSessionVO
-} from '@application/scene-preview/vo/ScenePreviewSessionVO'
-import type { ScenePreviewClient } from '@interfaces/scene-preview/client/ScenePreviewClient'
+  ScenePreviewSession
+} from '@shared/scene-preview'
+
+import type { ScenePreviewClient } from '@client/ScenePreviewClient'
 
 import type { PreviewFailureView, PreviewSaveUiState } from './previewPresentation'
 import { usePreviewDraftEditing } from './usePreviewDraftEditing'
@@ -66,11 +65,11 @@ export interface UseScenePreviewResult {
   readonly openFailure: PreviewFailureView | null
   readonly retryOpen: () => void
   readonly reopen: () => Promise<boolean>
-  readonly session: ScenePreviewSessionVO | null
+  readonly session: ScenePreviewSession | null
   readonly sceneName: string | null
   readonly lockState: ScenePreviewLockState
-  readonly dialogues: readonly SceneDialogueVO[]
-  readonly issues: readonly ScenePreviewIssueVO[]
+  readonly dialogues: readonly SceneDialogue[]
+  readonly issues: readonly ScenePreviewIssue[]
   readonly texts: Readonly<Record<string, string>>
   readonly dirtyIds: readonly string[]
   readonly dirtyCount: number
@@ -88,7 +87,7 @@ export interface UseScenePreviewResult {
   readonly canEditDialogue: (dialogueId: string) => boolean
   readonly stage: PreviewStageUiState
   readonly phase: PreviewPhase
-  readonly position: PreviewPositionVO
+  readonly position: PreviewPosition
   readonly stageBusy: boolean
   readonly iframeLoaded: boolean
   readonly startupPending: boolean
@@ -150,9 +149,7 @@ export function useScenePreview({
   })
 
   const stageSession =
-    lifecycle.session !== null && lifecycle.session.dialogues.length > 0
-      ? lifecycle.session
-      : null
+    lifecycle.session !== null && lifecycle.session.dialogues.length > 0 ? lifecycle.session : null
 
   const stage = useScenePreviewStage({
     client,
@@ -262,13 +259,7 @@ export function useScenePreview({
       draft.beginEditing(dialogueId)
       stage.locateDialogue(dialogueId)
     },
-    [
-      canEditDialogue,
-      draft.beginEditing,
-      draft.finishEditing,
-      selectDialogue,
-      stage.locateDialogue
-    ]
+    [canEditDialogue, draft.beginEditing, draft.finishEditing, selectDialogue, stage.locateDialogue]
   )
 
   const updateDraft = useCallback(

@@ -4,11 +4,11 @@ import { act, createElement, type ReactElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { SceneExportResultVO } from '@application/scene-export/vo/SceneExportVO'
-import type { AjaxResult } from '@common/contracts/AjaxResult'
+import type { SceneExportResult } from '@shared/scene-export'
+import type { AjaxResult } from '@shared/result'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { SceneExportClient } from '@interfaces/scene-export/client/SceneExportClient'
+import type { SceneExportClient } from '@client/SceneExportClient'
 import type { WorkbenchCommands } from '@presentation/features/workbench-session/workbenchCommands'
 import { useWorkbenchSessionStore } from '@presentation/features/workbench-session/workbenchSession.store'
 import {
@@ -40,7 +40,9 @@ function startWorkbench(): void {
   })
 }
 
-function clientStub(exportResult: () => Promise<AjaxResult<SceneExportResultVO>>): SceneExportClient {
+function clientStub(
+  exportResult: () => Promise<AjaxResult<SceneExportResult>>
+): SceneExportClient {
   return {
     readLatestSavedSceneVersion: vi.fn(async () => ({
       code: ErrorCodes.success,

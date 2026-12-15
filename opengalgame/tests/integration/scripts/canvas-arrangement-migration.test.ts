@@ -7,8 +7,8 @@ import {
   assertCanvasMigrationManifest,
   CANVAS_MIGRATION_TOOL_VERSION,
   createCanvasMigrationManifest
-} from '@infrastructure/scene-canvas/migration/canvasArrangementBackupManifest'
-import { planCanvasArrangementMigration } from '@infrastructure/scene-canvas/migration/canvasArrangementMigrationPlan'
+} from '@main/scenes/canvas/adapters/migration/canvasArrangementBackupManifest'
+import { planCanvasArrangementMigration } from '@main/scenes/canvas/adapters/migration/canvasArrangementMigrationPlan'
 
 const require = createRequire(import.meta.url)
 const r27 = require('../../../scripts/legacy-data-migration/manifest.cjs') as {

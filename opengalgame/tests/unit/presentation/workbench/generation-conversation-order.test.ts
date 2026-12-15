@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { SceneGenerationRenderStatusVO } from '@application/scene-generation/vo/SceneGenerationRenderVO'
+import type { SceneGenerationRenderStatus } from '@shared/sceneGenerationRender'
 import {
   GenerationConversation,
   GenerationStartRetry
@@ -13,8 +13,8 @@ const initialBubbleText = '按已保存编排生成本场景。'
 const runStripText = 'AI 正在生成候选脚本'
 
 function status(
-  overrides: Partial<SceneGenerationRenderStatusVO> = {}
-): SceneGenerationRenderStatusVO {
+  overrides: Partial<SceneGenerationRenderStatus> = {}
+): SceneGenerationRenderStatus {
   return {
     projectId: 'project-1',
     sceneId: 'scene-1',
@@ -46,7 +46,7 @@ function status(
 }
 
 function renderConversation(
-  renderStatus: SceneGenerationRenderStatusVO,
+  renderStatus: SceneGenerationRenderStatus,
   overrides: Partial<Parameters<typeof GenerationConversation>[0]> = {}
 ): string {
   return renderToStaticMarkup(

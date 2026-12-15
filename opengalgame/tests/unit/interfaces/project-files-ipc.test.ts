@@ -1,27 +1,26 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { ProjectFileChooser } from '@application/project-files/ports/ProjectFileChooser'
-import type { ProjectFilesApplicationService } from '@application/project-files/services/ProjectFilesApplicationService'
-import type { ProjectFilesInspectionVO } from '@application/project-files/vo/ProjectFilesInspectionVO'
-import type {
-  ProjectInputSourceSummaryVO,
-  ProjectInputSourcesSnapshotVO
-} from '@application/project-files/vo/ProjectInputSourceVO'
-
-import { createBrowserDesktopBridge } from '@bootstrap/browser/BrowserDesktopBridge'
-import type { AjaxResult } from '@common/contracts/AjaxResult'
+import type { ProjectFileChooser } from '@main/project-files/ports/ProjectFileChooser'
+import {
+  ProjectFileErrorCodes,
+  type ProjectFilesInspection,
+  type ProjectInputSourceSummaryView,
+  type ProjectInputSourcesSnapshot
+} from '@shared/project-files'
+import { createBrowserDesktopBridge } from '@dev/browser/BrowserDesktopBridge'
+import type { AjaxResult } from '@shared/result'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { LogContext } from '@common/logging/LogContext'
-import type { LoggerGateway } from '@common/logging/LoggerGateway'
-import { ProjectFileErrorCodes } from '@domain/project-files/errors/ProjectFileErrorCodes'
-import { ElectronProjectFileChooser } from '@infrastructure/project-files/ElectronProjectFileChooser'
-import { ProjectFilesClientImpl } from '@interfaces/project-files/client/ProjectFilesClientImpl'
-import { SceneCanvasClientImpl } from '@interfaces/scene-canvas/client/SceneCanvasClientImpl'
-import { createIpcRequestAccess } from '@interfaces/ipc/createIpcRequestAccess'
-import { IpcErrorMapper } from '@interfaces/ipc/errors/IpcErrorMapper'
-import { IpcExceptionHandler } from '@interfaces/ipc/errors/IpcExceptionHandler'
-import { ProjectFilesController } from '@interfaces/project-files/ipc/ProjectFilesController'
+import type { LogContext } from '@main/logging/LogContext'
+import type { LoggerGateway } from '@main/logging/LoggerGateway'
+import { ElectronProjectFileChooser } from '@main/project-files/adapters/ElectronProjectFileChooser'
+import { ProjectFilesClient } from '@client/ProjectFilesClient'
+import { SceneCanvasClient } from '@client/SceneCanvasClient'
+import { createIpcRequestAccess, IpcExceptionHandler } from '@main/ipc'
+import {
+  ProjectFilesHandlers,
+  type ProjectFilesActions
+} from '@main/project-files/ipc/handlers'
 
 vi.mock('electron', () => ({
   dialog: { showOpenDialog: vi.fn() }
@@ -52,9 +51,9 @@ function createHarness(
   }
 ): {
   projectFiles: {
-    [K in keyof ProjectFilesApplicationService]: ReturnType<typeof vi.fn>
+    [K in keyof ProjectFilesActions]: ReturnType<typeof vi.fn>
   }
-  controller: ProjectFilesController
+  controller: ProjectFilesHandlers
   calls: LogCall[]
 } {
   const { logger, calls } = createLogger()
@@ -67,12 +66,26 @@ function createHarness(
     openProjectFile: vi.fn(),
     renameProjectFile: vi.fn(),
     deleteProjectFile: vi.fn(),
-    updateProjectTextFileBody: vi.fn()
+    createProjectTextFile: vi.fn(),
+    updateProjectTextFileBody: vi.fn(),
+    createProjectFolder: vi.fn(),
+    copyProjectFile: vi.fn(),
+    moveProjectFile: vi.fn(),
+    copyProjectFolder: vi.fn(),
+    renameProjectFolder: vi.fn(),
+    readProjectFolderDeletionPlan: vi.fn(),
+    readProjectFileOperation: vi.fn(),
+    recoverProjectFileOperations: vi.fn(),
+    deleteProjectFolder: vi.fn()
   }
   return {
     projectFiles,
     calls,
-    controller: new ProjectFilesController(projectFiles, new IpcExceptionHandler(logger, new IpcErrorMapper()), chooser)
+    controller: new ProjectFilesHandlers(
+      projectFiles,
+      new IpcExceptionHandler(logger),
+      chooser
+    )
   }
 }
 
@@ -97,7 +110,7 @@ function fakeEvent(sender: object, frame: { url: string }): IpcMainInvokeEvent {
   return { sender, senderFrame: frame } as unknown as IpcMainInvokeEvent
 }
 
-const inspection: ProjectFilesInspectionVO = {
+const inspection: ProjectFilesInspection = {
   projectId: 'project-1',
   inputSourceFormatSupported: false,
   canvasArrangementFormatSupported: true,
@@ -109,7 +122,7 @@ const inspection: ProjectFilesInspectionVO = {
   ]
 }
 
-const snapshot: ProjectInputSourcesSnapshotVO = {
+const snapshot: ProjectInputSourcesSnapshot = {
   projectId: 'project-1',
   readVersion: 'read-v1',
   sources: [
@@ -150,7 +163,7 @@ const snapshot: ProjectInputSourcesSnapshotVO = {
   ]
 }
 
-const summaries: readonly ProjectInputSourceSummaryVO[] = [
+const summaries: readonly ProjectInputSourceSummaryView[] = [
   {
     sourceId: 'doc-1',
     name: '标题',
@@ -388,8 +401,8 @@ describe('工程文件错误出口', () => {
 })
 
 describe('工程文件客户端响应', () => {
-  function createClient(invoke: (channel: string) => Promise<unknown>): ProjectFilesClientImpl {
-    return new ProjectFilesClientImpl({
+  function createClient(invoke: (channel: string) => Promise<unknown>): ProjectFilesClient {
+    return new ProjectFilesClient({
       inspectProjectFiles: () => invoke('inspect'),
       listProjectInputSources: () => invoke('list'),
       readProjectInputSources: () => invoke('read'),
@@ -429,12 +442,12 @@ describe('工程文件客户端响应', () => {
       msg: '正文已保存',
       data: { ...snapshot.sources[0], body: '新正文' }
     }
-    const client = new ProjectFilesClientImpl({
+    const client = new ProjectFilesClient({
       updateProjectTextFileBody: async () => payload
     } as never)
     expect(await client.updateProjectTextFileBody(request)).toEqual(payload)
 
-    const rejected = new ProjectFilesClientImpl({
+    const rejected = new ProjectFilesClient({
       updateProjectTextFileBody: async () => ({
         code: ErrorCodes.success,
         msg: '正文已保存',
@@ -545,7 +558,7 @@ describe('工程文件客户端响应', () => {
       }
     ]
     const read = vi.fn()
-    const client = new ProjectFilesClientImpl({ readProjectInputSources: read } as never)
+    const client = new ProjectFilesClient({ readProjectInputSources: read } as never)
     for (const payload of rejected) {
       read.mockResolvedValueOnce(payload)
       const result = await client.readProjectInputSources({
@@ -577,7 +590,7 @@ describe('工程文件客户端响应', () => {
       code: ProjectFileErrorCodes.readFailed,
       msg: '输入来源无法扫描'
     }
-    const client = new ProjectFilesClientImpl({
+    const client = new ProjectFilesClient({
       listProjectInputSources: async () => failure
     } as never)
     expect(await client.listProjectInputSources({ projectId: 'project-1' })).toEqual(failure)
@@ -595,11 +608,11 @@ describe('浏览器工程文件桥', () => {
 
   it('默认夹具返回来源和只读编排，失败场景不用空列表或 null 冒充成功', async () => {
     stubBrowser('')
-    const client = new ProjectFilesClientImpl(createBrowserDesktopBridge())
+    const client = new ProjectFilesClient(createBrowserDesktopBridge())
     const listed = await client.listProjectInputSources({ projectId: 'project-1' })
     expect(listed.code).toBe(ErrorCodes.success)
     expect(listed.data?.sources.length).toBeGreaterThan(0)
-    const arrangement = await new SceneCanvasClientImpl(
+    const arrangement = await new SceneCanvasClient(
       createBrowserDesktopBridge()
     ).readSceneCanvasArrangement({
       projectId: 'project-1',
@@ -619,12 +632,12 @@ describe('浏览器工程文件桥', () => {
     vi.unstubAllGlobals()
 
     stubBrowser('?workbench=fail')
-    const failed = new ProjectFilesClientImpl(createBrowserDesktopBridge())
+    const failed = new ProjectFilesClient(createBrowserDesktopBridge())
     const expected = { code: ErrorCodes.communicationFailed, msg: '当前环境不能读取工程文件' }
     expect(await failed.inspectProjectFiles({ projectId: 'project-1' })).toEqual(expected)
     expect(await failed.listProjectInputSources({ projectId: 'project-1' })).toEqual(expected)
     expect(
-      await new SceneCanvasClientImpl(createBrowserDesktopBridge()).readSceneCanvasArrangement({
+      await new SceneCanvasClient(createBrowserDesktopBridge()).readSceneCanvasArrangement({
         projectId: 'project-1',
         sceneId: 'scene-1',
         canvasId: 'canvas-1'
@@ -633,13 +646,13 @@ describe('浏览器工程文件桥', () => {
     vi.unstubAllGlobals()
 
     stubBrowser('?workbench=empty')
-    const empty = new ProjectFilesClientImpl(createBrowserDesktopBridge())
+    const empty = new ProjectFilesClient(createBrowserDesktopBridge())
     expect(await empty.listProjectInputSources({ projectId: 'project-empty' })).toMatchObject({
       code: ErrorCodes.success,
       data: { projectId: 'project-empty', catalogVersion: 'empty', folders: [], sources: [] }
     })
     expect(
-      await new SceneCanvasClientImpl(createBrowserDesktopBridge()).readSceneCanvasArrangement({
+      await new SceneCanvasClient(createBrowserDesktopBridge()).readSceneCanvasArrangement({
         projectId: 'project-1',
         sceneId: 'scene-1',
         canvasId: 'canvas-1'
@@ -648,7 +661,7 @@ describe('浏览器工程文件桥', () => {
     vi.unstubAllGlobals()
 
     stubBrowser('?workbench=damaged')
-    const broken = await new SceneCanvasClientImpl(
+    const broken = await new SceneCanvasClient(
       createBrowserDesktopBridge()
     ).readSceneCanvasArrangement({
       projectId: 'project-1',
@@ -723,9 +736,7 @@ describe('工程文件选择器', () => {
     })
     expect(showDialog).toHaveBeenLastCalledWith({
       properties: ['openFile', 'multiSelections'],
-      filters: [
-        { name: '音频', extensions: ['mp3', 'flac', 'wav', 'ogg', 'mp4', 'webm'] }
-      ]
+      filters: [{ name: '音频', extensions: ['mp3', 'flac', 'wav', 'ogg', 'mp4', 'webm'] }]
     })
 
     await controller.chooseProjectFiles({}, access)
@@ -801,9 +812,13 @@ describe('工程文件操作通道', () => {
       deleteProjectFile: vi.fn(),
       updateProjectTextFileBody: vi.fn()
     }
-    const controller = new ProjectFilesController(projectFiles, new IpcExceptionHandler(logger, new IpcErrorMapper()), {
-      chooseProjectFiles: vi.fn(async () => null)
-    })
+    const controller = new ProjectFilesHandlers(
+      projectFiles,
+      new IpcExceptionHandler(logger),
+      {
+        chooseProjectFiles: vi.fn(async () => null)
+      }
+    )
     expect(
       await controller.importProjectFiles(
         { projectId: 'project-1', localFilePaths: [] },
@@ -879,7 +894,7 @@ describe('工程文件操作通道', () => {
       },
       body: { append: vi.fn() }
     })
-    const client = new ProjectFilesClientImpl(createBrowserDesktopBridge())
+    const client = new ProjectFilesClient(createBrowserDesktopBridge())
     expect(await client.chooseProjectFiles()).toEqual({
       code: ErrorCodes.success,
       msg: '已取消选择',
@@ -896,13 +911,13 @@ describe('工程文件操作通道', () => {
     expect(await client.openProjectFile({ projectId: 'project-1', sourceId: 'src-1' })).toEqual(
       unavailable
     )
-    expect(await client.deleteProjectFile({
+    expect(
+      await client.deleteProjectFile({
         projectId: 'project-1',
         operationId: 'ipc-delete-1',
         sourceId: 'src-1'
-      })).toEqual(
-      unavailable
-    )
+      })
+    ).toEqual(unavailable)
     expect(await client.readProjectMedia({ projectId: 'project-1', sourceId: 'img-1' })).toEqual(
       unavailable
     )

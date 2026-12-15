@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import type { SceneGenerationRenderStatusVO } from '@application/scene-generation/vo/SceneGenerationRenderVO'
-import type { CandidatePreviewVO } from '@application/scene-preview/vo/CandidatePreviewVO'
-import type { CandidatePreviewEventVO } from '@interfaces/scene-preview/contracts/ScenePreviewResponseSchema'
+import type { SceneGenerationRenderStatus } from '@shared/sceneGenerationRender'
+import type { CandidatePreview } from '@shared/scene-preview'
+import type { CandidatePreviewEvent } from '@client/ScenePreviewResponseSchema'
 import {
   gameStageEventOfCandidate,
   type GameStageEvent,
@@ -35,8 +35,8 @@ const target: CandidatePreviewTarget = {
 const expiresAt = Date.parse('2026-10-26T12:15:00.000Z')
 
 function status(
-  overrides: Partial<SceneGenerationRenderStatusVO> = {}
-): SceneGenerationRenderStatusVO {
+  overrides: Partial<SceneGenerationRenderStatus> = {}
+): SceneGenerationRenderStatus {
   return {
     projectId: 'project-1',
     sceneId: 'scene-1',
@@ -78,7 +78,7 @@ function status(
   }
 }
 
-function preview(overrides: Partial<CandidatePreviewVO> = {}): CandidatePreviewVO {
+function preview(overrides: Partial<CandidatePreview> = {}): CandidatePreview {
   return {
     projectId: 'project-1',
     sceneId: 'scene-1',
@@ -111,8 +111,8 @@ const expectedIdentity = {
 
 function event(
   sequence: number,
-  type: CandidatePreviewEventVO['type'],
-  overrides: Partial<CandidatePreviewEventVO> = {}
+  type: CandidatePreviewEvent['type'],
+  overrides: Partial<CandidatePreviewEvent> = {}
 ): GameStageEvent {
   const identity = {
     sequence,
@@ -123,13 +123,13 @@ function event(
   }
   const raw =
     type === 'invalidated'
-      ? ({ type, ...identity, ...overrides } as CandidatePreviewEventVO)
+      ? ({ type, ...identity, ...overrides } as CandidatePreviewEvent)
       : ({
           type,
           ...identity,
           message: type === 'ready' ? '游戏已就绪' : '游戏加载失败',
           ...overrides
-        } as CandidatePreviewEventVO)
+        } as CandidatePreviewEvent)
   const mapped = gameStageEventOfCandidate(raw, expectedIdentity)
   if (mapped === null) throw new Error('测试事件没有通过候选身份核对')
   return mapped
@@ -137,7 +137,7 @@ function event(
 
 function eventWithIdentity(
   sequence: number,
-  type: CandidatePreviewEventVO['type'],
+  type: CandidatePreviewEvent['type'],
   identity: Partial<GameStageEventIdentity>
 ): GameStageEvent {
   const mapped = event(sequence, type)

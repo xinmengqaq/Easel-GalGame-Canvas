@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { candidatePreviewOpenContext } from '@application/scene-generation/ports/SceneCandidatePreviewGateway'
+import { candidatePreviewOpenContext } from '@main/scenes/generation/contracts'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
 
 const source = {

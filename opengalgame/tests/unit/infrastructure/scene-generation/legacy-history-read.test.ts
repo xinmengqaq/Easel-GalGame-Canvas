@@ -13,23 +13,23 @@ import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import { SceneGenerationMemoryGatewayImpl } from '@infrastructure/scene-generation/memory/SceneGenerationMemoryGatewayImpl'
-import { FileSceneGenerationExecutionRepositoryImpl } from '@infrastructure/scene-generation/execution/FileSceneGenerationExecutionRepositoryImpl'
+import { FileSceneGenerationMemoryGateway } from '@main/scenes/generation/query/memoryGateway'
+import { FileSceneGenerationExecutionRepository } from '@main/scenes/generation/run/executionRepository'
 import {
   generationInputDigest,
   readWebGalGenerationCheckpoint,
   webGalGenerationCompatibility
-} from '@infrastructure/scene-generation/history/WebGalGenerationCheckpoint'
-import { WebGalSceneGenerationHistoryReaderImpl } from '@infrastructure/scene-generation/history/WebGalSceneGenerationHistoryReaderImpl'
-import { AiProjectFileSystemImpl } from '@infrastructure/ai/filesystem/AiProjectFileSystemImpl'
-import { executionFromDocument } from '@infrastructure/scene-generation/execution/SceneGenerationExecutionDocument'
-import { cleanupWorkflowState } from '@infrastructure/workflow/cleanup/cleanupWorkflowState'
-import { LEGACY_CHECKPOINT_COMPATIBILITY } from '@infrastructure/workflow/checkpoints/checkpointCompatibility'
-import { recordOperationPhase } from '@infrastructure/workflow/checkpoints/checkpointPath'
-import { ReadOnlyGenerationCheckpointStore } from '@infrastructure/workflow/checkpoints/ReadOnlyCheckpointStore'
-import { WorkflowError } from '@infrastructure/workflow/WorkflowError'
+} from '@infrastructure/scene-generation/WebGalGenerationCheckpoint'
+import { WebGalSceneGenerationHistoryReader } from '@main/scenes/generation/query/historyReader'
+import { AiProjectFileSystem } from '@infrastructure/ai/AiProjectFileSystem'
+import { executionFromDocument } from '@main/scenes/generation/run/executionDocument'
+import { cleanupWorkflowState } from '@main/scenes/generation/workflow/cleanupWorkflowState'
+import { LEGACY_CHECKPOINT_COMPATIBILITY } from '@main/scenes/generation/workflow/checkpoints/checkpointCompatibility'
+import { recordOperationPhase } from '@main/scenes/generation/workflow/checkpoints/checkpointPath'
+import { ReadOnlyGenerationCheckpointStore } from '@main/scenes/generation/workflow/checkpoints/ReadOnlyCheckpointStore'
+import { WorkflowError } from '@main/scenes/generation/workflow/WorkflowError'
 
 const roots: string[] = []
 const CHECKPOINT_ID = 'checkpoint-1'
@@ -193,16 +193,16 @@ function readerFor(
   root: string,
   stateRoot: string
 ): {
-  readonly executions: FileSceneGenerationExecutionRepositoryImpl
-  readonly reader: WebGalSceneGenerationHistoryReaderImpl
+  readonly executions: FileSceneGenerationExecutionRepository
+  readonly reader: WebGalSceneGenerationHistoryReader
 } {
-  const executions = new FileSceneGenerationExecutionRepositoryImpl(root)
+  const executions = new FileSceneGenerationExecutionRepository(root)
   return {
     executions,
-    reader: new WebGalSceneGenerationHistoryReaderImpl(
+    reader: new WebGalSceneGenerationHistoryReader(
       stateRoot,
       new ReadOnlyGenerationCheckpointStore(stateRoot),
-      new AiProjectFileSystemImpl(root),
+      new AiProjectFileSystem(root),
       executions
     )
   }
@@ -261,14 +261,14 @@ describe('旧检查点只读历史', () => {
     const checkpoint = await readWebGalGenerationCheckpoint(
       store,
       stateRoot,
-      new AiProjectFileSystemImpl(root),
+      new AiProjectFileSystem(root),
       { ...scope, checkpointId: CHECKPOINT_ID }
     )
     expect(checkpoint.execution.operationId).toBe(execution.operationId)
     expect(checkpoint.summary).toBe('历史摘要')
 
     await executions.writeExecution({ ...execution, state: 'succeeded' })
-    const memory = new SceneGenerationMemoryGatewayImpl(stateRoot, executions)
+    const memory = new FileSceneGenerationMemoryGateway(stateRoot, executions)
     await memory.clearMemory({
       projectId: execution.projectId,
       sceneId: execution.sceneId,
@@ -492,7 +492,17 @@ describe('旧检查点只读历史', () => {
     await access(middlePath)
     await expect(access(disposablePath)).rejects.toThrow()
     await expect(
-      access(join(threadDirectory(stateRoot), 'branches', BRANCH_ID, 'checkpoints', '_', 'writes', 'disposable'))
+      access(
+        join(
+          threadDirectory(stateRoot),
+          'branches',
+          BRANCH_ID,
+          'checkpoints',
+          '_',
+          'writes',
+          'disposable'
+        )
+      )
     ).rejects.toMatchObject({ code: 'ENOENT' })
     expect(await readFile(join(revisions, 'HEAD'), 'utf8')).toContain('refs/heads/revisions')
     expect(await readFile(join(revisions, 'objects', 'pack'), 'utf8')).toBe('git-object')

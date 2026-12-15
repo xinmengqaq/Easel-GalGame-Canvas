@@ -3,29 +3,27 @@ import { describe, expect, it } from 'vitest'
 
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes, errorMessages } from '@common/errors/ErrorCodes'
-import { errorFacts } from '@common/errors/errorFacts'
+import { errorFacts } from '@shared/errorFacts'
 import {
-  publicFailureOf
-} from '@application/scene-generation/models/SceneGenerationFailureFacts'
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
-import {
+  publicFailureOf,
   NEXT_ACTIONS,
   SceneGenerationRunFailed,
   failureClassOfLegacyReason,
   nextActionsOf
-} from '@application/scene-generation/models/SceneGenerationRunOutcome'
+} from '@main/scenes/generation/failure'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
 import {
   configureDiagnosticHash,
   diagnosticFactPayload,
   recordedFailureOf,
   safeFailureWithDiagnosticRef
-} from '@application/scene-generation/services/impl/SceneGenerationFailureFacts'
-import { toStatusVO } from '@application/scene-generation/mapping/SceneGenerationViewMapper'
+} from '@main/scenes/generation/failureFacts'
+import { toStatus } from '@main/scenes/generation/query/viewMapping'
 import type {
   FailureClass,
   NextAction
-} from '@application/scene-generation/vo/SceneGenerationFailureVO'
-import { evaluateContextBudget } from '@infrastructure/ai/context/contextBudget'
+} from '@shared/sceneGenerationFailure'
+import { evaluateContextBudget } from '@main/ai/context/contextBudget'
 
 const EXPECTED_NEXT_ACTIONS: Record<FailureClass, readonly NextAction[]> = {
   inputInvalid: ['returnToCanvas', 'viewInputSummary'],
@@ -196,7 +194,7 @@ describe('生成运行结果契约', () => {
     const failed = execution({ failure, interruptReason: 'candidateConflict' })
     const unknown = execution({ failure, interruptReason: 'commitUnknown' })
 
-    expect(toStatusVO(failed, false).failure).toEqual({
+    expect(toStatus(failed, false).failure).toEqual({
       code: failure.code,
       message: failure.message,
       reason: 'noInformationGain',
@@ -204,7 +202,7 @@ describe('生成运行结果契约', () => {
       nextActions: NEXT_ACTIONS.noProgress,
       reference: failure.diagnosticRef
     })
-    expect(toStatusVO(unknown, false).failure).toEqual({
+    expect(toStatus(unknown, false).failure).toEqual({
       code: failure.code,
       message: failure.message,
       reason: 'noInformationGain',
@@ -214,9 +212,9 @@ describe('生成运行结果契约', () => {
       unverified: true
     })
     expect(
-      toStatusVO(execution({ failure: { code: 5102, message: '提交结果待核对' } }), false).failure
+      toStatus(execution({ failure: { code: 5102, message: '提交结果待核对' } }), false).failure
     ).toEqual({ code: 5102, message: '提交结果待核对' })
-    expect(JSON.stringify(toStatusVO(failed, false))).not.toContain('category')
+    expect(JSON.stringify(toStatus(failed, false))).not.toContain('category')
     expect(publicFailureOf(failure).reference).toBe(failure.diagnosticRef)
   })
 

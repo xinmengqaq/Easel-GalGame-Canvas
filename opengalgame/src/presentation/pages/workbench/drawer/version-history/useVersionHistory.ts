@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
-import type { ClearVersionHistoryDTO } from '@application/project-versioning/dto/ProjectVersioningDTO'
-import type { VersionHistoryEntryVO } from '@application/project-versioning/vo/VersionHistoryVO'
+import type { ClearVersionHistory, VersionHistoryEntry } from '@shared/project-versioning'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { ProjectVersioningClient } from '@interfaces/project-versioning/client/ProjectVersioningClient'
+import type { ProjectVersioningClient } from '@client/ProjectVersioningClient'
 import type { FailureState } from '@presentation/feedback/failure'
 import type { SessionSnapshot } from '@presentation/features/workbench-session/workbenchSession.types'
 import {
@@ -37,7 +36,7 @@ type UseVersionHistoryOptions = {
 type UseVersionHistoryResult = {
   filter: HistoryFilter
   setFilter: (filter: HistoryFilter) => void
-  entries: readonly VersionHistoryEntryVO[]
+  entries: readonly VersionHistoryEntry[]
   items: readonly HistoryListItem[]
   status: HistoryStatus
   error: FailureState | null
@@ -49,14 +48,14 @@ type UseVersionHistoryResult = {
   canWrite: boolean
   writeBlockedReason: string | null
   selectedId: string | null
-  selectedEntry: VersionHistoryEntryVO | null
+  selectedEntry: VersionHistoryEntry | null
   actionFailure: HistoryActionFailure | null
   resetToken: number
   selectEntry: (historyId: string | null) => void
   reload: () => void
   loadMore: () => Promise<void>
-  undo: (entry: VersionHistoryEntryVO) => Promise<boolean>
-  clear: (selection: ClearVersionHistoryDTO['selection']) => Promise<number | null>
+  undo: (entry: VersionHistoryEntry) => Promise<boolean>
+  clear: (selection: ClearVersionHistory['selection']) => Promise<number | null>
   dismissActionFailure: () => void
 }
 
@@ -69,7 +68,7 @@ export function useVersionHistory({
   onBusyChange
 }: UseVersionHistoryOptions): UseVersionHistoryResult {
   const [filter, setFilterState] = useState<HistoryFilter>('all')
-  const [entries, setEntries] = useState<readonly VersionHistoryEntryVO[]>([])
+  const [entries, setEntries] = useState<readonly VersionHistoryEntry[]>([])
   const [status, setStatus] = useState<HistoryStatus>('loading')
   const [error, setError] = useState<FailureState | null>(null)
   const [reloadError, setReloadError] = useState<FailureState | null>(null)
@@ -205,7 +204,7 @@ export function useVersionHistory({
   }, [client, filter, nextCursor, projectId])
 
   const undo = useCallback(
-    async (entry: VersionHistoryEntryVO): Promise<boolean> => {
+    async (entry: VersionHistoryEntry): Promise<boolean> => {
       if (actionInFlight.current || writeBlockedReason !== null) return false
       actionInFlight.current = true
       onBusyChange?.(true)
@@ -286,7 +285,7 @@ export function useVersionHistory({
   )
 
   const clear = useCallback(
-    async (selection: ClearVersionHistoryDTO['selection']): Promise<number | null> => {
+    async (selection: ClearVersionHistory['selection']): Promise<number | null> => {
       if (actionInFlight.current || writeBlockedReason !== null) return null
       actionInFlight.current = true
       onBusyChange?.(true)

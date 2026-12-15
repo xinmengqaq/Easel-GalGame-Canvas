@@ -7,12 +7,12 @@ import {
   ErrorBudgetExhausted,
   MissingStructuredResult,
   OutputTruncated
-} from '@infrastructure/ai/execution/executionErrors'
+} from '@main/ai/execution/executionErrors'
 import {
   ModelStreamParseError,
   countsAsErrorAttempt,
   normalizeAgentError
-} from '@infrastructure/ai/execution/agentError'
+} from '@main/ai/execution/agentError'
 
 describe('Agent 技术失败分类', () => {
   it('错误预算耗尽保留业务异常，不改成通用执行失败', () => {

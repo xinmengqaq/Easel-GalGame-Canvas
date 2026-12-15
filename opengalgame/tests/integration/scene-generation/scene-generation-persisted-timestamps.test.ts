@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from 'vitest'
 
-import type { SceneGenerationRenderProgressEventVO } from '@application/scene-generation/vo/SceneGenerationRenderVO'
+import type { SceneGenerationRenderProgressEvent } from '@shared/sceneGenerationRender'
 import {
   ageStoredTimes,
   cleanupHarnessRoots,
@@ -24,7 +24,7 @@ it('开始路径的失败事件取仓库写回时间', async () => {
     })
     throw new Error('模型调用失败')
   })
-  const events: SceneGenerationRenderProgressEventVO[] = []
+  const events: SceneGenerationRenderProgressEvent[] = []
   harness.coordinator.subscribeRenderProgress(request, (event) => events.push(event))
 
   await harness.service.generateScene(request)
@@ -54,7 +54,7 @@ it('回复后的实时事件使用本次写回时间并保留创建时间', asyn
 
   const aged = (await harness.repository.readExecution(request))!
   expect(aged.updatedAt).toBe(staleUpdatedAt)
-  const events: SceneGenerationRenderProgressEventVO[] = []
+  const events: SceneGenerationRenderProgressEvent[] = []
   harness.coordinator.subscribeRenderProgress(request, (event) => events.push(event))
 
   const receipt = await harness.service.replySceneGenerationInteraction(replyRequest(aged))
@@ -85,7 +85,7 @@ it('恢复后的实时事件和返回状态取本次写回记录', async () => {
   harness.workflow.resumeGeneration.mockImplementationOnce(async () => {
     throw new Error('恢复执行失败')
   })
-  const events: SceneGenerationRenderProgressEventVO[] = []
+  const events: SceneGenerationRenderProgressEvent[] = []
   harness.coordinator.subscribeRenderProgress(request, (event) => events.push(event))
 
   const status = await harness.service.resumeAuthorizedPause(request)
@@ -105,7 +105,7 @@ it('恢复后的实时事件和返回状态取本次写回记录', async () => {
 
 it('仓库写入失败不发布未持久化事件', async () => {
   const harness = await createHarness()
-  const events: SceneGenerationRenderProgressEventVO[] = []
+  const events: SceneGenerationRenderProgressEvent[] = []
   harness.coordinator.subscribeRenderProgress(request, (event) => events.push(event))
   const published = harness.progress.length
 

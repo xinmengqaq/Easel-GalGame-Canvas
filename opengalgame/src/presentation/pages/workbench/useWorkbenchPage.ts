@@ -2,11 +2,11 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
-import type { ProjectInputCatalogVO } from '@application/project-files/vo/ProjectInputCatalogVO'
-import type { ProjectWorkspaceInspectionVO } from '@application/projects/vo/ProjectWorkspaceVO'
-import type { ProjectClient } from '@interfaces/client/ProjectClient'
-import type { ProjectFilesClient } from '@interfaces/project-files/client/ProjectFilesClient'
-import type { SceneCanvasClient } from '@interfaces/scene-canvas/client/SceneCanvasClient'
+import type { ProjectInputCatalogView } from '@shared/project-files'
+import type { ProjectWorkspaceInspection } from '@shared/projects'
+import type { ProjectClient } from '@client/ProjectClient'
+import type { ProjectFilesClient } from '@client/ProjectFilesClient'
+import type { SceneCanvasClient } from '@client/SceneCanvasClient'
 import { failureOf, requireSuccess } from '../../feedback/failure'
 import {
   fetchProjectInputSources,
@@ -293,7 +293,7 @@ export async function ensureOpenedWorkspace(
 async function readWorkspaceInspection(
   projectClient: ProjectClient,
   projectId: string
-): Promise<ProjectWorkspaceInspectionVO | null> {
+): Promise<ProjectWorkspaceInspection | null> {
   try {
     const inspection = requireSuccess(await projectClient.inspectProjectWorkspace({ projectId }))
     const current = useWorkbenchSessionStore.getState().projectId
@@ -418,7 +418,7 @@ export async function refreshSources(
       store.setPageBlocked(true)
       toast(workbenchFeedback.ownershipBlocked)
     }
-    const cached = queryClient.getQueryData<ProjectInputCatalogVO>(
+    const cached = queryClient.getQueryData<ProjectInputCatalogView>(
       projectInputSourcesQueryKey(projectId)
     )
     if (cached) {
@@ -468,8 +468,7 @@ export async function loadArrangement(
           await projectFilesClient.readProjectInputSources({ projectId, sourceIds })
         )
         store.putSourceDetails(snapshot.sources)
-      } catch {
-      }
+      } catch {}
     }
     if (useWorkbenchSessionStore.getState().projectId !== projectId) return false
     const spacingMoves = resolveCardSpacing(arrangement.cards)
@@ -480,9 +479,7 @@ export async function loadArrangement(
             ...arrangement,
             cards: arrangement.cards.map((card) => {
               const move = spacingMoves.find((item) => item.cardId === card.cardId)
-              return move
-                ? { ...card, layout: { ...card.layout, x: move.x, y: move.y } }
-                : card
+              return move ? { ...card, layout: { ...card.layout, x: move.x, y: move.y } } : card
             })
           }
     const current = useWorkbenchSessionStore.getState()

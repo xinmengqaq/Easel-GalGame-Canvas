@@ -11,7 +11,7 @@
 <p align="center">把心动写成可以选择的故事。</p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.3.2-7c5cff">
+  <img alt="version" src="https://img.shields.io/badge/version-0.4.0-7c5cff">
   <img alt="platform" src="https://img.shields.io/badge/platform-Windows-0078D4">
   <img alt="Electron" src="https://img.shields.io/badge/Electron-39-47848F?logo=electron&logoColor=white">
   <img alt="WebGAL" src="https://img.shields.io/badge/WebGAL-4.6.5-9b5de5">
@@ -95,7 +95,7 @@ flowchart TB
 
 ## 当前版本
 
-目前的 `0.3.2` 版本基于 Pi Agent Core 生成单场景，直接沿用你在设置中心里配好的模型，不用另外折腾账号；同时内置了八步新手引导、应用内更新和统一的外观与连接设置。具体的版本变化可以看[更新日志](docs/更新日志.md)。
+目前的 `0.4.0` 版本基于 Pi Agent Core 生成单场景，直接沿用你在设置中心里配好的模型，不用另外折腾账号；同时内置了八步新手引导、应用内更新和统一的外观与连接设置。具体的版本变化可以看[更新日志](docs/更新日志.md)。
 
 
 | 已经可用                                     | 尚未提供                       |
@@ -108,6 +108,14 @@ flowchart TB
 | 当前场景导出 Windows 桌面游戏                |                                |
 
 ## 常见问题
+
+**离线能用吗？作品会上传吗？**
+
+可以离线编辑和试玩。工程和素材保存在你指定的本地目录，应用设置保存在本机，API Key 在本机加密保存。使用 AI 生成或修改场景时，应用会把提示词、相关画布内容等发给你配置的模型服务。使用云端模型前，请确认服务商的数据处理规则。调用云端模型、检查和下载更新都需要联网。
+
+**做出来的游戏能卖吗？需要开源或分成吗？**
+
+可以商用。使用 Galgasel Canvas 创作不会要求你公开原创剧本、素材或向编辑器作者分成。发行前，请确认素材和 AI 生成内容的商用权限，并按 WebGAL、字体等随游戏分发的组件各自的许可要求保留必要声明。
 
 **支持哪些模型？**
 
@@ -169,4 +177,6 @@ flowchart TB
 
 ## 参与贡献
 
-欢迎提交 Bug、功能建议或代码；开发环境、PR 流程和 AI 辅助说明见[贡献指南](docs/CONTRIBUTING.md)。
+欢迎在 [GitHub Issues](https://github.com/xinmengqaq/Easel-GalGame-Canvas/issues) 反馈 Bug 或提出建议。请勿公开 API Key、私人剧本或未发布的素材。涉及安全问题时，请先通过私密渠道联系维护者。
+
+想贡献代码？开发环境、PR 流程和 AI 辅助说明见[贡献指南](docs/CONTRIBUTING.md)。

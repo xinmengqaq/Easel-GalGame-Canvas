@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { AppException } from '@common/errors/AppException'
-import { estimateTokens, evaluateContextBudget } from '@infrastructure/ai/context/contextBudget'
+import { estimateTokens, evaluateContextBudget } from '@main/ai/context/contextBudget'
 
 describe('上下文预算', () => {
   it('估算不把字符数当作 token，中文按更保守的方式计算', () => {

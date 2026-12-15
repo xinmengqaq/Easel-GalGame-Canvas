@@ -1,4 +1,4 @@
-import { encodeStorageKey } from '@infrastructure/project-files/public/projectFileStorage'
+import { encodeStorageKey } from '@main/project-files/projectFileStorage'
 
 export const CANVAS_DIRECTORY = '.opengalgame/canvases'
 

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 
 import { AppException } from '@common/errors/AppException'
-import { ProjectFileErrorCodes } from '@domain/project-files/errors/ProjectFileErrorCodes'
+import { ProjectFileErrorCodes } from '@shared/project-files'
 import { assertRelativePath } from '@infrastructure/git/containedPath'
 
 export const PROJECT_INPUT_FORMAT_VERSION = 1

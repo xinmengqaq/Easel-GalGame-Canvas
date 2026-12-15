@@ -1,8 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { ExecutionBudget } from '@infrastructure/ai/execution/ExecutionBudget'
-import { SceneGenerationProgressPublisher } from '@infrastructure/scene-generation/workflow/SceneGenerationProgressPublisher'
-import type { SceneGenerationWorkflowProgress } from '@application/scene-generation/models/SceneGenerationExecution'
+import { ExecutionBudget } from '@main/ai/execution/ExecutionBudget'
+import { SceneGenerationProgressPublisher } from '@main/scenes/generation/run/progress'
+import type { SceneGenerationWorkflowProgress } from '@main/scenes/generation/state'
 
 afterEach(() => {
   vi.useRealTimers()

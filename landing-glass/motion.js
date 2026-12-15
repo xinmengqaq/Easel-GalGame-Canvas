@@ -65,6 +65,14 @@
     });
   };
 
+  const trailerIntro = () => {
+    gsap.from('.trailer-poster', {
+      y: 40, scale: .9, transformOrigin: '50% 0%', duration: 1, ease: 'power3.out',
+      clearProps: 'transform,transformOrigin',
+      scrollTrigger: { trigger: '.trailer-frame', start: 'top 92%', once: true }
+    });
+  };
+
   /* 01: edges draw, a hand brings the scene card onto the table. */
   const arrange = () => {
     const stage = q('.stage-arrange');
@@ -690,6 +698,7 @@
     run(deskScene);
     run(storyThread);
     run(sectionHeads);
+    run(trailerIntro);
     run(arrange);
     run(read);
     run(approve);

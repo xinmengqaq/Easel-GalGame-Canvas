@@ -5,8 +5,8 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, expect, it } from 'vitest'
 
-import { ManageProjectVersioning } from '@application/project-versioning/services/impl/ManageProjectVersioning'
-import { createSceneGeneration } from '@bootstrap/sceneGeneration'
+import { ManageProjectVersioning } from '@main/project-versioning/ManageProjectVersioning'
+import { createSceneGeneration } from '@main/scenes/generation/create'
 import { createProjectVersioningGateways } from '@infrastructure/project-versioning/createProjectVersioningGateways'
 
 const opengalgameRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')

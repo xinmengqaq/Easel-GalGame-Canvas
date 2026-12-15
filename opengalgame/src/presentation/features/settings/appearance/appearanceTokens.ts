@@ -1,10 +1,10 @@
-import type { SaveAppearanceSettingsDTO } from '@application/settings/appearance/dto/AppearanceSettingsDTO'
 import type {
-  AppearanceSettingsVO,
-  FontPresetOptionVO
-} from '@application/settings/appearance/vo/AppearanceSettingsVO'
+  AppearanceFontPreset,
+  AppearanceSettings,
+  AppearanceSettingsView
+} from '@shared/appearance'
 
-export type AppearanceValues = SaveAppearanceSettingsDTO
+export type AppearanceValues = AppearanceSettings
 
 export const DEFAULT_SYSTEM_FONT_STACK =
   'system-ui, -apple-system, "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif'
@@ -50,7 +50,7 @@ export function resolveEffectiveGlassOpacities(
 }
 
 export type TextWidthMeasurer = (font: string, text: string) => number
-export type FontAvailabilityProbe = (preset: FontPresetOptionVO) => boolean
+export type FontAvailabilityProbe = (preset: AppearanceFontPreset) => boolean
 
 const FONT_PROBE_SAMPLES = ['永和九年岁在癸丑 AaBbGg019', '把心动写成可以选择的故事。'] as const
 const FONT_PROBE_SIZES = [16, 24] as const
@@ -131,7 +131,7 @@ export const probeLocalFontAvailability: FontAvailabilityProbe = (preset) => {
 }
 
 export function isSystemFontAvailable(
-  preset: FontPresetOptionVO | undefined,
+  preset: AppearanceFontPreset | undefined,
   probe: FontAvailabilityProbe = probeLocalFontAvailability
 ): boolean {
   if (!preset || preset.id === 'system' || preset.bundled) return true
@@ -169,7 +169,7 @@ export function bodyTextSizeValueText(size: number): string {
 }
 
 export function resolveShellFontFamily(
-  preset: FontPresetOptionVO | undefined,
+  preset: AppearanceFontPreset | undefined,
   available: boolean
 ): string {
   if (!preset || preset.id === 'system' || !available) {
@@ -194,7 +194,7 @@ export function resolveEffectiveReducedMotion(
 
 export function resolveAppearanceState(
   values: AppearanceValues,
-  fontPresets: readonly FontPresetOptionVO[],
+  fontPresets: readonly AppearanceFontPreset[],
   probe: FontAvailabilityProbe = probeLocalFontAvailability
 ): AppliedAppearanceState {
   const preset = fontPresets.find((item) => item.id === values.fontPresetId)
@@ -220,7 +220,7 @@ export function resolveAppearanceState(
 
 export function applyAppearanceTokens(
   values: AppearanceValues,
-  fontPresets: readonly FontPresetOptionVO[],
+  fontPresets: readonly AppearanceFontPreset[],
   root: HTMLElement | null = typeof document !== 'undefined' ? document.documentElement : null,
   probe: FontAvailabilityProbe = probeLocalFontAvailability
 ): AppliedAppearanceState {
@@ -239,7 +239,7 @@ export function applyAppearanceTokens(
   return resolved
 }
 
-export function pickAppearanceValues(vo: AppearanceSettingsVO): AppearanceValues {
+export function pickAppearanceValues(vo: AppearanceSettingsView): AppearanceValues {
   return {
     fontPresetId: vo.fontPresetId,
     bodyTextSize: vo.bodyTextSize,

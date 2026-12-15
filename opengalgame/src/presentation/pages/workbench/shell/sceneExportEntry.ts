@@ -1,6 +1,5 @@
-import type { SavedSceneVersionVO } from '@application/scene-export/vo/SavedSceneVersionVO'
-import type { SceneExportVersionReference } from '@application/scene-export/vo/SceneExportVO'
-import type { AjaxResult } from '@common/contracts/AjaxResult'
+import type { SavedSceneVersion, SceneExportVersionReference } from '@shared/scene-export'
+import type { AjaxResult } from '@shared/result'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
 
 import type { WorkbenchSaveState } from '@presentation/features/workbench-session/workbenchSession.types'
@@ -14,12 +13,10 @@ const exportSaveBlockedStates: Partial<Record<WorkbenchSaveState, true>> = {
   committedUnsubmitted: true
 }
 
-
-
 /** 工作台挂载、切换场景或生成提交后，把后端最新可导出正式版本读成导出前置。 */
 export function latestSavedSceneVersionOfResult(
-  result: AjaxResult<SavedSceneVersionVO | null>
-): SavedSceneVersionVO | null {
+  result: AjaxResult<SavedSceneVersion | null>
+): SavedSceneVersion | null {
   if (result.code !== ErrorCodes.success || result.data === undefined) return null
   return result.data
 }
@@ -29,7 +26,7 @@ export function latestSavedSceneVersionOfResult(
  * 只认完整身份与内容依据；身份不完整时按没有版本处理。
  */
 export function savedSceneVersionOfResult(
-  version: SavedSceneVersionVO | null
+  version: SavedSceneVersion | null
 ): SavedSceneVersionFact | null {
   if (version === null) return null
   const contentDigest = version.contentBasis.digest.trim()
@@ -41,9 +38,10 @@ export function savedSceneVersionOfResult(
 }
 
 /** 预览保存成功时只接受预览来源；其他来源不在这里伪造。 */
-export function savedSceneVersionOfPreviewSave(
-  saved: { readonly requestId: string; readonly contentBasis: SavedSceneVersionFact['contentBasis'] }
-): SavedSceneVersionFact | null {
+export function savedSceneVersionOfPreviewSave(saved: {
+  readonly requestId: string
+  readonly contentBasis: SavedSceneVersionFact['contentBasis']
+}): SavedSceneVersionFact | null {
   return normalizeSavedSceneVersionFact({
     versionReference: { kind: 'preview-save', requestId: saved.requestId },
     contentBasis: saved.contentBasis

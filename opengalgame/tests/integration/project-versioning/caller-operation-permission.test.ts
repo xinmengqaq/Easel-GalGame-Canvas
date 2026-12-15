@@ -4,12 +4,12 @@ import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { AppException } from '@common/errors/AppException'
-import { ProjectVersioningErrorCodes } from '@domain/project-versioning/errors/ProjectVersioningErrorCodes'
+import { ProjectVersioningErrorCodes } from '@common/errors/ProjectVersioningErrorCodes'
 import { createProjectVersioningGateways } from '@infrastructure/project-versioning/createProjectVersioningGateways'
-import type * as ProjectWorkRootModule from '@infrastructure/project-versioning/projectWorkRoot'
+import type * as ProjectWorkRootModule from '@main/projects/projectWorkRoot'
 import { writeProjectRegistrations } from '@infrastructure/projects/projectRegistrations'
 
-vi.mock('@infrastructure/project-versioning/projectWorkRoot', async (importOriginal) => {
+vi.mock('@main/projects/projectWorkRoot', async (importOriginal) => {
   const actual = await importOriginal<typeof ProjectWorkRootModule>()
   return {
     ...actual,

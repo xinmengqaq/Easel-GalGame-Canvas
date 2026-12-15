@@ -3,13 +3,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 
-import type { SceneGenerationInputsDTO } from '@application/scene-generation/dto/SceneGenerationDTO'
-import { ExecutionBudget } from '@infrastructure/ai/execution/ExecutionBudget'
-import { authorizedInputReadPath } from '@infrastructure/scene-generation/agents/context/authorizedInputs'
+import type { SceneGenerationInputs } from '@shared/sceneGenerationRequest'
+import { ExecutionBudget } from '@main/ai/execution/ExecutionBudget'
+import { authorizedInputReadPath } from '@main/scenes/generation/run/context'
 import {
   SceneCandidateToolbox,
   createSceneReadAuthority
-} from '@infrastructure/scene-generation/pi/SceneCandidateToolbox'
+} from '@main/scenes/generation/run/pi/toolbox'
 
 const roots: string[] = []
 
@@ -17,7 +17,7 @@ afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
 })
 
-function snapshot(): SceneGenerationInputsDTO {
+function snapshot(): SceneGenerationInputs {
   return {
     canvasId: 'canvas',
     arrangementVersion: 'arrangement',

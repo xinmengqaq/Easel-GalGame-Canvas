@@ -7,40 +7,37 @@ import type {
   PiAgentExecutor,
   PiAgentRunRequest,
   PiAgentRunResult
-} from '@infrastructure/ai/pi/PiAgentExecutor'
-import type { FilePromptLoader } from '@infrastructure/ai/prompts/FilePromptLoader'
-import type { FileSkillLoader } from '@infrastructure/ai/skills/FileSkillLoader'
-import type { SceneArtifactGateway } from '@application/scene-generation/ports/SceneArtifactGateway'
+} from '@main/ai/pi/PiAgentExecutor'
+import type { FilePromptLoader } from '@main/ai/prompts/FilePromptLoader'
+import type { FileSkillLoader } from '@main/ai/skills/FileSkillLoader'
+import type { SceneArtifactGateway } from '@main/scenes/generation/contracts'
 import type {
   SceneGenerationDependencies,
   SceneGenerationCoordinator
-} from '@application/scene-generation/services/impl/SceneGenerationCoordinator'
-import type { SceneGenerationRenderDependencies } from '@application/scene-generation/services/impl/SceneGenerationRenderDependencies'
-import { OpenSceneGenerationCandidatePreviewUseCase } from '@application/scene-generation/services/impl/OpenSceneGenerationCandidatePreviewUseCase'
-import type { SceneGenerationDomainService } from '@domain/scene-generation/services/SceneGenerationDomainService'
-import { SceneGenerationDomainServiceImpl } from '@domain/scene-generation/services/impl/SceneGenerationDomainServiceImpl'
+} from '@main/scenes/generation/run/coordinator'
+import type { SceneGenerationRenderDependencies } from '@main/scenes/generation/query/render'
+import { OpenCandidatePreview } from '@main/scenes/generation/interaction/candidatePreview'
+import { SceneGenerationDomain } from '@main/scenes/generation/run/domain'
 import type {
   SceneGenerationCandidate,
   SceneGenerationExecution,
   SceneGenerationRuntime,
-  SceneGenerationWorkflowProgress
-} from '@application/scene-generation/models/SceneGenerationExecution'
-import type { ReplySceneGenerationInteractionDTO } from '@application/scene-generation/dto/SceneGenerationDTO'
-import type {
+  SceneGenerationWorkflowProgress,
   SceneValidationIssueCode,
   SceneValidationReport
-} from '@domain/scene-generation/models/SceneValidationReport'
-import { PiSceneGenerationWorkflow } from '@infrastructure/scene-generation/pi/PiSceneGenerationWorkflow'
-import { candidateInputDigest } from '@infrastructure/scene-generation/workflow/graph/candidateRevision'
-import { piReviewCheckpointId } from '@infrastructure/scene-generation/workflow/piReviewCheckpoint'
-import { FileSceneGenerationExecutionRepositoryImpl } from '@infrastructure/scene-generation/execution/FileSceneGenerationExecutionRepositoryImpl'
-import { WebGalSceneGenerationHistoryReaderImpl } from '@infrastructure/scene-generation/history/WebGalSceneGenerationHistoryReaderImpl'
-import { AiProjectFileSystemImpl } from '@infrastructure/ai/filesystem/AiProjectFileSystemImpl'
-import { ReadOnlyGenerationCheckpointStore } from '@infrastructure/workflow/checkpoints/ReadOnlyCheckpointStore'
+} from '@main/scenes/generation/state'
+import type { ReplySceneGenerationInteraction } from '@shared/sceneGenerationRequest'
+import { PiSceneGenerationWorkflow } from '@main/scenes/generation/run/pi/workflow'
+import { candidateInputDigest } from '@main/scenes/generation/run/pi/candidateRevision'
+import { piReviewCheckpointId } from '@main/scenes/generation/run/pi/reviewCheckpoint'
+import { FileSceneGenerationExecutionRepository } from '@main/scenes/generation/run/executionRepository'
+import { WebGalSceneGenerationHistoryReader } from '@main/scenes/generation/query/historyReader'
+import { AiProjectFileSystem } from '@infrastructure/ai/AiProjectFileSystem'
+import { ReadOnlyGenerationCheckpointStore } from '@main/scenes/generation/workflow/checkpoints/ReadOnlyCheckpointStore'
 import {
   readDurableEffects,
   writeDurableEffect
-} from '@infrastructure/workflow/execution/durableEffect'
+} from '@main/scenes/generation/workflow/execution/durableEffect'
 
 const roots: string[] = []
 
@@ -108,7 +105,7 @@ it('工具回执与宿主读回不一致时不保存候选修订', async () => {
         return { baselineState: 'unchanged' as const, lockState: 'unlocked' as const }
       }
     },
-    domain: {} as SceneGenerationDomainService,
+    domain: {} as SceneGenerationDomain,
     prompts: {
       async load() {
         return { reference: { agentId: 'webgal-scene' }, body: 'SYS', digest: 'prompt' }
@@ -215,7 +212,7 @@ it('修正轮没有写入时沿用上一轮真实诊断，不能进入预览', a
         return { baselineState: 'unchanged' as const, lockState: 'unlocked' as const }
       }
     },
-    domain: new SceneGenerationDomainServiceImpl(),
+    domain: new SceneGenerationDomain(),
     prompts: {
       async load() {
         return { reference: { agentId: 'webgal-scene' }, body: 'SYS', digest: 'prompt' }
@@ -266,7 +263,7 @@ it('修正轮没有写入时沿用上一轮真实诊断，不能进入预览', a
     artifactValidation: reported!.artifactValidation
   }
   let opened = 0
-  const preview = new OpenSceneGenerationCandidatePreviewUseCase(
+  const preview = new OpenCandidatePreview(
     {
       deps: {
         history: {
@@ -373,7 +370,7 @@ it('写后取消先保留修订与完成记录，再以取消结束', async () =
         return { baselineState: 'unchanged' as const, lockState: 'unlocked' as const }
       }
     },
-    domain: new SceneGenerationDomainServiceImpl(),
+    domain: new SceneGenerationDomain(),
     prompts: {
       async load() {
         return { reference: { agentId: 'webgal-scene' }, body: 'SYS', digest: 'prompt' }
@@ -412,7 +409,7 @@ it('暂停、继续与历史分叉可用；没有已持久接受的等待时继�
   const workflow = new PiSceneGenerationWorkflow({
     artifacts: {} as Pick<SceneArtifactGateway, 'readCandidate' | 'saveCandidateRevision'>,
     versions: {} as never,
-    domain: {} as SceneGenerationDomainService,
+    domain: {} as SceneGenerationDomain,
     prompts: {} as FilePromptLoader,
     skills: {} as FileSkillLoader,
     stateRoot: join(root, 'state'),
@@ -487,7 +484,7 @@ it('接受当前修订只重读候选并返回可提交结果，不创建模型'
         throw new Error('接受时不重新读取基线；提交网关负责复验')
       }
     },
-    domain: new SceneGenerationDomainServiceImpl(),
+    domain: new SceneGenerationDomain(),
     prompts: {} as FilePromptLoader,
     skills: {} as FileSkillLoader,
     stateRoot: join(root, 'state'),
@@ -599,7 +596,7 @@ it('提出修改在当前候选上执行修改轮，重置修正次数并重新�
         return { baselineState: 'unchanged' as const, lockState: 'unlocked' as const }
       }
     },
-    domain: new SceneGenerationDomainServiceImpl(),
+    domain: new SceneGenerationDomain(),
     prompts: {
       async load() {
         return { reference: { agentId: 'webgal-scene' }, body: 'SYS', digest: 'prompt' }
@@ -700,7 +697,7 @@ it('重启后已完成的修改轮直接复用修订，不创建模型或重复�
         return { baselineState: 'unchanged' as const, lockState: 'unlocked' as const }
       }
     },
-    domain: new SceneGenerationDomainServiceImpl(),
+    domain: new SceneGenerationDomain(),
     prompts: {
       async load() {
         return { reference: { agentId: 'webgal-scene' }, body: 'SYS', digest: 'prompt' }
@@ -778,7 +775,7 @@ it('重启时修改写入结果不明则停止重放，不重跑模型', async (
       }
     },
     versions: {} as never,
-    domain: {} as SceneGenerationDomainService,
+    domain: {} as SceneGenerationDomain,
     prompts: {
       async load() {
         return { reference: { agentId: 'webgal-scene' }, body: 'SYS', digest: 'prompt' }
@@ -880,7 +877,7 @@ it('写前题组只读等待，整组回答后在同一操作首次生成候选�
         return { baselineState: 'unchanged' as const, lockState: 'unlocked' as const }
       }
     },
-    domain: new SceneGenerationDomainServiceImpl(),
+    domain: new SceneGenerationDomain(),
     prompts: {
       async load() {
         return { reference: { agentId: 'webgal-scene' }, body: 'SYS', digest: 'prompt' }
@@ -1030,7 +1027,7 @@ it('重启后已完成的整组回答写入直接复用修订，两次结算都�
         return { baselineState: 'unchanged' as const, lockState: 'unlocked' as const }
       }
     },
-    domain: new SceneGenerationDomainServiceImpl(),
+    domain: new SceneGenerationDomain(),
     prompts: {
       async load() {
         return { reference: { agentId: 'webgal-scene' }, body: 'SYS', digest: 'prompt' }
@@ -1105,7 +1102,7 @@ it('整组回答只留下 started 时用已记录候选快照补一次完成记�
         return { baselineState: 'unchanged' as const, lockState: 'unlocked' as const }
       }
     },
-    domain: new SceneGenerationDomainServiceImpl(),
+    domain: new SceneGenerationDomain(),
     prompts: {
       async load() {
         return { reference: { agentId: 'webgal-scene' }, body: 'SYS', digest: 'prompt' }
@@ -1173,7 +1170,7 @@ it('整组回答只有 started 且没有可归属候选时停止，不调用模�
       }
     },
     versions: {} as never,
-    domain: {} as SceneGenerationDomainService,
+    domain: {} as SceneGenerationDomain,
     prompts: {
       async load() {
         return { reference: { agentId: 'webgal-scene' }, body: 'SYS', digest: 'prompt' }
@@ -1234,7 +1231,7 @@ it('整组回答的完成记录与当前输入不匹配时停止恢复', async (
       }
     },
     versions: {} as never,
-    domain: {} as SceneGenerationDomainService,
+    domain: {} as SceneGenerationDomain,
     prompts: {
       async load() {
         return { reference: { agentId: 'webgal-scene' }, body: 'SYS', digest: 'prompt' }
@@ -1291,7 +1288,7 @@ it('其他操作的完成记录不能冒充本次整组回答写入', async () =
       }
     },
     versions: {} as never,
-    domain: {} as SceneGenerationDomainService,
+    domain: {} as SceneGenerationDomain,
     prompts: {
       async load() {
         return { reference: { agentId: 'webgal-scene' }, body: 'SYS', digest: 'prompt' }
@@ -1349,7 +1346,7 @@ it('整组回答完成记录的候选修订不是当前候选时停止恢复', a
       }
     },
     versions: {} as never,
-    domain: {} as SceneGenerationDomainService,
+    domain: {} as SceneGenerationDomain,
     prompts: {
       async load() {
         return { reference: { agentId: 'webgal-scene' }, body: 'SYS', digest: 'prompt' }
@@ -1435,7 +1432,7 @@ it('已有候选时旧整组回答被拒绝，不能覆盖当前候选', async (
   const workflow = new PiSceneGenerationWorkflow({
     artifacts: {} as Pick<SceneArtifactGateway, 'readCandidate' | 'saveCandidateRevision'>,
     versions: {} as never,
-    domain: {} as SceneGenerationDomainService,
+    domain: {} as SceneGenerationDomain,
     prompts: {} as FilePromptLoader,
     skills: {} as FileSkillLoader,
     stateRoot: join(root, 'state'),
@@ -1493,7 +1490,7 @@ it('同一草稿和同一诊断签名再次出现时停止自动修正，等待�
         return { baselineState: 'unchanged' as const, lockState: 'unlocked' as const }
       }
     },
-    domain: new SceneGenerationDomainServiceImpl(),
+    domain: new SceneGenerationDomain(),
     prompts: {
       async load() {
         return { reference: { agentId: 'webgal-scene' }, body: 'SYS', digest: 'prompt' }
@@ -1573,7 +1570,7 @@ it('自动修正达到上限后等待人工，allowedReplies 不含接受', asyn
         return { baselineState: 'unchanged' as const, lockState: 'unlocked' as const }
       }
     },
-    domain: new SceneGenerationDomainServiceImpl(),
+    domain: new SceneGenerationDomain(),
     prompts: {
       async load() {
         return { reference: { agentId: 'webgal-scene' }, body: 'SYS', digest: 'prompt' }
@@ -1657,7 +1654,7 @@ it('连续对白缺少上下文时立即等待作者说明，不自动改写', a
         return { baselineState: 'unchanged' as const, lockState: 'unlocked' as const }
       }
     },
-    domain: new SceneGenerationDomainServiceImpl(),
+    domain: new SceneGenerationDomain(),
     prompts: {
       async load() {
         return { reference: { agentId: 'webgal-scene' }, body: 'SYS', digest: 'prompt' }
@@ -1736,7 +1733,7 @@ it('同一说明出现在另一条语句仍算进展，不判停滞', async () =
         return { baselineState: 'unchanged' as const, lockState: 'unlocked' as const }
       }
     },
-    domain: new SceneGenerationDomainServiceImpl(),
+    domain: new SceneGenerationDomain(),
     prompts: {
       async load() {
         return { reference: { agentId: 'webgal-scene' }, body: 'SYS', digest: 'prompt' }
@@ -1795,12 +1792,12 @@ it('历史读取把写前题组按执行记录原样呈现，不冒充已发布�
       allowedReplies: ['answers', 'discard']
     }
   }
-  const executions = new FileSceneGenerationExecutionRepositoryImpl(root)
+  const executions = new FileSceneGenerationExecutionRepository(root)
   await executions.createExecution(execution)
-  const reader = new WebGalSceneGenerationHistoryReaderImpl(
+  const reader = new WebGalSceneGenerationHistoryReader(
     stateRoot,
     new ReadOnlyGenerationCheckpointStore(stateRoot),
-    new AiProjectFileSystemImpl(root),
+    new AiProjectFileSystem(root),
     executions
   )
   const scope = {
@@ -1887,7 +1884,7 @@ function answeredExecutionOf(
   workspaceRoot: string,
   candidateSnapshotId: string | undefined
 ): SceneGenerationExecution {
-  const reply: ReplySceneGenerationInteractionDTO = {
+  const reply: ReplySceneGenerationInteraction = {
     projectId: 'project',
     sceneId: 'scene',
     operationId: 'operation',

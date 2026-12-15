@@ -2,16 +2,15 @@ import { QueryClient } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 
-import type { SaveSceneCanvasArrangementDTO } from '@application/scene-canvas/dto/SceneCanvasDTO'
-import type { SceneCanvasArrangementVO } from '@application/scene-canvas/vo/SceneCanvasArrangementVO'
-import type { AjaxResult } from '@common/contracts/AjaxResult'
+import type { SaveSceneCanvasArrangement, SceneCanvasArrangementView } from '@shared/scene-canvas'
+import type { AjaxResult } from '@shared/result'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
 import {
   PROJECT_WORKSPACE_NOT_READY_CODE,
   workbenchFeedback
 } from '@presentation/feedback/workbenchFeedback'
-import type { ProjectClient } from '@interfaces/client/ProjectClient'
-import type { ProjectFilesClient } from '@interfaces/project-files/client/ProjectFilesClient'
+import type { ProjectClient } from '@client/ProjectClient'
+import type { ProjectFilesClient } from '@client/ProjectFilesClient'
 import {
   createWorkbenchCommands,
   type WorkbenchCommands
@@ -35,7 +34,7 @@ function ok<T>(data: T): AjaxResult<T> {
   return { code: ErrorCodes.success, msg: 'ok', data }
 }
 
-function arrangement(): SceneCanvasArrangementVO {
+function arrangement(): SceneCanvasArrangementView {
   return {
     projectId: 'p-01',
     sceneId: 'scene-1',
@@ -87,7 +86,7 @@ interface FakeCalls {
   deleteCard: number
   editPromptBody: number
   promptBodies: string[]
-  save: SaveSceneCanvasArrangementDTO[]
+  save: SaveSceneCanvasArrangement[]
 }
 
 function createFakeClient(options?: {
@@ -106,11 +105,11 @@ function createFakeClient(options?: {
     promptBodies: [],
     save: []
   }
-  const echo = (request: { arrangement: SceneCanvasArrangementVO }): SceneCanvasArrangementVO =>
+  const echo = (request: { arrangement: SceneCanvasArrangementView }): SceneCanvasArrangementView =>
     structuredClone(request.arrangement)
   const client = {
     editCard: async (request: {
-      arrangement: SceneCanvasArrangementVO
+      arrangement: SceneCanvasArrangementView
       cardId: string
       title?: string
       summary?: string
@@ -132,14 +131,14 @@ function createFakeClient(options?: {
       )
       return ok(next)
     },
-    deleteCard: async (request: { arrangement: SceneCanvasArrangementVO; cardId: string }) => {
+    deleteCard: async (request: { arrangement: SceneCanvasArrangementView; cardId: string }) => {
       calls.deleteCard += 1
       const next = echo(request)
       next.cards = next.cards.filter((card) => card.cardId !== request.cardId)
       return ok(next)
     },
     editPromptBody: async (request: {
-      arrangement: SceneCanvasArrangementVO
+      arrangement: SceneCanvasArrangementView
       cardId: string
       body: string
     }) => {
@@ -154,7 +153,7 @@ function createFakeClient(options?: {
       )
       return ok(next)
     },
-    saveSceneCanvasArrangement: async (request: SaveSceneCanvasArrangementDTO) => {
+    saveSceneCanvasArrangement: async (request: SaveSceneCanvasArrangement) => {
       calls.save.push(request)
       if (options?.saveGate) await options.saveGate
       const code = options?.saveCodes?.shift() ?? options?.saveCode
@@ -581,7 +580,7 @@ describe('工作台命令', () => {
     let copiedLayout: { x: number; y: number; width: number; height: number } | null = null
     const client = {
       copyCard: async (request: {
-        arrangement: SceneCanvasArrangementVO
+        arrangement: SceneCanvasArrangementView
         layout: { x: number; y: number; width: number; height: number }
       }) => {
         copiedLayout = request.layout
@@ -654,10 +653,10 @@ describe('画布读取', () => {
     tight.cards = tight.cards.map((card) =>
       card.cardId === 'img' ? { ...card, layout: { ...card.layout, x: 320 } } : card
     )
-    const saves: SaveSceneCanvasArrangementDTO[] = []
+    const saves: SaveSceneCanvasArrangement[] = []
     const client = {
       readSceneCanvasArrangement: async () => ok(tight),
-      saveSceneCanvasArrangement: async (request: SaveSceneCanvasArrangementDTO) => {
+      saveSceneCanvasArrangement: async (request: SaveSceneCanvasArrangement) => {
         saves.push(request)
         return ok(structuredClone(request.arrangement))
       }
@@ -673,17 +672,15 @@ describe('画布读取', () => {
     expect(state.past).toHaveLength(0)
     expect(saves).toHaveLength(1)
     expect(saves[0]?.reason).toBe('periodic')
-    expect(saves[0]?.arrangement.cards.find((card) => card.cardId === 'img')?.layout.x).toBe(
-      332
-    )
+    expect(saves[0]?.arrangement.cards.find((card) => card.cardId === 'img')?.layout.x).toBe(332)
   })
 
   it('装载时卡片已满足间距则不发起保存', async () => {
     startSession()
-    const saves: SaveSceneCanvasArrangementDTO[] = []
+    const saves: SaveSceneCanvasArrangement[] = []
     const client = {
       readSceneCanvasArrangement: async () => ok(arrangement()),
-      saveSceneCanvasArrangement: async (request: SaveSceneCanvasArrangementDTO) => {
+      saveSceneCanvasArrangement: async (request: SaveSceneCanvasArrangement) => {
         saves.push(request)
         return ok(structuredClone(request.arrangement))
       }

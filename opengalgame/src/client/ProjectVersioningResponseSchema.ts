@@ -1,0 +1,93 @@
+import { z } from 'zod'
+
+import type {
+  VersionHistoryClear,
+  VersionHistoryPage,
+  VersionHistoryUndo
+} from '@shared/project-versioning'
+import type { AjaxResult } from '@shared/result'
+import { ErrorCodes } from '@common/errors/ErrorCodes'
+import { failureResultSchema } from './FailureResultSchema'
+
+const targetSchema = z.strictObject({
+  kind: z.string(),
+  id: z.string()
+})
+
+const entrySchema = z.strictObject({
+  historyId: z.string(),
+  sourceModule: z.string(),
+  targets: z.array(targetSchema),
+  saveMode: z.enum(['manual', 'system']),
+  contentSource: z.enum(['operation', 'ai']),
+  title: z.string(),
+  summary: z.string(),
+  createdAt: z.string(),
+  state: z.enum(['已提交', '已回退']),
+  canUndo: z.boolean(),
+  canClear: z.boolean()
+})
+
+const historyPageSchema = z.strictObject({
+  entries: z.array(entrySchema),
+  nextCursor: z.string().nullable()
+})
+
+const undoResultSchema = z.strictObject({
+  historyId: z.string(),
+  state: z.literal('已回退')
+})
+
+const clearResultSchema = z.strictObject({
+  clearedCount: z.number().int().min(0)
+})
+
+const historyPageResultSchema = z.union([
+  z.strictObject({
+    code: z.literal(ErrorCodes.success),
+    msg: z.string(),
+    data: historyPageSchema
+  }),
+  failureResultSchema
+])
+
+const undoResultAjaxSchema = z.union([
+  z.strictObject({
+    code: z.literal(ErrorCodes.success),
+    msg: z.string(),
+    data: undoResultSchema
+  }),
+  failureResultSchema
+])
+
+const clearResultAjaxSchema = z.union([
+  z.strictObject({
+    code: z.literal(ErrorCodes.success),
+    msg: z.string(),
+    data: clearResultSchema
+  }),
+  failureResultSchema
+])
+
+function parseResult<T>(schema: z.ZodType<T>, value: unknown): T | null {
+  const parsed = schema.safeParse(value)
+  return parsed.success ? parsed.data : null
+}
+
+export function parseVersionHistoryPageResult(
+  value: unknown
+): AjaxResult<VersionHistoryPage> | null {
+  return parseResult(historyPageResultSchema, value)
+}
+
+export function parseVersionHistoryUndoResult(
+  value: unknown
+): AjaxResult<VersionHistoryUndo> | null {
+  return parseResult(undoResultAjaxSchema, value)
+}
+
+export function parseVersionHistoryClearResult(
+  value: unknown
+): AjaxResult<VersionHistoryClear> | null {
+  return parseResult(clearResultAjaxSchema, value)
+}

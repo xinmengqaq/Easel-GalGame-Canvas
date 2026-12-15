@@ -1,18 +1,18 @@
 import type {
   VersionContentSource,
+  VersionHistoryEntry,
   VersionSaveMode
-} from '@application/project-versioning/dto/ProjectVersioningDTO'
-import type { VersionHistoryEntryVO } from '@application/project-versioning/vo/VersionHistoryVO'
+} from '@shared/project-versioning'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
 
 export type HistoryFilter = 'all' | VersionSaveMode
 
 export type HistoryListItem =
-  | { kind: 'entry'; entry: VersionHistoryEntryVO }
+  | { kind: 'entry'; entry: VersionHistoryEntry }
   | {
       kind: 'systemGroup'
       groupId: string
-      entries: readonly VersionHistoryEntryVO[]
+      entries: readonly VersionHistoryEntry[]
     }
 
 export type HistoryDaySection = {
@@ -116,9 +116,9 @@ const historyFullDay = new Intl.DateTimeFormat('zh-CN', {
   day: 'numeric'
 })
 
-export function groupHistory(entries: readonly VersionHistoryEntryVO[]): HistoryListItem[] {
+export function groupHistory(entries: readonly VersionHistoryEntry[]): HistoryListItem[] {
   const items: HistoryListItem[] = []
-  let run: VersionHistoryEntryVO[] = []
+  let run: VersionHistoryEntry[] = []
   const flush = (): void => {
     if (run.length === 0) return
     if (run.length === 1) {
@@ -163,7 +163,7 @@ export function historyDayLabel(value: string, now = new Date()): string {
 }
 
 export function groupHistoryByDay(
-  entries: readonly VersionHistoryEntryVO[],
+  entries: readonly VersionHistoryEntry[],
   now = new Date()
 ): HistoryDaySection[] {
   const sections: HistoryDaySection[] = []
@@ -221,7 +221,7 @@ export function formatHistoryTime(value: string, now = new Date()): string {
 }
 
 export function formatHistoryRange(
-  entries: readonly VersionHistoryEntryVO[],
+  entries: readonly VersionHistoryEntry[],
   now = new Date()
 ): string {
   if (entries.length === 0) return ''
@@ -248,7 +248,7 @@ export function historyResultMessage(result: HistoryActionResult): string {
 }
 
 export function removeClearedEntries(
-  entries: readonly VersionHistoryEntryVO[],
+  entries: readonly VersionHistoryEntry[],
   selection:
     | { kind: 'entry'; historyId: string }
     | {
@@ -257,7 +257,7 @@ export function removeClearedEntries(
         throughHistoryId: string
         contentSource?: 'operation' | 'ai'
       }
-): VersionHistoryEntryVO[] {
+): VersionHistoryEntry[] {
   if (selection.kind === 'entry') {
     return entries.filter((entry) => entry.historyId !== selection.historyId)
   }

@@ -5,18 +5,18 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
 
 import type {
-  SceneGenerationForkVO,
-  SceneGenerationHistoryPageVO,
-  SceneGenerationHistorySummaryVO,
-  SceneGenerationRenderProgressEventVO,
-  SceneGenerationRenderStatusVO
-} from '@application/scene-generation/vo/SceneGenerationRenderVO'
-import type { AjaxResult } from '@common/contracts/AjaxResult'
+  SceneGenerationFork,
+  SceneGenerationHistoryPage,
+  SceneGenerationHistorySummary,
+  SceneGenerationRenderProgressEvent,
+  SceneGenerationRenderStatus
+} from '@shared/sceneGenerationRender'
+import type { AjaxResult } from '@shared/result'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import { FailureReasons } from '@common/errors/FailureReasons'
-import type { ProjectClient } from '@interfaces/client/ProjectClient'
-import type { SceneGenerationClient } from '@interfaces/scene-generation/client/SceneGenerationClient'
+import { FailureReasons } from '@shared/failureReasons'
+import type { ProjectClient } from '@client/ProjectClient'
+import type { SceneGenerationClient } from '@client/SceneGenerationClient'
 import type { WorkbenchSaveState } from '@presentation/features/workbench-session/workbenchSession.types'
 import {
   START_ABORTED_NOTICE,
@@ -27,7 +27,7 @@ import {
 } from '@presentation/pages/workbench/drawer/generation/useGenerationActions'
 import {
   useSceneGeneration,
-  type SceneGenerationController,
+  type SceneGenerationHandlers,
   type UseSceneGenerationOptions
 } from '@presentation/pages/workbench/drawer/generation/useSceneGeneration'
 import {
@@ -64,8 +64,8 @@ function missing(): AjaxResult<never> {
 
 function statusOf(
   operationId: string,
-  overrides: Partial<SceneGenerationRenderStatusVO> = {}
-): SceneGenerationRenderStatusVO {
+  overrides: Partial<SceneGenerationRenderStatus> = {}
+): SceneGenerationRenderStatus {
   return {
     projectId,
     sceneId,
@@ -96,7 +96,7 @@ function statusOf(
   }
 }
 
-function summaryOf(operationId: string): SceneGenerationHistorySummaryVO {
+function summaryOf(operationId: string): SceneGenerationHistorySummary {
   return {
     projectId,
     sceneId,
@@ -134,7 +134,7 @@ async function waitFor(predicate: () => boolean): Promise<void> {
 }
 
 interface MountedScene {
-  readonly controller: () => SceneGenerationController
+  readonly controller: () => SceneGenerationHandlers
   update: (next: Partial<SceneOptions>) => Promise<void>
   unmount: () => Promise<void>
 }
@@ -142,7 +142,7 @@ interface MountedScene {
 const mounted: MountedScene[] = []
 
 async function mountSceneGeneration(options: SceneOptions): Promise<MountedScene> {
-  let current: SceneGenerationController | null = null
+  let current: SceneGenerationHandlers | null = null
   let props = options
   const Probe = (): null => {
     current = useSceneGeneration(props)
@@ -197,23 +197,23 @@ interface ClientHooks {
   readonly listHistory: (request: {
     projectId: string
     sceneId: string
-  }) => Promise<AjaxResult<SceneGenerationHistoryPageVO>>
+  }) => Promise<AjaxResult<SceneGenerationHistoryPage>>
   readonly status: (request: {
     projectId: string
     sceneId: string
     operationId: string
-  }) => Promise<AjaxResult<SceneGenerationRenderStatusVO>>
+  }) => Promise<AjaxResult<SceneGenerationRenderStatus>>
   readonly latest: (request: {
     projectId: string
     sceneId: string
-  }) => Promise<AjaxResult<SceneGenerationRenderStatusVO | null>>
-  readonly start: () => Promise<AjaxResult<SceneGenerationRenderStatusVO>>
+  }) => Promise<AjaxResult<SceneGenerationRenderStatus | null>>
+  readonly start: () => Promise<AjaxResult<SceneGenerationRenderStatus>>
   readonly cancel: (request: {
     projectId: string
     sceneId: string
     operationId: string
-  }) => Promise<AjaxResult<SceneGenerationRenderStatusVO>>
-  readonly fork: () => Promise<AjaxResult<SceneGenerationForkVO>>
+  }) => Promise<AjaxResult<SceneGenerationRenderStatus>>
+  readonly fork: () => Promise<AjaxResult<SceneGenerationFork>>
   readonly subscribeProgress: SceneGenerationClient['subscribeProgress']
 }
 
@@ -254,8 +254,8 @@ function sceneOptions(
 
 describe('开始生成与首次状态读取的顺序', () => {
   it('首次状态未核实时按钮与动作共用同一个禁止原因，且不发送保存或启动', async () => {
-    const history = deferred<AjaxResult<SceneGenerationHistoryPageVO>>()
-    const started = deferred<AjaxResult<SceneGenerationRenderStatusVO>>()
+    const history = deferred<AjaxResult<SceneGenerationHistoryPage>>()
+    const started = deferred<AjaxResult<SceneGenerationRenderStatus>>()
     const saveCanvas = immediateSave()
     const startSpy = vi.fn(() => started.promise)
     const client = fakeClient({
@@ -301,10 +301,10 @@ describe('开始生成与首次状态读取的顺序', () => {
   })
 
   it('读回在 saveCanvas 之前落地时启动继续，只发一次 start，新操作可见并可订阅进度', async () => {
-    let items: SceneGenerationHistorySummaryVO[] = [summaryOf('operation-a')]
-    const readbackHistory = deferred<AjaxResult<SceneGenerationHistoryPageVO>>()
+    let items: SceneGenerationHistorySummary[] = [summaryOf('operation-a')]
+    const readbackHistory = deferred<AjaxResult<SceneGenerationHistoryPage>>()
     const saveCanvas = deferred<{ ok: true }>()
-    const started = deferred<AjaxResult<SceneGenerationRenderStatusVO>>()
+    const started = deferred<AjaxResult<SceneGenerationRenderStatus>>()
     const startSpy = vi.fn(() => started.promise)
     let reloadCalls = 0
     const client = fakeClient({
@@ -354,8 +354,8 @@ describe('开始生成与首次状态读取的顺序', () => {
   })
 
   it('读回发现已有活动任务时不再发出 start，并显示同一禁止原因', async () => {
-    let items: SceneGenerationHistorySummaryVO[] = [summaryOf('operation-a')]
-    const readbackHistory = deferred<AjaxResult<SceneGenerationHistoryPageVO>>()
+    let items: SceneGenerationHistorySummary[] = [summaryOf('operation-a')]
+    const readbackHistory = deferred<AjaxResult<SceneGenerationHistoryPage>>()
     const saveCanvas = deferred<{ ok: true }>()
     const startSpy = vi.fn(async () => ok(statusOf('operation-b')))
     let listCalls = 0
@@ -409,9 +409,9 @@ describe('开始生成与首次状态读取的顺序', () => {
   })
 
   it('读回在 client.start 之后落地时，启动结果不静默消失，新操作可见', async () => {
-    let items: SceneGenerationHistorySummaryVO[] = [summaryOf('operation-a')]
-    const readbackHistory = deferred<AjaxResult<SceneGenerationHistoryPageVO>>()
-    const started = deferred<AjaxResult<SceneGenerationRenderStatusVO>>()
+    let items: SceneGenerationHistorySummary[] = [summaryOf('operation-a')]
+    const readbackHistory = deferred<AjaxResult<SceneGenerationHistoryPage>>()
+    const started = deferred<AjaxResult<SceneGenerationRenderStatus>>()
     const startSpy = vi.fn(() => started.promise)
     let listCalls = 0
     const client = fakeClient({
@@ -454,10 +454,10 @@ describe('开始生成与首次状态读取的顺序', () => {
   })
 
   it('读回把视图切到旧操作后再次点击不会多发一次 start', async () => {
-    let items: SceneGenerationHistorySummaryVO[] = [summaryOf('operation-a')]
-    const readbackHistory = deferred<AjaxResult<SceneGenerationHistoryPageVO>>()
+    let items: SceneGenerationHistorySummary[] = [summaryOf('operation-a')]
+    const readbackHistory = deferred<AjaxResult<SceneGenerationHistoryPage>>()
     const saveCanvas = deferred<{ ok: true }>()
-    const started = deferred<AjaxResult<SceneGenerationRenderStatusVO>>()
+    const started = deferred<AjaxResult<SceneGenerationRenderStatus>>()
     const startSpy = vi.fn(() => started.promise)
     let listCalls = 0
     const client = fakeClient({
@@ -507,9 +507,9 @@ describe('开始生成与首次状态读取的顺序', () => {
   })
 
   it('启动失败在被动读回之后仍显示，不静默丢弃', async () => {
-    let items: SceneGenerationHistorySummaryVO[] = [summaryOf('operation-a')]
-    const readbackHistory = deferred<AjaxResult<SceneGenerationHistoryPageVO>>()
-    const started = deferred<AjaxResult<SceneGenerationRenderStatusVO>>()
+    let items: SceneGenerationHistorySummary[] = [summaryOf('operation-a')]
+    const readbackHistory = deferred<AjaxResult<SceneGenerationHistoryPage>>()
+    const started = deferred<AjaxResult<SceneGenerationRenderStatus>>()
     const startSpy = vi.fn(() => started.promise)
     let listCalls = 0
     const client = fakeClient({
@@ -555,8 +555,8 @@ describe('开始生成与首次状态读取的顺序', () => {
   })
 
   it('saveCanvas 抛错在被动读回之后仍显示为启动失败，不静默消失', async () => {
-    let items: SceneGenerationHistorySummaryVO[] = [summaryOf('operation-a')]
-    const readbackHistory = deferred<AjaxResult<SceneGenerationHistoryPageVO>>()
+    let items: SceneGenerationHistorySummary[] = [summaryOf('operation-a')]
+    const readbackHistory = deferred<AjaxResult<SceneGenerationHistoryPage>>()
     const saveCanvas = deferred<{ ok: true }>()
     const startSpy = vi.fn(async () => ok(statusOf('operation-b')))
     let listCalls = 0
@@ -596,13 +596,11 @@ describe('开始生成与首次状态读取的顺序', () => {
     expect(host.controller().status?.operationId).toBe('operation-readback')
     expect(host.controller().actionError?.kind).toBe('start')
     expect(host.controller().actionError?.message).toBe('画布保存通道异常')
-    expect(host.controller().startNotice).toBe(
-      `${START_SWITCHED_FAILURE_PREFIX}画布保存通道异常`
-    )
+    expect(host.controller().startNotice).toBe(`${START_SWITCHED_FAILURE_PREFIX}画布保存通道异常`)
   })
 
   it('作者显式换任务后不强制跳回，启动结果以固定提示保留原动作归属', async () => {
-    const started = deferred<AjaxResult<SceneGenerationRenderStatusVO>>()
+    const started = deferred<AjaxResult<SceneGenerationRenderStatus>>()
     const startSpy = vi.fn(() => started.promise)
     const client = fakeClient({
       listHistory: async () =>
@@ -646,7 +644,7 @@ describe('开始生成与首次状态读取的顺序', () => {
   })
 
   it('切场景的首帧先阻断启动；已派发的启动在切场景后不再发出，并留下归属提示', async () => {
-    const sceneTwoHistory = deferred<AjaxResult<SceneGenerationHistoryPageVO>>()
+    const sceneTwoHistory = deferred<AjaxResult<SceneGenerationHistoryPage>>()
     const saveCanvas = deferred<{ ok: true }>()
     const startSpy = vi.fn(async () => ok(statusOf('operation-b')))
     const client = fakeClient({
@@ -696,7 +694,7 @@ describe('开始生成与首次状态读取的顺序', () => {
 
 describe('选中记录的状态读取事实', () => {
   it('操作存在但检查点读取失败时保留显式选择与当前视图，只显示目标读取错误', async () => {
-    let pinnedStatus: AjaxResult<SceneGenerationRenderStatusVO> = ok(
+    let pinnedStatus: AjaxResult<SceneGenerationRenderStatus> = ok(
       statusOf('operation-u', { state: 'running', stage: 'generating' })
     )
     const client = fakeClient({
@@ -736,14 +734,14 @@ describe('选中记录的状态读取事实', () => {
   })
 
   it('只有结构化“操作不存在”才清选择；回退记录与回退为空分别提示', async () => {
-    let pinnedStatus: AjaxResult<SceneGenerationRenderStatusVO> = ok(
+    let pinnedStatus: AjaxResult<SceneGenerationRenderStatus> = ok(
       statusOf('operation-u', { state: 'running', stage: 'generating' })
     )
-    let items: SceneGenerationHistorySummaryVO[] = [summaryOf('operation-source')]
-    let unfinishedItems: SceneGenerationRenderStatusVO[] = [
+    let items: SceneGenerationHistorySummary[] = [summaryOf('operation-source')]
+    let unfinishedItems: SceneGenerationRenderStatus[] = [
       statusOf('operation-u', { state: 'running', stage: 'generating' })
     ]
-    let latestStatus: SceneGenerationRenderStatusVO | null = null
+    let latestStatus: SceneGenerationRenderStatus | null = null
     const client = fakeClient({
       listHistory: async () => ok({ items, unfinished: unfinishedItems }),
       status: async (request) =>
@@ -790,7 +788,7 @@ const forkSource = {
   checkpointId: 'checkpoint-source'
 }
 
-function forkStatus(operationId: string): SceneGenerationForkVO {
+function forkStatus(operationId: string): SceneGenerationFork {
   return {
     status: statusOf(operationId, { state: 'running', stage: 'generating' }),
     source: { summary: '来源记录' }
@@ -800,8 +798,8 @@ function forkStatus(operationId: string): SceneGenerationForkVO {
 interface ForkThenStartResult {
   readonly host: MountedScene
   readonly client: SceneGenerationClient
-  readonly startSpy: Mock<() => Promise<AjaxResult<SceneGenerationRenderStatusVO>>>
-  readonly forkSpy: Mock<() => Promise<AjaxResult<SceneGenerationForkVO>>>
+  readonly startSpy: Mock<() => Promise<AjaxResult<SceneGenerationRenderStatus>>>
+  readonly forkSpy: Mock<() => Promise<AjaxResult<SceneGenerationFork>>>
 }
 
 /**
@@ -809,11 +807,11 @@ interface ForkThenStartResult {
  * 三次测试共用同一真实 hook 宿主，只改启动的最终响应。
  */
 async function forkThenFinishStart(
-  startOutcome: AjaxResult<SceneGenerationRenderStatusVO>,
-  forkOutcome: AjaxResult<SceneGenerationForkVO> = ok(forkStatus('operation-fork'))
+  startOutcome: AjaxResult<SceneGenerationRenderStatus>,
+  forkOutcome: AjaxResult<SceneGenerationFork> = ok(forkStatus('operation-fork'))
 ): Promise<ForkThenStartResult> {
-  const started = deferred<AjaxResult<SceneGenerationRenderStatusVO>>()
-  const forked = deferred<AjaxResult<SceneGenerationForkVO>>()
+  const started = deferred<AjaxResult<SceneGenerationRenderStatus>>()
+  const forked = deferred<AjaxResult<SceneGenerationFork>>()
   const startSpy = vi.fn(() => started.promise)
   const forkSpy = vi.fn(() => forked.promise)
   const client = fakeClient({
@@ -836,9 +834,7 @@ async function forkThenFinishStart(
     startPromise = host.controller().start()
     forkPromise = host.controller().forkFromHistory(forkSource)
   })
-  await waitFor(
-    () => startSpy.mock.calls.length === 1 && forkSpy.mock.calls.length === 1
-  )
+  await waitFor(() => startSpy.mock.calls.length === 1 && forkSpy.mock.calls.length === 1)
 
   await act(async () => {
     forked.resolve(forkOutcome)
@@ -884,9 +880,7 @@ describe('分叉先成功后迟到的启动结果', () => {
 
     expect(host.controller().status?.operationId).toBe('operation-fork')
     expect(host.controller().actionError).toBeNull()
-    expect(host.controller().startNotice).toBe(
-      `${START_SWITCHED_FAILURE_PREFIX}${conflict.msg}`
-    )
+    expect(host.controller().startNotice).toBe(`${START_SWITCHED_FAILURE_PREFIX}${conflict.msg}`)
     expect(startSpy).toHaveBeenCalledTimes(1)
     expect(forkSpy).toHaveBeenCalledTimes(1)
 
@@ -896,10 +890,7 @@ describe('分叉先成功后迟到的启动结果', () => {
   })
 
   it('通信失败如实说结果待确认，不冒充确认失败也不引导直接重试', async () => {
-    const unknown = failed(
-      ErrorCodes.communicationFailed,
-      '与主进程通信失败，操作结果待确认'
-    )
+    const unknown = failed(ErrorCodes.communicationFailed, '与主进程通信失败，操作结果待确认')
     const { host, client, startSpy } = await forkThenFinishStart(unknown)
 
     expect(host.controller().status?.operationId).toBe('operation-fork')
@@ -935,8 +926,8 @@ describe('分叉先成功后迟到的启动结果', () => {
 interface StartThenForkResult {
   readonly host: MountedScene
   readonly client: SceneGenerationClient
-  readonly startSpy: Mock<() => Promise<AjaxResult<SceneGenerationRenderStatusVO>>>
-  readonly forkSpy: Mock<() => Promise<AjaxResult<SceneGenerationForkVO>>>
+  readonly startSpy: Mock<() => Promise<AjaxResult<SceneGenerationRenderStatus>>>
+  readonly forkSpy: Mock<() => Promise<AjaxResult<SceneGenerationFork>>>
   readonly forkOutcome: ForkFromHistoryOutcome
 }
 
@@ -945,10 +936,10 @@ interface StartThenForkResult {
  * 与 fork-first 共用同一个真实宿主和假客户端，只调换两个 deferred 的结算顺序。
  */
 async function startThenFinishFork(
-  startOutcome: AjaxResult<SceneGenerationRenderStatusVO>
+  startOutcome: AjaxResult<SceneGenerationRenderStatus>
 ): Promise<StartThenForkResult> {
-  const started = deferred<AjaxResult<SceneGenerationRenderStatusVO>>()
-  const forked = deferred<AjaxResult<SceneGenerationForkVO>>()
+  const started = deferred<AjaxResult<SceneGenerationRenderStatus>>()
+  const forked = deferred<AjaxResult<SceneGenerationFork>>()
   const startSpy = vi.fn(() => started.promise)
   const forkSpy = vi.fn(() => forked.promise)
   const client = fakeClient({
@@ -971,9 +962,7 @@ async function startThenFinishFork(
     startPromise = host.controller().start()
     forkPromise = host.controller().forkFromHistory(forkSource)
   })
-  await waitFor(
-    () => startSpy.mock.calls.length === 1 && forkSpy.mock.calls.length === 1
-  )
+  await waitFor(() => startSpy.mock.calls.length === 1 && forkSpy.mock.calls.length === 1)
 
   await act(async () => {
     started.resolve(startOutcome)
@@ -1021,9 +1010,7 @@ describe('启动先结算后分叉返回', () => {
 
     expect(host.controller().status?.operationId).toBe('operation-fork')
     expect(host.controller().actionError).toBeNull()
-    expect(host.controller().startNotice).toBe(
-      `${START_SWITCHED_FAILURE_PREFIX}${conflict.msg}`
-    )
+    expect(host.controller().startNotice).toBe(`${START_SWITCHED_FAILURE_PREFIX}${conflict.msg}`)
     expect(forkOutcome).toMatchObject({ kind: 'forked' })
     expect(startSpy).toHaveBeenCalledTimes(1)
     expect(forkSpy).toHaveBeenCalledTimes(1)
@@ -1067,8 +1054,8 @@ describe('历史中已有生成对普通启动的门禁', () => {
   })
 
   function selectedTerminalClient(
-    unfinished: () => readonly SceneGenerationRenderStatusVO[],
-    start: () => Promise<AjaxResult<SceneGenerationRenderStatusVO>>
+    unfinished: () => readonly SceneGenerationRenderStatus[],
+    start: () => Promise<AjaxResult<SceneGenerationRenderStatus>>
   ): SceneGenerationClient {
     return fakeClient({
       listHistory: async () =>
@@ -1151,7 +1138,7 @@ describe('历史中已有生成对普通启动的门禁', () => {
   })
 
   it('未完成列表刷新为不再阻断后，原禁止原因解除且启动恢复可用', async () => {
-    let unfinished: readonly SceneGenerationRenderStatusVO[] = [pendingGenerate]
+    let unfinished: readonly SceneGenerationRenderStatus[] = [pendingGenerate]
     const startSpy = vi.fn(async () =>
       ok(statusOf('operation-new', { state: 'running', stage: 'generating' }))
     )
@@ -1198,8 +1185,8 @@ describe('权威终态让旧发现项失效', () => {
   })
 
   it('取消 blocking A 后旧发现项不复活；C 终态不误挡且新 D 仍可发现', async () => {
-    let unfinishedItems: SceneGenerationRenderStatusVO[] = [blockingA]
-    let progressListener: ((event: SceneGenerationRenderProgressEventVO) => void) | null = null
+    let unfinishedItems: SceneGenerationRenderStatus[] = [blockingA]
+    let progressListener: ((event: SceneGenerationRenderProgressEvent) => void) | null = null
     let statusC = statusOf('operation-c', {
       state: 'running',
       stage: 'generating',
@@ -1265,9 +1252,9 @@ describe('权威终态让旧发现项失效', () => {
     expect(cancelSpy).toHaveBeenCalledTimes(1)
     expect(host.controller().actionError).toBeNull()
     await waitFor(() => host.controller().status?.state === 'cancelled')
-    expect(
-      host.controller().unfinished.some((item) => item.operationId === 'operation-a')
-    ).toBe(false)
+    expect(host.controller().unfinished.some((item) => item.operationId === 'operation-a')).toBe(
+      false
+    )
     expect(host.controller().startBlockedReason).toBeNull()
 
     // 迟到的发现响应仍带回已终态的 A，不能复活旧阻断。

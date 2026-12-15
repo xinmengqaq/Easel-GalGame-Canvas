@@ -1,7 +1,7 @@
 import { Activity, Check, ChevronDown, Sparkles } from 'lucide-react'
 import type { ReactElement } from 'react'
 
-import type { SceneGenerationRenderStage } from '@application/scene-generation/vo/SceneGenerationRenderVO'
+import type { SceneGenerationRenderStage } from '@shared/sceneGenerationRender'
 import { Task, TaskTrigger } from '@presentation/components/ai-elements/task'
 import { Popover, PopoverContent, PopoverTrigger } from '@presentation/components/ui/popover'
 import { CountUp } from '../CountUp'

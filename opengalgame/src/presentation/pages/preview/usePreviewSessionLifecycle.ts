@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type {
-  SceneContentBasisVO,
+  SceneContentBasis,
   ScenePreviewLockState,
-  ScenePreviewSessionVO
-} from '@application/scene-preview/vo/ScenePreviewSessionVO'
+  ScenePreviewSession
+} from '@shared/scene-preview'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { ScenePreviewClient } from '@interfaces/scene-preview/client/ScenePreviewClient'
+import type { ScenePreviewClient } from '@client/ScenePreviewClient'
 
 import type { PreviewFailureView } from './previewPresentation'
 import type { MutableRef } from './usePreviewDraftEditing'
@@ -18,7 +18,7 @@ interface UsePreviewSessionLifecycleOptions {
   readonly projectId: string
   readonly sceneId: string
   readonly availabilityStatus: 'checking' | 'available' | 'blocked' | 'failed'
-  readonly initializeDraft: (session: ScenePreviewSessionVO) => void
+  readonly initializeDraft: (session: ScenePreviewSession) => void
   readonly resetDraft: () => void
   readonly closeDraft: () => void
   readonly resetStage: () => void
@@ -32,17 +32,17 @@ export interface UsePreviewSessionLifecycleResult {
   readonly openFailure: PreviewFailureView | null
   readonly retryOpen: () => void
   readonly reopen: () => Promise<boolean>
-  readonly session: ScenePreviewSessionVO | null
-  readonly contentBasis: SceneContentBasisVO | null
+  readonly session: ScenePreviewSession | null
+  readonly contentBasis: SceneContentBasis | null
   readonly lockState: ScenePreviewLockState
   readonly closing: boolean
   readonly closeError: PreviewFailureView | null
   readonly closeSession: () => Promise<boolean>
-  readonly sessionRef: MutableRef<ScenePreviewSessionVO | null>
-  readonly basisRef: MutableRef<SceneContentBasisVO | null>
+  readonly sessionRef: MutableRef<ScenePreviewSession | null>
+  readonly basisRef: MutableRef<SceneContentBasis | null>
   readonly lockRef: MutableRef<ScenePreviewLockState>
   readonly closingRef: MutableRef<boolean>
-  readonly replaceBasis: (basis: SceneContentBasisVO) => void
+  readonly replaceBasis: (basis: SceneContentBasis) => void
   readonly markLocked: () => void
   readonly syncSessionRef: () => void
   readonly syncLockBasisRefs: () => void
@@ -64,15 +64,15 @@ export function usePreviewSessionLifecycle({
   const [openNonce, setOpenNonce] = useState(0)
   const [sessionState, setSessionState] = useState<PreviewSessionUiState>('opening')
   const [openFailure, setOpenFailure] = useState<PreviewFailureView | null>(null)
-  const [session, setSession] = useState<ScenePreviewSessionVO | null>(null)
-  const [contentBasis, setContentBasis] = useState<SceneContentBasisVO | null>(null)
+  const [session, setSession] = useState<ScenePreviewSession | null>(null)
+  const [contentBasis, setContentBasis] = useState<SceneContentBasis | null>(null)
   const [lockOverride, setLockOverride] = useState<ScenePreviewLockState | null>(null)
   const [closing, setClosing] = useState(false)
   const [closeError, setCloseError] = useState<PreviewFailureView | null>(null)
 
-  const sessionRef = useRef<ScenePreviewSessionVO | null>(null)
+  const sessionRef = useRef<ScenePreviewSession | null>(null)
   const lockRef = useRef<ScenePreviewLockState>('unknown')
-  const basisRef = useRef<SceneContentBasisVO | null>(null)
+  const basisRef = useRef<SceneContentBasis | null>(null)
   const openAttempt = useRef(0)
   const closingRef = useRef(false)
   const collaboratorsRef = useRef({
@@ -99,7 +99,7 @@ export function usePreviewSessionLifecycle({
 
   const effectiveLock: ScenePreviewLockState = lockOverride ?? session?.lockState ?? 'unknown'
 
-  const replaceBasis = useCallback((basis: SceneContentBasisVO) => {
+  const replaceBasis = useCallback((basis: SceneContentBasis) => {
     basisRef.current = basis
     setContentBasis(basis)
   }, [])

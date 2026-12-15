@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import type { SceneGenerationRenderStatusVO } from '@application/scene-generation/vo/SceneGenerationRenderVO'
+import type { SceneGenerationRenderStatus } from '@shared/sceneGenerationRender'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import { FailureReasons } from '@common/errors/FailureReasons'
-import type { SceneGenerationClient } from '@interfaces/scene-generation/client/SceneGenerationClient'
+import { FailureReasons } from '@shared/failureReasons'
+import type { SceneGenerationClient } from '@client/SceneGenerationClient'
 import { failureOf } from '@presentation/feedback/failure'
 
 import {
@@ -25,7 +25,7 @@ type Scoped<T> = { scope: string; value: T }
 export type GenerationDiscoveryRefreshResult = { ok: true } | { ok: false; message: string }
 
 type KnownBlocker = {
-  status: SceneGenerationRenderStatusVO
+  status: SceneGenerationRenderStatus
   /** 该事实最近一次由当前状态权威确认的序号；用于判断发现读回是否已过期。 */
   epoch: number
 }
@@ -75,9 +75,10 @@ export const GENERATION_SELECTION_MISMATCH_NOTICE = '所选生成记录读取异
  * 只有仓储以结构化事实肯定“该操作不存在”才允许清掉显式选择。
  * `invalidRequest` 也可能来自检查点缺失/损坏或身份不符，不能凭码判定。
  */
-export function generationOperationMissing(
-  result: { readonly code: number; readonly reason?: string }
-): boolean {
+export function generationOperationMissing(result: {
+  readonly code: number
+  readonly reason?: string
+}): boolean {
   return (
     result.code === ErrorCodes.invalidRequest &&
     result.reason === FailureReasons.sceneGenerationOperationMissing
@@ -95,11 +96,11 @@ export async function readGenerationHistory(
   projectId: string,
   sceneId: string
 ): Promise<
-  | { kind: 'empty'; unfinished: readonly SceneGenerationRenderStatusVO[] }
+  | { kind: 'empty'; unfinished: readonly SceneGenerationRenderStatus[] }
   | {
       kind: 'status'
-      status: SceneGenerationRenderStatusVO
-      unfinished: readonly SceneGenerationRenderStatusVO[]
+      status: SceneGenerationRenderStatus
+      unfinished: readonly SceneGenerationRenderStatus[]
     }
   | { kind: 'error'; message: string; forbidden: boolean }
 > {
@@ -181,10 +182,10 @@ export async function readGenerationHistory(
  * 操作不在当前列表或不属于当前场景时返回 null。
  */
 export function unfinishedSelectionOf(
-  unfinished: readonly SceneGenerationRenderStatusVO[],
+  unfinished: readonly SceneGenerationRenderStatus[],
   operationId: string,
   scope: { projectId: string; sceneId: string }
-): SceneGenerationRenderStatusVO | null {
+): SceneGenerationRenderStatus | null {
   return (
     unfinished.find(
       (status) =>
@@ -211,7 +212,7 @@ export async function reconcileGenerationStatus(options: {
   readonly token: GenerationSelectionToken
   readonly isCancelled: () => boolean
   readonly isSelectionCurrent: (token: GenerationSelectionToken) => boolean
-  readonly applyStatus: (status: SceneGenerationRenderStatusVO) => void
+  readonly applyStatus: (status: SceneGenerationRenderStatus) => void
 }): Promise<GenerationReconcileOutcome> {
   const result = await options.client.status({
     projectId: options.projectId,
@@ -234,14 +235,14 @@ export async function reconcileGenerationStatus(options: {
 export type GenerationViewRead =
   | {
       readonly kind: 'status'
-      readonly status: SceneGenerationRenderStatusVO
-      readonly unfinished: readonly SceneGenerationRenderStatusVO[]
+      readonly status: SceneGenerationRenderStatus
+      readonly unfinished: readonly SceneGenerationRenderStatus[]
       /** 显式选择的记录已不存在，status 只是明确的回退结果。 */
       readonly lostSelection: boolean
     }
   | {
       readonly kind: 'empty'
-      readonly unfinished: readonly SceneGenerationRenderStatusVO[]
+      readonly unfinished: readonly SceneGenerationRenderStatus[]
       readonly lostSelection: boolean
     }
   | {
@@ -249,7 +250,7 @@ export type GenerationViewRead =
       message: string
       forbidden: boolean
       target: boolean
-      unfinished?: readonly SceneGenerationRenderStatusVO[]
+      unfinished?: readonly SceneGenerationRenderStatus[]
     }
   | { kind: 'cancelled' }
 
@@ -266,11 +267,11 @@ export type GenerationViewReloadTarget = {
   readonly token: GenerationSelectionToken
   readonly isAborted: () => boolean
   readonly isSelectionCurrent: (token: GenerationSelectionToken) => boolean
-  readonly currentStatus: () => SceneGenerationRenderStatusVO | null
+  readonly currentStatus: () => SceneGenerationRenderStatus | null
   readonly clearPin: () => void
-  readonly applyStatus: (status: SceneGenerationRenderStatusVO) => void
+  readonly applyStatus: (status: SceneGenerationRenderStatus) => void
   readonly clearStatus: () => void
-  readonly setUnfinished: (unfinished: readonly SceneGenerationRenderStatusVO[]) => void
+  readonly setUnfinished: (unfinished: readonly SceneGenerationRenderStatus[]) => void
   /** 第二参数为 true 时错误只属于发起请求的操作/代次，选择变化后隐藏。 */
   readonly setLoadError: (message: string | null, target?: boolean) => void
   readonly setUnavailable: (message: string | null) => void
@@ -385,7 +386,7 @@ function useLiveStatusReconcile(
   sceneId: string,
   liveOperationId: string | null,
   selection: GenerationSelectionSession,
-  applyStatus: (status: SceneGenerationRenderStatusVO) => void
+  applyStatus: (status: SceneGenerationRenderStatus) => void
 ): void {
   useEffect(() => {
     if (!liveOperationId) return
@@ -420,7 +421,7 @@ interface UseGenerationStatusOptions {
   readonly client: SceneGenerationClient
   readonly projectId: string
   readonly sceneId: string
-  readonly statusRef: MutableRef<SceneGenerationRenderStatusVO | null>
+  readonly statusRef: MutableRef<SceneGenerationRenderStatus | null>
   readonly resetDraft: () => void
 }
 
@@ -428,13 +429,13 @@ interface UseGenerationStatusOptions {
 export type GenerationStatusCheck = 'checking' | 'ready' | 'failed'
 
 export interface UseGenerationStatusResult {
-  readonly status: SceneGenerationRenderStatusVO | null
+  readonly status: SceneGenerationRenderStatus | null
   readonly loading: boolean
   /** 当前场景是否已经核对过任务状态：首次读取、切场景和重载期间为 checking。 */
   readonly statusCheck: GenerationStatusCheck
   readonly loadError: string | null
   readonly unavailableReason: string | null
-  readonly unfinished: readonly SceneGenerationRenderStatusVO[]
+  readonly unfinished: readonly SceneGenerationRenderStatus[]
   readonly progress: readonly GenerationProgressStep[]
   readonly progressNotice: string | null
   /** 显式选择的记录失效时的固定提示；只在当前场景显示。 */
@@ -445,18 +446,18 @@ export interface UseGenerationStatusResult {
    * 返回可等待完成信号：读取失败、异常或作用域已变化时返回 ok:false。
    */
   readonly refreshDiscovery: () => Promise<GenerationDiscoveryRefreshResult>
-  readonly applyStatus: (incoming: SceneGenerationRenderStatusVO) => void
+  readonly applyStatus: (incoming: SceneGenerationRenderStatus) => void
   /**
    * 作者动作成功后安装它返回的视图。若进入的是另一个操作，先登记显式切换，
    * 使此前已派发、迟到的动作不再有资格写回或把错误贴到新视图。
    */
-  readonly applyActionStatus: (incoming: SceneGenerationRenderStatusVO) => void
+  readonly applyActionStatus: (incoming: SceneGenerationRenderStatus) => void
   /** 只从已读取列表切换当前视图；不恢复。成功后记住该任务，重载按身份刷新。 */
   readonly selectUnfinished: (operationId: string) => boolean
-  readonly scopedStatus: () => SceneGenerationRenderStatusVO | null
+  readonly scopedStatus: () => SceneGenerationRenderStatus | null
   readonly scope: string
   readonly scopeRef: MutableRef<string>
-  readonly statusRef: MutableRef<SceneGenerationRenderStatusVO | null>
+  readonly statusRef: MutableRef<SceneGenerationRenderStatus | null>
   /** 发起请求时捕获；响应后必须用 isSelectionCurrent 核对。 */
   readonly selectionToken: () => GenerationSelectionToken
   readonly isSelectionCurrent: (token: GenerationSelectionToken) => boolean
@@ -476,7 +477,7 @@ export function useGenerationStatus({
   statusRef,
   resetDraft
 }: UseGenerationStatusOptions): UseGenerationStatusResult {
-  const [status, setStatus] = useState<SceneGenerationRenderStatusVO | null>(null)
+  const [status, setStatus] = useState<SceneGenerationRenderStatus | null>(null)
   const [loading, setLoading] = useState(false)
   const [viewCheck, setViewCheck] = useState<{
     scope: string
@@ -484,9 +485,9 @@ export function useGenerationStatus({
   } | null>(null)
   const [loadError, setLoadError] = useState<ScopedError | null>(null)
   const [unavailable, setUnavailable] = useState<Scoped<string> | null>(null)
-  const [unfinished, setUnfinished] = useState<
-    Scoped<readonly SceneGenerationRenderStatusVO[]> | null
-  >(null)
+  const [unfinished, setUnfinished] = useState<Scoped<
+    readonly SceneGenerationRenderStatus[]
+  > | null>(null)
   const [progress, setProgress] = useState<readonly GenerationProgressStep[]>([])
   const [progressNotice, setProgressNotice] = useState<Scoped<ProgressNotice> | null>(null)
   const [selectionNotice, setSelectionNotice] = useState<Scoped<string> | null>(null)
@@ -526,14 +527,14 @@ export function useGenerationStatus({
   const applyDiscovery = useCallback(
     (
       scopeKey: string,
-      items: readonly SceneGenerationRenderStatusVO[],
+      items: readonly SceneGenerationRenderStatus[],
       readId: number,
       readEpoch: number
     ): void => {
       if (scopeRef.current !== scopeKey || readId < appliedDiscoveryReadIdRef.current) return
       appliedDiscoveryReadIdRef.current = readId
       const facts = discoveryFactsFor(discoveryFactsRef, scopeKey)
-      const merged = new Map<string, SceneGenerationRenderStatusVO>()
+      const merged = new Map<string, SceneGenerationRenderStatus>()
       for (const item of items) {
         if (isTerminalState(item.state)) {
           facts.terminalOperationIds.add(item.operationId)
@@ -591,10 +592,7 @@ export function useGenerationStatus({
     }
   }, [applyDiscovery, client, projectId, sceneId, scope])
 
-  const selectionToken = useCallback(
-    (): GenerationSelectionToken => selection.token(),
-    [selection]
-  )
+  const selectionToken = useCallback((): GenerationSelectionToken => selection.token(), [selection])
 
   const isSelectionCurrent = useCallback(
     (token: GenerationSelectionToken): boolean => selection.isCurrent(token),
@@ -616,7 +614,7 @@ export function useGenerationStatus({
   }, [resetDraft, selection])
 
   const applyStatus = useCallback(
-    (incoming: SceneGenerationRenderStatusVO): void => {
+    (incoming: SceneGenerationRenderStatus): void => {
       if (incoming.projectId !== projectId || incoming.sceneId !== sceneId) return
       const current = statusRef.current
       const merged = mergeRenderStatus(current, incoming)
@@ -676,7 +674,7 @@ export function useGenerationStatus({
   )
 
   const applyActionStatus = useCallback(
-    (incoming: SceneGenerationRenderStatusVO): void => {
+    (incoming: SceneGenerationRenderStatus): void => {
       if (
         incoming.projectId === projectId &&
         incoming.sceneId === sceneId &&
@@ -719,9 +717,7 @@ export function useGenerationStatus({
           setUnfinished: (value) => applyDiscovery(key, value, discoveryReadId, discoveryReadEpoch),
           setLoadError: (message, target) =>
             setLoadError(
-              message === null
-                ? null
-                : { scope: key, value: message, ...(target ? { token } : {}) }
+              message === null ? null : { scope: key, value: message, ...(target ? { token } : {}) }
             ),
           setUnavailable: (message) =>
             setUnavailable(message === null ? null : { scope: key, value: message }),
@@ -754,11 +750,7 @@ export function useGenerationStatus({
   ])
 
   const statusCheck: GenerationStatusCheck =
-    !projectId || !sceneId
-      ? 'ready'
-      : viewCheck?.scope === scope
-        ? viewCheck.phase
-        : 'checking'
+    !projectId || !sceneId ? 'ready' : viewCheck?.scope === scope ? viewCheck.phase : 'checking'
 
   const visibleStatus =
     status && status.projectId === projectId && status.sceneId === sceneId ? status : null
@@ -802,18 +794,21 @@ export function useGenerationStatus({
         reload()
       }
     )
-  }, [applyStatus, client, liveBranchId, liveOperationId, liveThreadId, projectId, reload, sceneId, selection])
-
-  useLiveStatusReconcile(
+  }, [
+    applyStatus,
     client,
-    projectId,
-    sceneId,
+    liveBranchId,
     liveOperationId,
-    selection,
-    applyStatus
-  )
+    liveThreadId,
+    projectId,
+    reload,
+    sceneId,
+    selection
+  ])
 
-  const scopedStatus = useCallback((): SceneGenerationRenderStatusVO | null => {
+  useLiveStatusReconcile(client, projectId, sceneId, liveOperationId, selection, applyStatus)
+
+  const scopedStatus = useCallback((): SceneGenerationRenderStatus | null => {
     const current = statusRef.current
     return current && current.projectId === projectId && current.sceneId === sceneId
       ? current

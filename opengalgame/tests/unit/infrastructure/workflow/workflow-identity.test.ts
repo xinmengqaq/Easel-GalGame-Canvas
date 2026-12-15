@@ -6,7 +6,7 @@ import {
   createWorkflowIdentity,
   langGraphThreadKey,
   scopeFromThreadKey
-} from '@infrastructure/workflow/WorkflowIdentity'
+} from '@main/scenes/generation/workflow/WorkflowIdentity'
 
 const valid = {
   projectId: 'project-a',

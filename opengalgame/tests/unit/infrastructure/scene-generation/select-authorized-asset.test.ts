@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 
-import type { SceneGenerationInputsDTO } from '@application/scene-generation/dto/SceneGenerationDTO'
-import { selectAuthorizedAsset } from '@infrastructure/scene-generation/artifacts/WebGalSceneArtifactGatewayImpl'
+import type { SceneGenerationInputs } from '@shared/sceneGenerationRequest'
+import { selectAuthorizedAsset } from '@main/scenes/generation/run/artifacts'
 
 const path = 'assets/figure/hero.png'
 const reference = { kind: 'figure', rawReference: 'hero.png', relativePath: path }
@@ -36,9 +36,9 @@ it('音频卡不会被图片命令选中', () => {
 
 function asset(
   assetId: string,
-  category: SceneGenerationInputsDTO['assets'][number]['category'],
+  category: SceneGenerationInputs['assets'][number]['category'],
   relativePath = path
-): SceneGenerationInputsDTO['assets'][number] {
+): SceneGenerationInputs['assets'][number] {
   return {
     assetId,
     sourceId: 'hero',

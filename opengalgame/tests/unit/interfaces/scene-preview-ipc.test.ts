@@ -1,31 +1,28 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import type { SceneGenerationCandidatePreviewEvent } from '@shared/sceneGenerationRender'
+import type { ScenePreviewApplication } from '@main/scenes/preview/application'
+
 import type {
-  PreviewDialogueDraftDTO,
-  SaveDialogueChangesDTO
-} from '@application/scene-preview/dto/DialogueSaveDTO'
-import type { ReadCandidatePreviewDTO } from '@application/scene-preview/dto/ReadCandidatePreviewDTO'
-import type { SceneGenerationCandidatePreviewEventVO } from '@application/scene-generation/vo/SceneGenerationRenderVO'
-import type { SceneCandidatePreviewApplicationService } from '@application/scene-preview/services/SceneCandidatePreviewApplicationService'
-import type { ScenePreviewApplicationService } from '@application/scene-preview/services/ScenePreviewApplicationService'
-import type { CandidatePreviewVO } from '@application/scene-preview/vo/CandidatePreviewVO'
-import type {
-  PreviewErrorVO,
-  PreviewRuntimeEventVO
-} from '@application/scene-preview/vo/PreviewRuntimeVO'
-import type { ScenePreviewSessionVO } from '@application/scene-preview/vo/ScenePreviewSessionVO'
+  CandidatePreview,
+  PreviewDialogueDraft,
+  PreviewError,
+  PreviewRuntimeEvent,
+  ReadCandidatePreview,
+  SaveDialogueChangesInput,
+  ScenePreviewSession
+} from '@shared/scene-preview'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import { ScenePreviewErrorCodes } from '@domain/scene-preview/errors/ScenePreviewErrorCodes'
-import type { LoggerGateway } from '@common/logging/LoggerGateway'
-import { createBrowserDesktopBridge } from '@bootstrap/browser/BrowserDesktopBridge'
-import { IpcErrorMapper } from '@interfaces/ipc/errors/IpcErrorMapper'
-import { IpcExceptionHandler } from '@interfaces/ipc/errors/IpcExceptionHandler'
-import { ScenePreviewClientImpl } from '@interfaces/scene-preview/client/ScenePreviewClientImpl'
-import { ScenePreviewController } from '@interfaces/scene-preview/ipc/ScenePreviewController'
-import { registerScenePreviewIpc } from '@interfaces/scene-preview/ipc/registerScenePreviewIpc'
-import { createDesktopBridge } from '@interfaces/preload/DesktopBridge'
-import { parsePreviewCommandResult } from '@interfaces/scene-preview/contracts/ScenePreviewResponseSchema'
+import { ScenePreviewErrorCodes } from '@main/scenes/preview/errors'
+import type { LoggerGateway } from '@main/logging/LoggerGateway'
+import { createBrowserDesktopBridge } from '@dev/browser/BrowserDesktopBridge'
+import { IpcExceptionHandler } from '@main/ipc'
+import { ScenePreviewClient } from '@client/ScenePreviewClient'
+import { ScenePreviewHandlers } from '@main/scenes/preview/ipc/ScenePreviewHandlers'
+import { registerScenePreviewIpc } from '@main/scenes/preview/ipc/registerScenePreviewIpc'
+import { createDesktopBridge } from '@preload/DesktopBridge'
+import { parsePreviewCommandResult } from '@client/ScenePreviewResponseSchema'
 
 const ipc = vi.hoisted(() => ({
   handlers: new Map<string, (event: unknown, input: unknown) => Promise<unknown>>(),
@@ -66,7 +63,7 @@ function basis(): { digest: string; parserVersion: string; engineVersion: string
   return { digest: 'digest-1', parserVersion: '4.6.5', engineVersion: '4.6.5' }
 }
 
-function capabilityFailure(): PreviewErrorVO {
+function capabilityFailure(): PreviewError {
   return {
     code: 'engineCapabilityUnavailable',
     message: '当前舞台不能暂停、继续、捕获或恢复',
@@ -74,7 +71,7 @@ function capabilityFailure(): PreviewErrorVO {
   }
 }
 
-function session(): ScenePreviewSessionVO {
+function session(): ScenePreviewSession {
   return {
     previewSessionId: 'preview-1',
     projectId: 'project-1',
@@ -87,7 +84,7 @@ function session(): ScenePreviewSessionVO {
   }
 }
 
-function candidate(): CandidatePreviewVO {
+function candidate(): CandidatePreview {
   return {
     projectId: 'project-1',
     sceneId: 'scene-1',
@@ -103,7 +100,7 @@ function candidate(): CandidatePreviewVO {
   }
 }
 
-function stageEvent(sequence: number, previewSessionId = 'preview-1'): PreviewRuntimeEventVO {
+function stageEvent(sequence: number, previewSessionId = 'preview-1'): PreviewRuntimeEvent {
   return {
     type: 'stage',
     previewSessionId,
@@ -116,11 +113,11 @@ function stageEvent(sequence: number, previewSessionId = 'preview-1'): PreviewRu
 }
 
 interface PreviewServiceFixture {
-  current: ScenePreviewApplicationService
-  candidate: SceneCandidatePreviewApplicationService
+  current: ScenePreviewApplication
+  candidate: (request: ReadCandidatePreview) => Promise<CandidatePreview>
   calls: string[]
   subscriptions: (() => void)[]
-  publish: ((event: PreviewRuntimeEventVO) => void) | undefined
+  publish: ((event: PreviewRuntimeEvent) => void) | undefined
 }
 
 function services(): PreviewServiceFixture {
@@ -195,12 +192,10 @@ function services(): PreviewServiceFixture {
         return null
       })
     },
-    candidate: {
-      readCandidatePreview: vi.fn(async () => {
-        calls.push('candidate')
-        return candidate()
-      })
-    }
+    candidate: vi.fn(async () => {
+      calls.push('candidate')
+      return candidate()
+    })
   }
   return fixture
 }
@@ -219,7 +214,7 @@ function controller(
   partial = services(),
   events = candidateEvents()
 ): {
-  controller: ScenePreviewController
+  controller: ScenePreviewHandlers
   logs: string[]
   services: PreviewServiceFixture
 } {
@@ -233,10 +228,10 @@ function controller(
   return {
     logs,
     services: partial,
-    controller: new ScenePreviewController(
+    controller: new ScenePreviewHandlers(
       partial.current,
       partial.candidate,
-      new IpcExceptionHandler(logger, new IpcErrorMapper()),
+      new IpcExceptionHandler(logger),
       events
     )
   }
@@ -361,7 +356,7 @@ describe('场景预览用户接口', () => {
 
   it('请求边界拒绝空白、多余字段、路径、生成身份和非法 requestId', async () => {
     const { controller: scenePreview, services: app } = controller()
-    const save: SaveDialogueChangesDTO = {
+    const save: SaveDialogueChangesInput = {
       previewSessionId: 'preview-1',
       requestId: 'request-1',
       baseContentBasis: basis(),
@@ -407,7 +402,7 @@ describe('场景预览用户接口', () => {
 
   it('已知错误保留安全码，路径消息和未知异常不泄漏内部事实', async () => {
     const { controller: scenePreview, services: app, logs } = controller()
-    vi.mocked(app.candidate.readCandidatePreview).mockRejectedValueOnce(
+    vi.mocked(app.candidate).mockRejectedValueOnce(
       new AppException({
         code: ScenePreviewErrorCodes.candidateSessionMissing,
         msg: '候选预览会话不存在'
@@ -597,11 +592,11 @@ describe('场景预览用户接口', () => {
   it('候选事件按类型发到三个固定通道，注销时释放主进程订阅', () => {
     const trusted = trustedWindow()
     ipc.sent.length = 0
-    let publish: ((event: SceneGenerationCandidatePreviewEventVO) => void) | undefined
+    let publish: ((event: SceneGenerationCandidatePreviewEvent) => void) | undefined
     const unsubscribe = vi.fn()
     const candidatePreview = {
       subscribeCandidatePreviewEvents: (
-        listener: (event: SceneGenerationCandidatePreviewEventVO) => void
+        listener: (event: SceneGenerationCandidatePreviewEvent) => void
       ) => {
         publish = listener
         return unsubscribe
@@ -642,7 +637,7 @@ describe('场景预览用户接口', () => {
 
   it('两个窗口各自订阅运行时，只收到自己的事件，销毁和注销只释放本窗口', async () => {
     const app = services()
-    const listeners: ((event: PreviewRuntimeEventVO) => void)[] = []
+    const listeners: ((event: PreviewRuntimeEvent) => void)[] = []
     vi.mocked(app.current.subscribePreviewRuntime).mockImplementation((_request, listener) => {
       app.calls.push('subscribe')
       listeners.push(listener)
@@ -701,14 +696,14 @@ describe('场景预览用户接口', () => {
   it('候选事件在打开返回前已送达窗口，销毁后停止且只保留安全身份', async () => {
     const app = services()
     const { promise: pendingOpen, resolve: resolveOpen } =
-      Promise.withResolvers<ScenePreviewSessionVO>()
+      Promise.withResolvers<ScenePreviewSession>()
     vi.mocked(app.current.openScenePreview).mockReturnValueOnce(pendingOpen)
     const trusted = controllableWindow(7)
-    let publish: ((event: SceneGenerationCandidatePreviewEventVO) => void) | undefined
+    let publish: ((event: SceneGenerationCandidatePreviewEvent) => void) | undefined
     const unsubscribe = vi.fn()
     const candidatePreview = {
       subscribeCandidatePreviewEvents: (
-        listener: (event: SceneGenerationCandidatePreviewEventVO) => void
+        listener: (event: SceneGenerationCandidatePreviewEvent) => void
       ) => {
         publish = listener
         return unsubscribe
@@ -792,7 +787,7 @@ describe('场景预览用户接口', () => {
         return () => undefined
       }
     })
-    const client = new ScenePreviewClientImpl(bridge)
+    const client = new ScenePreviewClient(bridge)
     const seen: number[] = []
     client.subscribeRuntime(
       { previewSessionId: 'preview-1', projectId: 'project-1', sceneId: 'scene-1' },
@@ -815,7 +810,7 @@ describe('场景预览用户接口', () => {
     await expect(
       browser.readScenePreviewAvailability({ projectId: 'project-1', sceneId: 'scene-1' })
     ).resolves.toMatchObject({ code: ErrorCodes.forbidden, msg: '当前环境不支持场景预览' })
-    const draft: PreviewDialogueDraftDTO = {
+    const draft: PreviewDialogueDraft = {
       previewSessionId: 'preview-1',
       expectedRuntimeGeneration: 1,
       dialogueId: '1',
@@ -825,7 +820,7 @@ describe('场景预览用户接口', () => {
     await expect(browser.previewDialogueDraft(draft)).resolves.toMatchObject({
       code: ErrorCodes.forbidden
     })
-    const candidateRequest: ReadCandidatePreviewDTO = {
+    const candidateRequest: ReadCandidatePreview = {
       projectId: 'project-1',
       sceneId: 'scene-1',
       previewSessionId: 'candidate-1'
@@ -837,7 +832,7 @@ describe('场景预览用户接口', () => {
   })
 
   it('候选预览晚订阅补投已缓存事实并按序号去重', async () => {
-    const scope: ReadCandidatePreviewDTO = {
+    const scope: ReadCandidatePreview = {
       projectId: 'project-1',
       sceneId: 'scene-1',
       previewSessionId: 'candidate-1'
@@ -872,7 +867,7 @@ describe('场景预览用户接口', () => {
         return () => undefined
       }
     })
-    const client = new ScenePreviewClientImpl(bridge)
+    const client = new ScenePreviewClient(bridge)
     const delivered: string[] = []
     const stop = client.subscribeCandidatePreview(scope, (event) =>
       delivered.push(`${event.type}:${event.sequence}`)
@@ -914,7 +909,7 @@ describe('场景预览用户接口', () => {
       invoke: async () => payload,
       subscribe: () => () => undefined
     })
-    const client = new ScenePreviewClientImpl(bridge)
+    const client = new ScenePreviewClient(bridge)
     await expect(
       client.selectPreviewDialogue({
         previewSessionId: 'preview-1',

@@ -20,13 +20,13 @@ import { useEffect, useRef, useState, type ReactElement, type RefObject } from '
 import { toast } from 'sonner'
 
 import type {
-  SceneGenerationForkVO,
-  SceneGenerationHistoryDetailVO,
-  SceneGenerationHistorySummaryVO,
-  SceneGenerationRenderStatusVO
-} from '@application/scene-generation/vo/SceneGenerationRenderVO'
+  SceneGenerationFork,
+  SceneGenerationHistoryDetail,
+  SceneGenerationHistorySummary,
+  SceneGenerationRenderStatus
+} from '@shared/sceneGenerationRender'
 import { Button } from '@presentation/components/ui/button'
-import type { SceneGenerationClient } from '@interfaces/scene-generation/client/SceneGenerationClient'
+import type { SceneGenerationClient } from '@client/SceneGenerationClient'
 import {
   activeHistoryRowViewOf,
   historyClock,
@@ -69,9 +69,9 @@ interface GenerationHistoryProps {
   projectId: string
   sceneId: string
   refreshKey?: string
-  activeStatus?: SceneGenerationRenderStatusVO | null
+  activeStatus?: SceneGenerationRenderStatus | null
   /** 没有检查点的未完成操作；它们不是历史条目，选择只切换当前视图。 */
-  unfinished?: readonly SceneGenerationRenderStatusVO[]
+  unfinished?: readonly SceneGenerationRenderStatus[]
   /** 选择未完成操作；调用方只应用安全状态，不恢复。 */
   onSelectUnfinished?: (operationId: string) => void
   canCancel?: boolean
@@ -81,7 +81,7 @@ interface GenerationHistoryProps {
   /** 从历史创建新分支；`viewSwitched` 说明页面是否已采纳新操作。 */
   forkFromHistory: (source: HistoryForkSource) => Promise<ForkFromHistoryOutcome>
   /** 新分支状态已写入页面；调用方负责切换到当前运行标签。 */
-  onForked: (fork: SceneGenerationForkVO) => void
+  onForked: (fork: SceneGenerationFork) => void
   /**
    * 刷新页面级场景发现。创建成功但视图未切换时，没有检查点的新分支
    * 只能通过这次重读进入“需要处理的操作”；未知核对必须等待它完成。
@@ -94,7 +94,7 @@ interface GenerationHistoryProps {
 type HistoryDaySection = {
   key: string
   label: string
-  items: SceneGenerationHistorySummaryVO[]
+  items: SceneGenerationHistorySummary[]
 }
 
 function dayOf(value: string): { key: string; label: string } {
@@ -107,7 +107,7 @@ function dayOf(value: string): { key: string; label: string } {
 }
 
 /** 只按后端已排好的顺序切日，不重排记录。 */
-function groupHistoryByDay(items: readonly SceneGenerationHistorySummaryVO[]): HistoryDaySection[] {
+function groupHistoryByDay(items: readonly SceneGenerationHistorySummary[]): HistoryDaySection[] {
   const sections: HistoryDaySection[] = []
   for (const item of items) {
     const day = dayOf(item.createdAt)
@@ -214,7 +214,7 @@ function HistoryForkSection({
   onRetryDetail,
   actionRef
 }: {
-  detail: SceneGenerationHistoryDetailVO | null
+  detail: SceneGenerationHistoryDetail | null
   loading: boolean
   error: string | null
   forking: boolean
@@ -410,8 +410,8 @@ export function HistoryDetail({
 }: {
   backRef: RefObject<HTMLButtonElement | null>
   onBack: () => void
-  record: SceneGenerationHistorySummaryVO
-  detail: SceneGenerationHistoryDetailVO | null
+  record: SceneGenerationHistorySummary
+  detail: SceneGenerationHistoryDetail | null
   detailLoading: boolean
   detailError: string | null
   forking: boolean
@@ -545,7 +545,7 @@ function HistoryDetailLoader({
   client: SceneGenerationClient
   forkFromHistory: (source: HistoryForkSource) => Promise<ForkFromHistoryOutcome>
   onBack: () => void
-  onForked: (fork: SceneGenerationForkVO) => void
+  onForked: (fork: SceneGenerationFork) => void
   onHistoryReload: () => void
   onOpenRun?: () => void
   /** 刷新页面级场景发现；未知核对只在它真正结束后才更新状态。 */
@@ -554,7 +554,7 @@ function HistoryDetailLoader({
   unknownFork: ForkUnknownEntry | null
   onUnknownFork: (source: ForkUnknownSource, sourceSummary: string, message: string) => void
   onRecheckFork: (source: ForkUnknownSource) => void
-  record: SceneGenerationHistorySummaryVO
+  record: SceneGenerationHistorySummary
 }): ReactElement {
   const detail = useGenerationHistoryDetail({ client, record })
   const [forking, setForking] = useState(false)
@@ -659,7 +659,7 @@ function HistoryDetailLoader({
 
 /**
  * AI 历史：当前场景的真实操作摘要列表与标签内只读详情。记录字段只来自
- * `SceneGenerationHistorySummaryVO`；详情按需读取后端证明的分叉资格。
+ * `SceneGenerationHistorySummary`；详情按需读取后端证明的分叉资格。
  * 不展示操作标识、路径或检查点内部。
  */
 export function GenerationHistory({

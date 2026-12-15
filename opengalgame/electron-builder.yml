@@ -28,7 +28,7 @@ files:
 asarUnpack:
   - resources/**
 extraResources:
-  - from: ../vendor/md-blockkit/LICENSE
+  - from: resources/licenses/md-blockkit-LICENSE.txt
     to: licenses/md-blockkit-LICENSE.txt
 win:
   executableName: Galgasel Canvas

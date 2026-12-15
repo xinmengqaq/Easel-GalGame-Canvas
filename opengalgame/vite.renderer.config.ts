@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'path'
 import type { UserConfig } from 'vite'
 
-import { browserDevFilesPlugin } from './src/bootstrap/browser/devFilePlugin'
+import { browserDevFilesPlugin } from './src/dev/server/plugin'
 
 const rendererRoot = resolve(__dirname, 'src/bootstrap')
 
@@ -32,13 +32,49 @@ function browserFilesMode(): 'real' | 'fixture' {
 const browserFiles = browserFilesMode()
 
 export const rendererAliases = {
+  // 受保护验收入口保留旧路径解析，指向当前实现。
+  '@bootstrap/sceneGeneration': resolve(__dirname, 'src/main/scenes/generation/create.ts'),
+  '@infrastructure/workflow/WorkflowIdentity': resolve(
+    __dirname,
+    'src/main/scenes/generation/workflow/WorkflowIdentity.ts'
+  ),
+  '@domain/project-versioning/errors/ProjectVersioningErrorCodes': resolve(
+    __dirname,
+    'src/common/errors/ProjectVersioningErrorCodes.ts'
+  ),
+  '@domain/scene-generation/errors/SceneGenerationErrorCodes': resolve(
+    __dirname,
+    'src/common/errors/SceneGenerationErrorCodes.ts'
+  ),
+  '@modules/project-versioning/services/ManageProjectVersioning': resolve(
+    __dirname,
+    'src/main/project-versioning/ManageProjectVersioning.ts'
+  ),
+  '@modules/scene-generation/dto/SceneGenerationDTO': resolve(
+    __dirname,
+    'src/shared/sceneGenerationRequest.ts'
+  ),
+  '@modules/settings/connections/services/impl/ManageConnectionSettings': resolve(
+    __dirname,
+    'src/main/connections/ManageConnectionSettings.ts'
+  ),
+  '@modules/settings/connections/models/ConnectionSettings': resolve(
+    __dirname,
+    'src/main/connections/ConnectionSettings.ts'
+  ),
+  '@modules/settings/connections/ports/ModelConnectionGateway': resolve(
+    __dirname,
+    'src/main/connections/ModelConnectionGateway.ts'
+  ),
   '@bootstrap': resolve(__dirname, 'src/bootstrap'),
   '@presentation': resolve(__dirname, 'src/presentation'),
-  '@interfaces': resolve(__dirname, 'src/interfaces'),
-  '@application': resolve(__dirname, 'src/application'),
-  '@domain': resolve(__dirname, 'src/domain'),
   '@infrastructure': resolve(__dirname, 'src/infrastructure'),
-  '@common': resolve(__dirname, 'src/common')
+  '@main': resolve(__dirname, 'src/main'),
+  '@shared': resolve(__dirname, 'src/shared'),
+  '@common': resolve(__dirname, 'src/common'),
+  '@dev': resolve(__dirname, 'src/dev'),
+  '@client': resolve(__dirname, 'src/client'),
+  '@preload': resolve(__dirname, 'src/preload')
 }
 
 export const rendererConfig: UserConfig = {
@@ -49,13 +85,13 @@ export const rendererConfig: UserConfig = {
     __APP_VERSION__: JSON.stringify(appVersion)
   },
   plugins: [
-    react({ exclude: [/\/node_modules\//, /\/vendor\/md-blockkit\//] }),
+    react({ exclude: [/\/node_modules\//] }),
     tailwindcss(),
     ...(browserFiles === 'real' ? [browserDevFilesPlugin()] : [])
   ],
   resolve: {
     alias: rendererAliases,
-    dedupe: ['react', 'react-dom']
+    dedupe: ['react', 'react-dom', 'gsap']
   },
   server: {
     host: '127.0.0.1',

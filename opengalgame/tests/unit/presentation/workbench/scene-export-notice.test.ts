@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import { SystemPathErrorCodes } from '@domain/system-path/errors/SystemPathErrorCodes'
+import { SystemPathErrorCodes } from '@shared/system-path'
 import {
   openDirectoryFailureInstruction,
   openDirectoryUnsupportedInstruction,
@@ -23,9 +23,14 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 const directoryPath =
   'D:\\daimai\\galgame ai协作\\docs\\素材目录\\real-acceptance\\userhome\\exports\\scene-1'
 
-function exportedNotice() {
+function exportedNotice(): {
+  tone: 'ok'
+  label: string
+  detail: string
+  directoryPath: string
+} {
   return {
-    tone: 'ok' as const,
+    tone: 'ok',
     label: '已导出',
     detail: '已生成 WebGAL.exe（168.2 MB）',
     directoryPath

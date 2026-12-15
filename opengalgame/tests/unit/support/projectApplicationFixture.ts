@@ -1,7 +1,7 @@
 import { vi } from 'vitest'
 
-import { ManageProjects } from '@application/projects/services/impl/ManageProjects'
-import { ProjectDomainServiceImpl } from '@domain/projects/services/impl/ProjectDomainServiceImpl'
+import { ManageProjects } from '@main/projects/ManageProjects'
+import { ProjectDomain } from '@main/projects/ProjectDomain'
 
 export function createProjectApplicationFixture(
   registrations: { id: string; directory: string }[] = []
@@ -61,7 +61,7 @@ export function createProjectApplicationFixture(
     },
     execution: { executeProjectOperation: vi.fn(async (action) => action()) },
     identities: { findById: vi.fn() },
-    domain: new ProjectDomainServiceImpl(),
+    domain: new ProjectDomain(),
     commit: { commit: vi.fn() },
     nextId: () => 'generated-id',
     notifications: { publishProgress: vi.fn() },

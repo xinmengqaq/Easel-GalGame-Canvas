@@ -1,17 +1,14 @@
 import { X } from 'lucide-react'
 import { useEffect, useRef, type ReactElement, type RefObject } from 'react'
 
-import type {
-  SceneDialogueVO,
-  ScenePreviewIssueVO
-} from '@application/scene-preview/vo/ScenePreviewSessionVO'
+import type { SceneDialogue, ScenePreviewIssue } from '@shared/scene-preview'
 
 import { dialogueNumber, previewIssueList } from './previewPresentation'
 import styles from './PreviewIssuesPopover.module.css'
 
 interface PreviewIssuesPopoverProps {
-  readonly issues: readonly ScenePreviewIssueVO[]
-  readonly dialogues: readonly SceneDialogueVO[]
+  readonly issues: readonly ScenePreviewIssue[]
+  readonly dialogues: readonly SceneDialogue[]
   readonly anchorRef: RefObject<HTMLElement | null>
   readonly onClose: () => void
   readonly onSelectDialogue: (dialogueId: string) => void

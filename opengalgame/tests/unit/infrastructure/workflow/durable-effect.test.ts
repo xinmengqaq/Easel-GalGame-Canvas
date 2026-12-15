@@ -9,8 +9,8 @@ import {
   settleStartedDurableEffects,
   type EffectVerification,
   writeDurableEffect
-} from '@infrastructure/workflow/execution/durableEffect'
-import type { DurableEffectRecord } from '@infrastructure/workflow/DurableEffectRecord'
+} from '@main/scenes/generation/workflow/execution/durableEffect'
+import type { DurableEffectRecord } from '@main/scenes/generation/workflow/DurableEffectRecord'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
 
 import { identity, removeTemporaryDirectories, temporaryDirectory } from './workflowFixture'
@@ -136,9 +136,7 @@ describe('可恢复副作用', () => {
     expect(stored).toEqual([completed])
     expect(stored[0]).not.toHaveProperty('questions')
 
-    const option = (
-      id: string
-    ): { id: string; label: string; description: string } => ({
+    const option = (id: string): { id: string; label: string; description: string } => ({
       id,
       label: '选项',
       description: '说明'

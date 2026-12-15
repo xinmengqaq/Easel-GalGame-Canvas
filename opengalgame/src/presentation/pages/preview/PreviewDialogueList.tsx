@@ -9,23 +9,24 @@ import {
   type ReactNode
 } from 'react'
 
-import type { PreviewPhase } from '@application/scene-preview/vo/PreviewRuntimeVO'
 import type {
-  SceneDialogueVO,
-  ScenePreviewIssueVO,
+  PreviewPhase,
+  SceneDialogue,
+  ScenePreviewIssue,
   ScenePreviewLockState
-} from '@application/scene-preview/vo/ScenePreviewSessionVO'
+} from '@shared/scene-preview'
+
 import { prefersReducedMotion } from '@presentation/effects/motion'
 
 import { PreviewIssuesPopover } from './PreviewIssuesPopover'
 import styles from './PreviewDialogueList.module.css'
 
 interface PreviewDialogueListProps {
-  readonly dialogues: readonly SceneDialogueVO[]
+  readonly dialogues: readonly SceneDialogue[]
   readonly texts: Readonly<Record<string, string>>
   readonly dirtyIds: readonly string[]
   readonly blankIds: readonly string[]
-  readonly issues: readonly ScenePreviewIssueVO[]
+  readonly issues: readonly ScenePreviewIssue[]
   readonly selectedDialogueId: string | null
   readonly editingDialogueId: string | null
   readonly positionDialogueId: string | null
@@ -241,7 +242,7 @@ export function PreviewDialogueList({
 }
 
 interface DialogueRowProps {
-  readonly dialogue: SceneDialogueVO
+  readonly dialogue: SceneDialogue
   readonly index: number
   readonly text: string
   readonly dirty: boolean

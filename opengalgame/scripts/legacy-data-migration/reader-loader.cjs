@@ -29,11 +29,12 @@ async function loadReader() {
       alias: {
         '@bootstrap': join(sourceRoot, 'bootstrap'),
         '@presentation': join(sourceRoot, 'presentation'),
-        '@interfaces': join(sourceRoot, 'interfaces'),
-        '@application': join(sourceRoot, 'application'),
         '@domain': join(sourceRoot, 'domain'),
         '@infrastructure': join(sourceRoot, 'infrastructure'),
-        '@common': join(sourceRoot, 'common')
+        '@common': join(sourceRoot, 'common'),
+        '@modules': join(sourceRoot, 'modules'),
+        '@main': join(sourceRoot, 'main'),
+        '@shared': join(sourceRoot, 'shared')
       }
     })
     cached = require(outfile)

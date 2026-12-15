@@ -1,12 +1,12 @@
 import { lstat, readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { AiProjectFileSystemImpl } from '@infrastructure/ai/filesystem/AiProjectFileSystemImpl'
-import { readCommitFiles, resolveRefIfExists } from '@infrastructure/git/objects/gitTree'
+import { AiProjectFileSystem } from '@infrastructure/ai/AiProjectFileSystem'
+import { readCommitFiles, resolveRefIfExists } from '@main/git/gitTree'
 import {
   generationFixture,
   request
-} from '../../../../harness/acceptance/support/generationFixture'
+} from '../../support/generationFixture'
 
 it('没有写出文件时不产生空修订', async () => {
   const f = await generationFixture({ skipWrite: true })
@@ -15,7 +15,7 @@ it('没有写出文件时不产生空修订', async () => {
   const execution = (await f.app.ports.executions.readExecution(request))!
   expect(execution.state).toBe('failed')
   expect(execution.candidateSnapshotId).toBeUndefined()
-  const workspace = new AiProjectFileSystemImpl(f.config.userStateRoot).locateWorkspace(execution)
+  const workspace = new AiProjectFileSystem(f.config.userStateRoot).locateWorkspace(execution)
   await expect(revisionIds(workspace.revisionGitDir)).resolves.toEqual([])
 }, 30000)
 
@@ -39,7 +39,7 @@ it('工作区清理后已发布修订仍可读取', async () => {
   const execution = (await f.app.ports.executions.readExecution(request))!
   const snapshot = execution.candidateSnapshotId!
   expect(snapshot).toMatch(/^[a-f0-9]{40}$/)
-  const workspace = new AiProjectFileSystemImpl(f.config.userStateRoot).locateWorkspace(execution)
+  const workspace = new AiProjectFileSystem(f.config.userStateRoot).locateWorkspace(execution)
   await f.app.ports.workspace.discardWorkspace(execution)
   await expect(lstat(workspace.rootDirectory)).rejects.toMatchObject({ code: 'ENOENT' })
   await expect(

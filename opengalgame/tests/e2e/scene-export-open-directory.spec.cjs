@@ -466,7 +466,7 @@ test('目录不存在时保留导出结果并显示内联失败提示', async ({
 
   await writeEvidence('open-directory-failure', {
     viewport: page.viewportSize(),
-    boundary: '缺失目录在 LocalDirectoryOpenGateway 校验阶段被拒绝，未到达系统打开。',
+    boundary: '缺失目录在系统路径校验阶段被拒绝，未到达系统打开。',
     directoryPath: world.missingDirectory,
     response: rejected,
     failureNote: `只能打开本机已有的目录；${openDirectoryFailureInstruction}`,

@@ -1,13 +1,13 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { createSceneGeneration } from '@bootstrap/sceneGeneration'
-import { readPauseBoundary } from '@infrastructure/scene-generation/pi/PiPauseBoundary'
+import { createSceneGeneration } from '@main/scenes/generation/create'
+import { readPauseBoundary } from '@main/scenes/generation/run/pi/pauseBoundary'
 import {
   generationFixture,
   request,
   validScript
-} from '../../../../harness/acceptance/support/generationFixture'
+} from '../../support/generationFixture'
 import { streamingFetch } from '../ai/streamingFetch'
 
 /**

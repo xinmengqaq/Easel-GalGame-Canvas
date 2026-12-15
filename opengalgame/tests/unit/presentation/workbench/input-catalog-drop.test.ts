@@ -2,10 +2,10 @@ import { QueryClient } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 
-import type { ImportProjectFilesVO } from '@application/project-files/vo/ProjectInputSourceVO'
-import type { AjaxResult } from '@common/contracts/AjaxResult'
+import type { ImportProjectFilesResult } from '@shared/project-files'
+import type { AjaxResult } from '@shared/result'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { ProjectFilesClient } from '@interfaces/project-files/client/ProjectFilesClient'
+import type { ProjectFilesClient } from '@client/ProjectFilesClient'
 import { importDroppedFiles } from '@presentation/features/input-catalog/useInputCatalog'
 import { useWorkbenchSessionStore } from '@presentation/features/workbench-session/workbenchSession.store'
 import { workbenchFeedback } from '@presentation/feedback/workbenchFeedback'
@@ -43,7 +43,7 @@ describe('外部文件拖入', () => {
   })
 
   it('部分路径转换失败时提示该文件，其余路径仍导入当前目录', async () => {
-    const imported: ImportProjectFilesVO = {
+    const imported: ImportProjectFilesResult = {
       importedFiles: [
         {
           sourceId: 'a',

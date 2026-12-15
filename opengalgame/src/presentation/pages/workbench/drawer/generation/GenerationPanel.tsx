@@ -2,7 +2,7 @@ import { ArrowUp, CircleAlert, Pause, Play, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
-import type { SceneGenerationRenderStatusVO } from '@application/scene-generation/vo/SceneGenerationRenderVO'
+import type { SceneGenerationRenderStatus } from '@shared/sceneGenerationRender'
 import {
   PromptInput,
   PromptInputFooter,
@@ -23,7 +23,7 @@ import {
   tokenViewOf,
   type GenerationActionFailure
 } from './generationPresentation'
-import type { SceneGenerationController } from './useSceneGeneration'
+import type { SceneGenerationHandlers } from './useSceneGeneration'
 import { useGenerationMotion } from './useGenerationMotion'
 import './generation.base.css'
 import './generation.progress.css'
@@ -35,7 +35,7 @@ import './generation.effects.css'
 interface GenerationHeaderProps {
   projectName: string
   sceneLabel: string
-  status: SceneGenerationRenderStatusVO | null
+  status: SceneGenerationRenderStatus | null
   pendingStart?: boolean
   startFailure?: GenerationActionFailure | null
 }
@@ -98,7 +98,7 @@ export function GenerationHeader({
 }
 
 interface GenerationPanelProps {
-  controller: SceneGenerationController
+  controller: SceneGenerationHandlers
   projectName: string
   sceneLabel: string
   cards: readonly SessionCard[]

@@ -2,8 +2,10 @@ import { clsx } from 'clsx'
 import { AlertTriangle } from 'lucide-react'
 import type { ReactElement, ReactNode } from 'react'
 
-import type { ClearVersionHistoryDTO } from '@application/project-versioning/dto/ProjectVersioningDTO'
-import type { VersionHistoryEntryVO } from '@application/project-versioning/vo/VersionHistoryVO'
+import type {
+  ClearVersionHistory,
+  VersionHistoryEntry
+} from '@shared/project-versioning'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,7 +29,7 @@ interface HistoryDialogShellProps {
   open: boolean
   title: string
   lead: string
-  entry: VersionHistoryEntryVO | null
+  entry: VersionHistoryEntry | null
   notes?: readonly ReactNode[]
   caveat?: string
   blockedReason: string | null
@@ -142,7 +144,7 @@ function HistoryDialogShell({
 
 interface UndoConfirmDialogProps {
   open: boolean
-  entry: VersionHistoryEntryVO | null
+  entry: VersionHistoryEntry | null
   hasUnsavedEdits: boolean
   busy: boolean
   blockedReason: string | null
@@ -187,8 +189,8 @@ export function UndoConfirmDialog({
 
 interface ClearConfirmDialogProps {
   open: boolean
-  entry: VersionHistoryEntryVO | null
-  selection: ClearVersionHistoryDTO['selection'] | null
+  entry: VersionHistoryEntry | null
+  selection: ClearVersionHistory['selection'] | null
   busy: boolean
   blockedReason: string | null
   failure: HistoryActionFailure | null

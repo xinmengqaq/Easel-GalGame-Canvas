@@ -21,8 +21,8 @@ import {
   readOperationRecord,
   writeOperationRecord,
   type OperationRecord
-} from '@infrastructure/git/transaction/OperationRecord'
-import { ProjectVersioningErrorCodes } from '@domain/project-versioning/errors/ProjectVersioningErrorCodes'
+} from '@main/git/operationRecord'
+import { ProjectVersioningErrorCodes } from '@common/errors/ProjectVersioningErrorCodes'
 
 const inventoryOutputSchema = z.object({
   families: z.object({

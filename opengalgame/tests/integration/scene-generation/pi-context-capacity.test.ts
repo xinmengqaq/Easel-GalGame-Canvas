@@ -3,17 +3,19 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
-import type { SceneGenerationInputsDTO } from '@application/scene-generation/dto/SceneGenerationDTO'
-import { evaluateContextBudget } from '@infrastructure/ai/context/contextBudget'
-import { ExecutionBudget } from '@infrastructure/ai/execution/ExecutionBudget'
-import { FileSkillLoader } from '@infrastructure/ai/skills/FileSkillLoader'
-import { SceneGenerationContextAssemblerImpl } from '@infrastructure/scene-generation/agents/context/SceneGenerationContextAssemblerImpl'
-import { authorizedInputReadPath } from '@infrastructure/scene-generation/agents/context/authorizedInputs'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
+import type { SceneGenerationInputs } from '@shared/sceneGenerationRequest'
+import { evaluateContextBudget } from '@main/ai/context/contextBudget'
+import { ExecutionBudget } from '@main/ai/execution/ExecutionBudget'
+import { FileSkillLoader } from '@main/ai/skills/FileSkillLoader'
+import {
+  SceneGenerationContextAssembler,
+  authorizedInputReadPath
+} from '@main/scenes/generation/run/context'
 import {
   SceneCandidateToolbox,
   createSceneReadAuthority
-} from '@infrastructure/scene-generation/pi/SceneCandidateToolbox'
+} from '@main/scenes/generation/run/pi/toolbox'
 
 const roots: string[] = []
 
@@ -22,7 +24,7 @@ afterEach(async () => {
 })
 
 /** 与真实画布同形的输入规模：16 卡、19 关系、1 提示词、14 素材、大文档正文。 */
-function bulkSnapshot(): SceneGenerationInputsDTO {
+function bulkSnapshot(): SceneGenerationInputs {
   const usage = { targetIds: [] }
   return {
     canvasId: 'canvas-bulk',
@@ -68,7 +70,10 @@ function bulkSnapshot(): SceneGenerationInputsDTO {
   }
 }
 
-function executionOf(inputSnapshot: SceneGenerationInputsDTO, workspaceRoot: string): SceneGenerationExecution {
+function executionOf(
+  inputSnapshot: SceneGenerationInputs,
+  workspaceRoot: string
+): SceneGenerationExecution {
   return {
     projectId: 'project-bulk',
     sceneId: 'scene-bulk',
@@ -100,7 +105,7 @@ it('同形画布只把授权索引标为必需，正文可按读取路径分段�
   await mkdir(join(workspaceRoot, 'game/scene'), { recursive: true })
   const snapshot = bulkSnapshot()
   const execution = executionOf(snapshot, workspaceRoot)
-  const facts = new SceneGenerationContextAssemblerImpl().assemble({
+  const facts = new SceneGenerationContextAssembler().assemble({
     mode: 'generate',
     execution,
     draft: { path: 'game/scene/start.txt', exists: false, revision: 'absent' },

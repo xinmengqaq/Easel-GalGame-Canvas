@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import { isAjaxResult } from '@interfaces/contracts/AjaxResultSchema'
+import { isAjaxResult } from '@client/AjaxResultSchema'
 
 describe('AjaxResult', () => {
   it('缺少数字 code 时不能当成成功', () => {

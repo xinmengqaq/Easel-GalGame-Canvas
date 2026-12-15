@@ -4,40 +4,42 @@ import { join } from 'node:path'
 import { vi, type Mocked } from 'vitest'
 
 import type {
-  GenerateSceneDTO,
-  ReadSceneGenerationCheckpointDTO,
-  ReplySceneGenerationInteractionDTO
-} from '@application/scene-generation/dto/SceneGenerationDTO'
+  GenerateScene,
+  ReadSceneGenerationCheckpoint,
+  ReplySceneGenerationInteraction
+} from '@shared/sceneGenerationRequest'
 import type {
   SceneGenerationExecution,
-  SceneGenerationInteractionVO,
+  SceneGenerationInteraction,
   SceneGenerationWorkflowOutcome
-} from '@application/scene-generation/models/SceneGenerationExecution'
-import { phaseOf } from '@application/scene-generation/mapping/SceneGenerationStateProjection'
-import type { SceneArtifactGateway } from '@application/scene-generation/ports/SceneArtifactGateway'
-import type { SceneGenerationHistoryReader } from '@application/scene-generation/ports/SceneGenerationHistoryReader'
-import type { SceneGenerationMemoryGateway } from '@application/scene-generation/ports/SceneGenerationMemoryGateway'
-import type { SceneGenerationWorkspaceGateway } from '@application/scene-generation/ports/SceneGenerationWorkspaceGateway'
-import type { SceneGenerationWorkflow } from '@application/scene-generation/ports/SceneGenerationWorkflow'
-import type { SceneInputGateway } from '@application/scene-generation/ports/SceneInputGateway'
-import type { SceneVersionGateway } from '@application/scene-generation/ports/SceneVersionGateway'
+} from '@main/scenes/generation/state'
+import { phaseOf } from '@main/scenes/generation/query/stateProjection'
+import type {
+  SceneArtifactGateway,
+  SceneGenerationHistoryReader,
+  SceneGenerationMemoryGateway,
+  SceneGenerationWorkspaceGateway,
+  SceneGenerationWorkflow,
+  SceneInputGateway,
+  SceneVersionGateway
+} from '@main/scenes/generation/contracts'
 import {
   SceneGenerationCoordinator,
   type SceneGenerationDependencies
-} from '@application/scene-generation/services/impl/SceneGenerationCoordinator'
-import { RunSceneGeneration } from '@application/scene-generation/services/impl/RunSceneGeneration'
-import type { SceneGenerationProgressVO } from '@application/scene-generation/vo/SceneGenerationVO'
-import { SceneGenerationDomainServiceImpl } from '@domain/scene-generation/services/impl/SceneGenerationDomainServiceImpl'
-import { FileSceneGenerationExecutionRepositoryImpl } from '@infrastructure/scene-generation/execution/FileSceneGenerationExecutionRepositoryImpl'
-import { piReviewCheckpointId } from '@infrastructure/scene-generation/workflow/piReviewCheckpoint'
+} from '@main/scenes/generation/run/coordinator'
+import { RunSceneGeneration } from '@main/scenes/generation/run/application'
+import type { SceneGenerationProgress } from '@shared/sceneGenerationView'
+import { SceneGenerationDomain } from '@main/scenes/generation/run/domain'
+import { FileSceneGenerationExecutionRepository } from '@main/scenes/generation/run/executionRepository'
+import { piReviewCheckpointId } from '@main/scenes/generation/run/pi/reviewCheckpoint'
 import {
   ensureStateRoot,
   resolveStatePath
-} from '@infrastructure/workflow/checkpoints/checkpointPath'
+} from '@main/scenes/generation/workflow/checkpoints/checkpointPath'
 
 const roots: string[] = []
 
-export const request: GenerateSceneDTO = {
+export const request: GenerateScene = {
   projectId: 'project-1',
   sceneId: 'scene-1',
   operationId: 'operation-1',
@@ -45,7 +47,7 @@ export const request: GenerateSceneDTO = {
   policy: { maxCorrections: 1 }
 }
 
-export const interaction: SceneGenerationInteractionVO = {
+export const interaction: SceneGenerationInteraction = {
   interactionId: 'interaction-1',
   checkpointId: 'checkpoint-1',
   kind: 'review',
@@ -59,11 +61,11 @@ export const staleUpdatedAt = '2000-01-01T00:00:00.000Z'
 
 export interface Harness {
   stateRoot: string
-  repository: FileSceneGenerationExecutionRepositoryImpl
+  repository: FileSceneGenerationExecutionRepository
   coordinator: SceneGenerationCoordinator
   service: RunSceneGeneration
   workflow: Mocked<SceneGenerationWorkflow>
-  progress: SceneGenerationProgressVO[]
+  progress: SceneGenerationProgress[]
   runNext: () => Promise<void>
 }
 
@@ -74,9 +76,9 @@ export async function cleanupHarnessRoots(): Promise<void> {
 export async function createHarness(): Promise<Harness> {
   const stateRoot = await mkdtemp(join(tmpdir(), 'scene-generation-timestamps-'))
   roots.push(stateRoot)
-  const repository = new FileSceneGenerationExecutionRepositoryImpl(stateRoot)
+  const repository = new FileSceneGenerationExecutionRepository(stateRoot)
   const jobs: (() => Promise<void>)[] = []
-  const progress: SceneGenerationProgressVO[] = []
+  const progress: SceneGenerationProgress[] = []
   const workflow: Mocked<SceneGenerationWorkflow> = {
     capabilities: vi.fn<SceneGenerationWorkflow['capabilities']>(() => ({
       resume: true,
@@ -95,7 +97,7 @@ export async function createHarness(): Promise<Harness> {
   }
   const history: SceneGenerationHistoryReader = {
     listHistory: async () => ({ branches: [], checkpoints: [] }),
-    readCheckpoint: async (scope: ReadSceneGenerationCheckpointDTO) => {
+    readCheckpoint: async (scope: ReadSceneGenerationCheckpoint) => {
       const execution = await repository.readExecution(scope)
       if (!execution) throw new Error('检查点执行记录不存在')
       return {
@@ -139,7 +141,11 @@ export async function createHarness(): Promise<Harness> {
     })
   }
   const versions: SceneVersionGateway = {
-    readBaseline: async () => ({ commitId: 'baseline-1', affectedFiles: [], lockState: 'unlocked' }),
+    readBaseline: async () => ({
+      commitId: 'baseline-1',
+      affectedFiles: [],
+      lockState: 'unlocked'
+    }),
     ensureWorkspace: async (projectId) => ({ projectId, sceneId: 'scene-1', canvasId: 'canvas-1' }),
     inspectBaseline: async () => ({ baselineState: 'unchanged', lockState: 'unlocked' }),
     commitCandidate: async (execution) => ({ commitId: `commit-${execution.operationId}` }),
@@ -177,7 +183,7 @@ export async function createHarness(): Promise<Harness> {
   let currentTime = Date.parse('2026-10-30T00:00:00.000Z')
   let nextIdentity = 0
   const deps: SceneGenerationDependencies = {
-    domain: new SceneGenerationDomainServiceImpl(),
+    domain: new SceneGenerationDomain(),
     input,
     workflow,
     executions: repository,
@@ -264,7 +270,7 @@ export function executionFact(): SceneGenerationExecution {
 
 export function replyRequest(
   execution: SceneGenerationExecution
-): ReplySceneGenerationInteractionDTO {
+): ReplySceneGenerationInteraction {
   if (!execution.interaction) throw new Error('等待记录缺少交互')
   return {
     projectId: execution.projectId,

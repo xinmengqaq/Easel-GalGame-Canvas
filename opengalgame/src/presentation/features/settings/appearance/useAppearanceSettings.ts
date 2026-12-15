@@ -2,9 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { SaveAppearanceSettingsDTO } from '@application/settings/appearance/dto/AppearanceSettingsDTO'
-import type { FontPresetOptionVO } from '@application/settings/appearance/vo/AppearanceSettingsVO'
-import type { AppearanceSettingsClient } from '@interfaces/settings/appearance/client/AppearanceSettingsClient'
+import type { AppearanceFontPreset, AppearanceSettings } from '@shared/appearance'
+import type { AppearanceSettingsClient } from '@client/AppearanceSettingsClient'
 import {
   applyAppearanceTokens,
   clearLocalFontProbeCache,
@@ -41,7 +40,7 @@ export interface AppearanceFlow {
   draft: AppearanceValues
   bodyTextInput: string
   bodyTextError: string | null
-  fontPresets: readonly FontPresetOptionVO[]
+  fontPresets: readonly AppearanceFontPreset[]
   selectedFontAvailable: boolean
   dirty: boolean
   canSave: boolean
@@ -86,17 +85,17 @@ export function useAppearanceSettings(
   const [draft, setDraft] = useState<AppearanceValues>(DEFAULT_APPEARANCE_VALUES)
   const [bodyTextInput, setBodyTextInput] = useState(String(DEFAULT_APPEARANCE_VALUES.bodyTextSize))
   const [bodyTextError, setBodyTextError] = useState<string | null>(null)
-  const [fontPresets, setFontPresets] = useState<readonly FontPresetOptionVO[]>([])
+  const [fontPresets, setFontPresets] = useState<readonly AppearanceFontPreset[]>([])
   const [fontCheckTick, setFontCheckTick] = useState(0)
 
   const [fontProbe] = useState<FontAvailabilityProbe>(() => probe)
   const loadSeq = useRef(0)
   const baselineRef = useRef<AppearanceValues>(DEFAULT_APPEARANCE_VALUES)
-  const fontPresetsRef = useRef<readonly FontPresetOptionVO[]>([])
+  const fontPresetsRef = useRef<readonly AppearanceFontPreset[]>([])
   const dirtyRef = useRef(false)
 
   const applyCommitted = useCallback(
-    (values: AppearanceValues, presets: readonly FontPresetOptionVO[]) => {
+    (values: AppearanceValues, presets: readonly AppearanceFontPreset[]) => {
       baselineRef.current = values
       fontPresetsRef.current = presets
       setBaseline(values)
@@ -246,7 +245,7 @@ export function useAppearanceSettings(
       id: APPEARANCE_SAVE_TOAST_ID,
       duration: Infinity
     })
-    const request: SaveAppearanceSettingsDTO = {
+    const request: AppearanceSettings = {
       fontPresetId: draft.fontPresetId,
       bodyTextSize: draft.bodyTextSize,
       glassOpacity: draft.glassOpacity,

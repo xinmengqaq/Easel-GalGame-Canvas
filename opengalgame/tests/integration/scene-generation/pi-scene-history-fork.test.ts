@@ -1,16 +1,16 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { AiProjectFileSystemImpl } from '@infrastructure/ai/filesystem/AiProjectFileSystemImpl'
-import { FileSceneGenerationExecutionRepositoryImpl } from '@infrastructure/scene-generation/execution/FileSceneGenerationExecutionRepositoryImpl'
-import { WebGalSceneGenerationHistoryReaderImpl } from '@infrastructure/scene-generation/history/WebGalSceneGenerationHistoryReaderImpl'
-import { ReadOnlyGenerationCheckpointStore } from '@infrastructure/workflow/checkpoints/ReadOnlyCheckpointStore'
-import { writeDurableEffect } from '@infrastructure/workflow/execution/durableEffect'
+import { AiProjectFileSystem } from '@infrastructure/ai/AiProjectFileSystem'
+import { FileSceneGenerationExecutionRepository } from '@main/scenes/generation/run/executionRepository'
+import { WebGalSceneGenerationHistoryReader } from '@main/scenes/generation/query/historyReader'
+import { ReadOnlyGenerationCheckpointStore } from '@main/scenes/generation/workflow/checkpoints/ReadOnlyCheckpointStore'
+import { writeDurableEffect } from '@main/scenes/generation/workflow/execution/durableEffect'
 import {
   generationFixture,
   request,
   validScript
-} from '../../../../harness/acceptance/support/generationFixture'
+} from '../../support/generationFixture'
 
 const forkScript = 'changeBg:station.svg;\n林:分叉后的台词 -clear;\nend;'
 const platformSvg =
@@ -18,15 +18,15 @@ const platformSvg =
 
 /** 用真实持久层重新打开执行记录与历史读取，不用原实例的内存缓存。 */
 function reopen(userStateRoot: string): {
-  readonly executions: FileSceneGenerationExecutionRepositoryImpl
-  readonly history: WebGalSceneGenerationHistoryReaderImpl
+  readonly executions: FileSceneGenerationExecutionRepository
+  readonly history: WebGalSceneGenerationHistoryReader
 } {
   const stateRoot = join(userStateRoot, 'ai')
-  const files = new AiProjectFileSystemImpl(userStateRoot)
-  const executions = new FileSceneGenerationExecutionRepositoryImpl(userStateRoot)
+  const files = new AiProjectFileSystem(userStateRoot)
+  const executions = new FileSceneGenerationExecutionRepository(userStateRoot)
   return {
     executions,
-    history: new WebGalSceneGenerationHistoryReaderImpl(
+    history: new WebGalSceneGenerationHistoryReader(
       stateRoot,
       new ReadOnlyGenerationCheckpointStore(stateRoot),
       files,
@@ -47,7 +47,7 @@ it('Pi 审阅边界进入历史；分叉复制草稿/输入/修订，不调模�
   expect(source.checkpointId).toBeDefined()
   const sourceCheckpointId = source.checkpointId!
   const sourceCandidate = source.candidateSnapshotId!
-  const sourceWorkspace = new AiProjectFileSystemImpl(f.config.userStateRoot).locateWorkspace(
+  const sourceWorkspace = new AiProjectFileSystem(f.config.userStateRoot).locateWorkspace(
     source
   )
 
@@ -110,7 +110,7 @@ it('Pi 审阅边界进入历史；分叉复制草稿/输入/修订，不调模�
   expect(forked.inputSnapshot).toEqual(source.inputSnapshot)
   expect(forked.state).toBe('waiting')
 
-  const forkedWorkspace = new AiProjectFileSystemImpl(f.config.userStateRoot).locateWorkspace(
+  const forkedWorkspace = new AiProjectFileSystem(f.config.userStateRoot).locateWorkspace(
     forked
   )
   expect(await readFile(join(forkedWorkspace.rootDirectory, 'game/scene/start.txt'), 'utf8')).toBe(
@@ -156,7 +156,7 @@ it('在新分支继续生成不改来源草稿、来源记录或正式作品', a
   const operation = await f.app.generation.generateScene({ ...request, reviewCandidate: true })
   await f.run()
   const source = (await f.app.ports.executions.readExecution(request))!
-  const sourceWorkspace = new AiProjectFileSystemImpl(f.config.userStateRoot).locateWorkspace(
+  const sourceWorkspace = new AiProjectFileSystem(f.config.userStateRoot).locateWorkspace(
     source
   )
   await f.app.generation.forkSceneGeneration({
@@ -195,7 +195,7 @@ it('在新分支继续生成不改来源草稿、来源记录或正式作品', a
   }))!
   expect(revised.state).toBe('waiting')
   expect(revised.candidateSnapshotId).not.toBe(source.candidateSnapshotId)
-  const revisedWorkspace = new AiProjectFileSystemImpl(f.config.userStateRoot).locateWorkspace(
+  const revisedWorkspace = new AiProjectFileSystem(f.config.userStateRoot).locateWorkspace(
     revised
   )
   expect(await readFile(join(revisedWorkspace.rootDirectory, 'game/scene/start.txt'), 'utf8')).toBe(
@@ -230,7 +230,7 @@ it('分叉更换输入时复制来源候选与新授权素材，只在来源之�
   const operation = await f.app.generation.generateScene({ ...request, reviewCandidate: true })
   await f.run()
   const source = (await f.app.ports.executions.readExecution(request))!
-  const sourceWorkspace = new AiProjectFileSystemImpl(f.config.userStateRoot).locateWorkspace(
+  const sourceWorkspace = new AiProjectFileSystem(f.config.userStateRoot).locateWorkspace(
     source
   )
   await f.app.generation.forkSceneGeneration({
@@ -247,7 +247,7 @@ it('分叉更换输入时复制来源候选与新授权素材，只在来源之�
     sceneId: request.sceneId,
     operationId: 'fork-input'
   }))!
-  const forkedWorkspace = new AiProjectFileSystemImpl(f.config.userStateRoot).locateWorkspace(
+  const forkedWorkspace = new AiProjectFileSystem(f.config.userStateRoot).locateWorkspace(
     forked
   )
   expect(forked.inputSnapshot.canvasId).toBe('canvas-platform')
@@ -382,9 +382,7 @@ it('分叉按交互身份替换旧决定，新分支只保留新要求', async (
   })
   expect(JSON.stringify(forked.replies)).not.toContain(oldBody)
   expect(await f.app.ports.executions.readExecution(request)).toEqual(changed)
-  const requests = f.bodies
-    .slice(modelCallsBeforeFork)
-    .map((body) => JSON.stringify(body.messages))
+  const requests = f.bodies.slice(modelCallsBeforeFork).map((body) => JSON.stringify(body.messages))
   expect(requests.some((body) => body.includes(newBody))).toBe(true)
   expect(requests.every((body) => !body.includes(oldBody))).toBe(true)
 })

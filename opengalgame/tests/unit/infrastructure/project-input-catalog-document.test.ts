@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { projectInputCatalogDocumentSchema } from '@infrastructure/project-files/documents/ProjectInputCatalogDocument'
+import { projectInputCatalogDocumentSchema } from '@main/project-files/adapters/ProjectInputCatalogDocument'
 
 describe('目录持久化名称', () => {
   it('不接受空白或带路径的文件夹名', () => {

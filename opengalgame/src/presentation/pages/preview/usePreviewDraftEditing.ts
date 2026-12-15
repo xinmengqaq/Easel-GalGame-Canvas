@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 
-import type { DialogueTextEditDTO } from '@application/scene-preview/dto/DialogueSaveDTO'
-import type { ScenePreviewSessionVO } from '@application/scene-preview/vo/ScenePreviewSessionVO'
+import type { DialogueTextEdit, ScenePreviewSession } from '@shared/scene-preview'
 
 import {
   blankDraftIdsOf,
@@ -31,7 +30,7 @@ export interface UsePreviewDraftEditingResult {
   readonly draftsRef: MutableRef<Record<string, string>>
   readonly selectedRef: MutableRef<string | null>
   readonly editingRef: MutableRef<string | null>
-  readonly initializeFromSession: (session: ScenePreviewSessionVO) => void
+  readonly initializeFromSession: (session: ScenePreviewSession) => void
   readonly reset: () => void
   readonly clearForClose: () => void
   readonly selectFromStage: (dialogueId: string) => void
@@ -40,15 +39,13 @@ export interface UsePreviewDraftEditingResult {
   readonly editDraft: (dialogueId: string, text: string) => void
   readonly undoStep: () => PreviewDraftHistoryStep
   readonly redoStep: () => PreviewDraftHistoryStep
-  readonly commitSaved: (edits: readonly DialogueTextEditDTO[]) => void
+  readonly commitSaved: (edits: readonly DialogueTextEdit[]) => void
   readonly closeEditingState: () => void
   readonly syncRefs: () => void
 }
 
 export function usePreviewDraftEditing(): UsePreviewDraftEditingResult {
-  const [draftState, setDraftState] = useState<PreviewDraftState>(() =>
-    createPreviewDraftState([])
-  )
+  const [draftState, setDraftState] = useState<PreviewDraftState>(() => createPreviewDraftState([]))
   const [selectedDialogueId, setSelectedDialogueId] = useState<string | null>(null)
   const [editingDialogueId, setEditingDialogueId] = useState<string | null>(null)
 
@@ -65,21 +62,18 @@ export function usePreviewDraftEditing(): UsePreviewDraftEditingResult {
     setDraftState(next)
   }, [])
 
-  const initializeFromSession = useCallback(
-    (session: ScenePreviewSessionVO) => {
-      const next = createPreviewDraftState(session.dialogues)
-      const firstEditable =
-        session.dialogues.find((dialogue) => dialogue.editable) ?? session.dialogues[0]
-      draftStateRef.current = next
-      baselineRef.current = next.baseline
-      draftsRef.current = next.drafts
-      selectedRef.current = firstEditable?.dialogueId ?? null
-      setDraftState(next)
-      setSelectedDialogueId(firstEditable?.dialogueId ?? null)
-      setEditingDialogueId(null)
-    },
-    []
-  )
+  const initializeFromSession = useCallback((session: ScenePreviewSession) => {
+    const next = createPreviewDraftState(session.dialogues)
+    const firstEditable =
+      session.dialogues.find((dialogue) => dialogue.editable) ?? session.dialogues[0]
+    draftStateRef.current = next
+    baselineRef.current = next.baseline
+    draftsRef.current = next.drafts
+    selectedRef.current = firstEditable?.dialogueId ?? null
+    setDraftState(next)
+    setSelectedDialogueId(firstEditable?.dialogueId ?? null)
+    setEditingDialogueId(null)
+  }, [])
 
   const reset = useCallback(() => {
     const next = createPreviewDraftState([])
@@ -135,7 +129,7 @@ export function usePreviewDraftEditing(): UsePreviewDraftEditingResult {
   }, [applyState])
 
   const commitSaved = useCallback(
-    (edits: readonly DialogueTextEditDTO[]) => {
+    (edits: readonly DialogueTextEdit[]) => {
       applyState(commitPreviewDraftSave(draftStateRef.current, edits))
     },
     [applyState]

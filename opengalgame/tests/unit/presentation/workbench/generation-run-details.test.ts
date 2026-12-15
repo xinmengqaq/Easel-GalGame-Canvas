@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
-import type { SceneGenerationRenderStatusVO } from '@application/scene-generation/vo/SceneGenerationRenderVO'
+import type { SceneGenerationRenderStatus } from '@shared/sceneGenerationRender'
 import {
   GenerationRunDetailsPanel,
   GenerationRunStrip
@@ -10,8 +10,8 @@ import {
 import { generationRunViewOf } from '@presentation/pages/workbench/drawer/generation/generationRunView'
 
 function status(
-  overrides: Partial<SceneGenerationRenderStatusVO> = {}
-): SceneGenerationRenderStatusVO {
+  overrides: Partial<SceneGenerationRenderStatus> = {}
+): SceneGenerationRenderStatus {
   return {
     projectId: 'project-1',
     sceneId: 'scene-1',
@@ -50,7 +50,7 @@ function status(
   }
 }
 
-function render(statusValue: SceneGenerationRenderStatusVO): string {
+function render(statusValue: SceneGenerationRenderStatus): string {
   const view = generationRunViewOf(statusValue)
   expect(view).not.toBeNull()
   return renderToStaticMarkup(createElement(GenerationRunDetailsPanel, { view: view! }))

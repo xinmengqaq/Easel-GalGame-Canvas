@@ -17,7 +17,7 @@ import {
   listDocumentNames,
   readJsonDocument,
   writeJsonDocument
-} from '@infrastructure/storage/jsonDocument'
+} from '@main/storage/jsonDocument'
 
 const failure = { code: 1304, msg: '本机存储读写失败' }
 const directories: string[] = []

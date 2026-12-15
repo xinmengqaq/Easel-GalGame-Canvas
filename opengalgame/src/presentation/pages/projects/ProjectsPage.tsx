@@ -18,8 +18,8 @@ import { ProjectCard } from './ProjectCard'
 import styles from './ProjectsPage.module.css'
 import { PROJECTS_PAGE_SIZE, useProjectsList } from './useProjectsList'
 import { useProjectsMotion } from './useProjectsMotion'
-import type { ProjectListEntryVO } from '@application/projects/vo/ProjectVO'
-import type { ProjectClient } from '@interfaces/client/ProjectClient'
+import type { ProjectListEntry } from '@shared/projects'
+import type { ProjectClient } from '@client/ProjectClient'
 
 interface ProjectsPageProps {
   projectClient: ProjectClient
@@ -35,13 +35,13 @@ export function ProjectsPage({ projectClient, onProjectCreated }: ProjectsPagePr
   useProjectsMotion(root, list.status)
 
   const [renameTarget, setRenameTarget] = useState<Extract<
-    ProjectListEntryVO,
+    ProjectListEntry,
     { status: 'available' }
   > | null>(null)
   const [renameName, setRenameName] = useState('')
   const [renameSynopsis, setRenameSynopsis] = useState('')
   const [renameFailure, setRenameFailure] = useState<FailureState | null>(null)
-  const [removeTarget, setRemoveTarget] = useState<ProjectListEntryVO | null>(null)
+  const [removeTarget, setRemoveTarget] = useState<ProjectListEntry | null>(null)
 
   const flowBusy =
     creating.state === 'creating' ||
@@ -72,7 +72,7 @@ export function ProjectsPage({ projectClient, onProjectCreated }: ProjectsPagePr
     void importing.importProject()
   }
 
-  function openRename(entry: Extract<ProjectListEntryVO, { status: 'available' }>): void {
+  function openRename(entry: Extract<ProjectListEntry, { status: 'available' }>): void {
     setRenameTarget(entry)
     setRenameName(entry.name)
     setRenameSynopsis(entry.synopsis)

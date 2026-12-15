@@ -2,7 +2,7 @@ import { RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
 import { toast } from 'sonner'
 
-import type { ScenePreviewClient } from '@interfaces/scene-preview/client/ScenePreviewClient'
+import type { ScenePreviewClient } from '@client/ScenePreviewClient'
 
 import { PreviewDialogueList } from './PreviewDialogueList'
 import { PreviewExitDialog } from './PreviewExitDialog'

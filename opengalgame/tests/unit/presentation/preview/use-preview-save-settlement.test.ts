@@ -4,9 +4,9 @@ import { act, createElement, type ReactElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { SceneContentBasisVO } from '@application/scene-preview/vo/ScenePreviewSessionVO'
+import type { SceneContentBasis } from '@shared/scene-preview'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { ScenePreviewClient } from '@interfaces/scene-preview/client/ScenePreviewClient'
+import type { ScenePreviewClient } from '@client/ScenePreviewClient'
 import {
   usePreviewSaveSettlement,
   type UsePreviewSaveSettlementResult
@@ -19,13 +19,18 @@ type UsePreviewSaveSettlementOptions = Parameters<typeof usePreviewSaveSettlemen
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
-const basis: SceneContentBasisVO = {
+const basis: SceneContentBasis = {
   digest: 'content-digest',
   parserVersion: '4.6.5',
   engineVersion: '4.6.5'
 }
 
-function draftStub(options: { dirty?: boolean; selected?: string | null } = {}) {
+function draftStub(
+  options: {
+    dirty?: boolean
+    selected?: string | null
+  } = {}
+): UsePreviewDraftEditingResult {
   return {
     commitSaved: vi.fn(),
     closeEditingState: vi.fn(),
@@ -36,7 +41,7 @@ function draftStub(options: { dirty?: boolean; selected?: string | null } = {}) 
   } as unknown as UsePreviewDraftEditingResult
 }
 
-function lifecycleStub() {
+function lifecycleStub(): UsePreviewSessionLifecycleResult {
   return {
     sessionRef: { current: { previewSessionId: 'preview-1' } },
     basisRef: { current: basis },
@@ -46,7 +51,7 @@ function lifecycleStub() {
   } as unknown as UsePreviewSessionLifecycleResult
 }
 
-function stageStub() {
+function stageStub(): UseScenePreviewStageResult {
   return {
     waitForIdle: vi.fn(async () => undefined),
     flushDraft: vi.fn(),
@@ -58,7 +63,11 @@ function stageStub() {
   } as unknown as UseScenePreviewStageResult
 }
 
-function clientStub() {
+function clientStub(): {
+  saveDialogueChanges: ReturnType<typeof vi.fn>
+  readDialogueSaveSettlement: ReturnType<typeof vi.fn>
+  client: ScenePreviewClient
+} {
   const saveDialogueChanges = vi.fn()
   const readDialogueSaveSettlement = vi.fn()
   return {

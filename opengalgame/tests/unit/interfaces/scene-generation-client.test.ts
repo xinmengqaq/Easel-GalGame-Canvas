@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { RetrySceneGenerationRepairDTO } from '@application/scene-generation/dto/SceneGenerationDTO'
+import type { RetrySceneGenerationRepair } from '@shared/sceneGenerationRequest'
 import type {
-  SceneGenerationRenderProgressEventVO,
-  SceneGenerationRenderStatusVO
-} from '@application/scene-generation/vo/SceneGenerationRenderVO'
-import type { AjaxResult } from '@common/contracts/AjaxResult'
+  SceneGenerationRenderProgressEvent,
+  SceneGenerationRenderStatus
+} from '@shared/sceneGenerationRender'
+import type { AjaxResult } from '@shared/result'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { DesktopBridge } from '@interfaces/client/DesktopBridge'
-import { SceneGenerationClientImpl } from '@interfaces/scene-generation/client/SceneGenerationClientImpl'
+import type { DesktopBridge } from '@client/DesktopBridge'
+import { SceneGenerationClient } from '@client/SceneGenerationClient'
 
 const scope = {
   projectId: 'project-1',
@@ -18,7 +18,7 @@ const scope = {
   branchId: 'branch-1'
 }
 
-function status(sequence = 1): SceneGenerationRenderStatusVO {
+function status(sequence = 1): SceneGenerationRenderStatus {
   return {
     projectId: 'project-1',
     sceneId: 'scene-1',
@@ -50,18 +50,18 @@ function status(sequence = 1): SceneGenerationRenderStatusVO {
 
 function event(
   sequence: number,
-  overrides: Partial<SceneGenerationRenderProgressEventVO> = {}
-): SceneGenerationRenderProgressEventVO {
+  overrides: Partial<SceneGenerationRenderProgressEvent> = {}
+): SceneGenerationRenderProgressEvent {
   const value = status(sequence)
   return { ...value, message: value.stageMessage, ...overrides }
 }
 
-type ProgressListener = (value: SceneGenerationRenderProgressEventVO) => void
+type ProgressListener = (value: SceneGenerationRenderProgressEvent) => void
 
 interface BridgeFixture {
   bridge: DesktopBridge
   requests: unknown[]
-  emit: (value: SceneGenerationRenderProgressEventVO) => void
+  emit: (value: SceneGenerationRenderProgressEvent) => void
   listenerCount: () => number
 }
 
@@ -97,10 +97,10 @@ async function flushMicrotasks(): Promise<void> {
   await Promise.resolve()
 }
 
-describe('SceneGenerationClientImpl.subscribeProgress', () => {
+describe('SceneGenerationClient.subscribeProgress', () => {
   it('发送完整订阅身份，并在请求完成前就接收匹配事件', async () => {
     const fixture = bridgeWith()
-    const client = new SceneGenerationClientImpl(fixture.bridge)
+    const client = new SceneGenerationClient(fixture.bridge)
     const seen: number[] = []
 
     const stop = client.subscribeProgress(scope, (value) => seen.push(value.sequence))
@@ -114,7 +114,7 @@ describe('SceneGenerationClientImpl.subscribeProgress', () => {
 
   it('按工程、场景、操作、线程和分支过滤事件，并按 sequence 去重', () => {
     const fixture = bridgeWith()
-    const client = new SceneGenerationClientImpl(fixture.bridge)
+    const client = new SceneGenerationClient(fixture.bridge)
     const seen: number[] = []
 
     const stop = client.subscribeProgress(scope, (value) => seen.push(value.sequence))
@@ -133,7 +133,7 @@ describe('SceneGenerationClientImpl.subscribeProgress', () => {
 
   it('退订同时移除渲染监听，之后的事件不再回调', () => {
     const fixture = bridgeWith()
-    const client = new SceneGenerationClientImpl(fixture.bridge)
+    const client = new SceneGenerationClient(fixture.bridge)
     const listener = vi.fn()
 
     const stop = client.subscribeProgress(scope, listener)
@@ -150,7 +150,7 @@ describe('SceneGenerationClientImpl.subscribeProgress', () => {
       code: ErrorCodes.forbidden,
       msg: '当前环境不支持场景生成'
     })
-    const client = new SceneGenerationClientImpl(fixture.bridge)
+    const client = new SceneGenerationClient(fixture.bridge)
     const onError = vi.fn()
 
     const stop = client.subscribeProgress(scope, vi.fn(), onError)
@@ -177,11 +177,11 @@ describe('SceneGenerationClientImpl.subscribeProgress', () => {
     const syncError = vi.fn()
     const asyncError = vi.fn()
 
-    new SceneGenerationClientImpl(throwing).subscribeProgress(scope, vi.fn(), syncError)
+    new SceneGenerationClient(throwing).subscribeProgress(scope, vi.fn(), syncError)
     await flushMicrotasks()
     expect(syncError).toHaveBeenCalledTimes(1)
 
-    new SceneGenerationClientImpl(rejected).subscribeProgress(scope, vi.fn(), asyncError)
+    new SceneGenerationClient(rejected).subscribeProgress(scope, vi.fn(), asyncError)
     await flushMicrotasks()
     expect(asyncError).toHaveBeenCalledTimes(1)
   })
@@ -193,7 +193,7 @@ describe('SceneGenerationClientImpl.subscribeProgress', () => {
       onSceneGenerationProgress: () => () => undefined
     } as unknown as DesktopBridge
     const onError = vi.fn()
-    const client = new SceneGenerationClientImpl(bridge)
+    const client = new SceneGenerationClient(bridge)
 
     const stop = client.subscribeProgress(scope, vi.fn(), onError)
     stop()
@@ -204,8 +204,8 @@ describe('SceneGenerationClientImpl.subscribeProgress', () => {
   })
 })
 
-describe('SceneGenerationClientImpl.retryRepair', () => {
-  function repair(): RetrySceneGenerationRepairDTO {
+describe('SceneGenerationClient.retryRepair', () => {
+  function repair(): RetrySceneGenerationRepair {
     return {
       projectId: 'project-1',
       sceneId: 'scene-1',
@@ -229,7 +229,7 @@ describe('SceneGenerationClientImpl.retryRepair', () => {
       msg: '修复重跑已启动',
       data: status(2)
     }))
-    const client = new SceneGenerationClientImpl({
+    const client = new SceneGenerationClient({
       retrySceneGenerationRepair
     } as unknown as DesktopBridge)
     const request = repair()
@@ -243,7 +243,7 @@ describe('SceneGenerationClientImpl.retryRepair', () => {
   })
 
   it('桥接抛错或返回不合格状态时收成通信失败，不伪造成功', async () => {
-    const rejected = new SceneGenerationClientImpl({
+    const rejected = new SceneGenerationClient({
       retrySceneGenerationRepair: async () => {
         throw new Error('ipc closed')
       }
@@ -252,7 +252,7 @@ describe('SceneGenerationClientImpl.retryRepair', () => {
       code: ErrorCodes.communicationFailed
     })
 
-    const malformed = new SceneGenerationClientImpl({
+    const malformed = new SceneGenerationClient({
       retrySceneGenerationRepair: async () => ({
         code: ErrorCodes.success,
         msg: '修复重跑已启动',

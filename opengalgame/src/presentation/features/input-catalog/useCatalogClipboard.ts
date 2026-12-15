@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
-import type { ProjectFolderVO } from '@application/project-files/vo/ProjectInputCatalogVO'
-import type { ProjectInputSourceSummaryVO } from '@application/project-files/vo/ProjectInputSourceVO'
-import type { ProjectFilesClient } from '@interfaces/project-files/client/ProjectFilesClient'
+import type { ProjectFolderView, ProjectInputSourceSummaryView } from '@shared/project-files'
+import type { ProjectFilesClient } from '@client/ProjectFilesClient'
 import type { QueryClient } from '@tanstack/react-query'
 import { failureOf, requireSuccess } from '../../feedback/failure'
 import { workbenchFeedback } from '../../feedback/workbenchFeedback'
@@ -40,8 +39,8 @@ export type CatalogClipboard =
 
 export function useCatalogClipboard(
   projectId: string,
-  folders: readonly ProjectFolderVO[],
-  sources: readonly ProjectInputSourceSummaryVO[]
+  folders: readonly ProjectFolderView[],
+  sources: readonly ProjectInputSourceSummaryView[]
 ): {
   clipboard: CatalogClipboard | null
   copyFile: (sourceId: string) => void

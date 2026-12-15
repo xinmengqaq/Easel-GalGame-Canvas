@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ProjectInputSourceSummaryVO } from '@application/project-files/vo/ProjectInputSourceVO'
+import type { ProjectInputSourceSummaryView } from '@shared/project-files'
 import {
   inputCatalogMediaAvailabilityOf,
   inputCatalogMediaKindOf,
@@ -9,10 +9,10 @@ import {
 
 function source(
   sourceId: string,
-  contentKind: ProjectInputSourceSummaryVO['contentKind'],
+  contentKind: ProjectInputSourceSummaryView['contentKind'],
   name: string,
   readable = true
-): ProjectInputSourceSummaryVO {
+): ProjectInputSourceSummaryView {
   if (contentKind === 'text') {
     return {
       sourceId,

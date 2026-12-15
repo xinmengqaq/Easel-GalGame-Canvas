@@ -9,8 +9,9 @@ import {
   type ReactNode
 } from 'react'
 
-import type { ProjectFolderVO } from '@application/project-files/vo/ProjectInputCatalogVO'
-import type { ProjectInputSourceSummaryVO } from '@application/project-files/vo/ProjectInputSourceVO'
+import type { ProjectFolderView,
+  ProjectInputSourceSummaryView
+} from '@shared/project-files'
 import { ImportIcon } from '../../pages/workbench/WorkbenchIcons'
 import { SOURCE_DRAG_MIME } from '../workbench-session/workbenchSession.types'
 import { FolderIcon, FolderPlusIcon, SearchNoResultIcon } from './InputCatalogIcons'
@@ -34,8 +35,8 @@ import styles from './InputCatalogPanel.module.css'
 
 interface InputFolderTreeProps {
   entries: readonly CatalogTreeEntry[]
-  folders: readonly ProjectFolderVO[]
-  sources: readonly ProjectInputSourceSummaryVO[]
+  folders: readonly ProjectFolderView[]
+  sources: readonly ProjectInputSourceSummaryView[]
   currentFolderId: CatalogFolderId
   query: string
   group: CatalogGroup
@@ -46,10 +47,10 @@ interface InputFolderTreeProps {
   onOpenFolder: (folderId: CatalogFolderId) => void
   onOpenSource: (sourceId: string) => void
   onUseOnCanvas: (sourceId: string) => void
-  onDragStart: (event: DragEvent, source: ProjectInputSourceSummaryVO) => boolean
+  onDragStart: (event: DragEvent, source: ProjectInputSourceSummaryView) => boolean
   onFileMenu: (
     event: { clientX: number; clientY: number },
-    source: ProjectInputSourceSummaryVO
+    source: ProjectInputSourceSummaryView
   ) => void
   onFolderMenu: (event: { clientX: number; clientY: number }, folderId: string) => void
   onBlankMenu: (event: { clientX: number; clientY: number }) => void
@@ -138,7 +139,7 @@ function CatalogTreeBody({
     }
   }
 
-  function startSourceDrag(event: DragEvent, source: ProjectInputSourceSummaryVO): void {
+  function startSourceDrag(event: DragEvent, source: ProjectInputSourceSummaryView): void {
     const started = onDragStart(event, source)
     setDraggingId(started ? source.sourceId : null)
     if (!started) event.preventDefault()
@@ -174,7 +175,7 @@ function CatalogTreeBody({
   }
 
   function renderSource(
-    source: ProjectInputSourceSummaryVO,
+    source: ProjectInputSourceSummaryView,
     depth: number,
     path: string | null
   ): ReactElement {
@@ -204,7 +205,7 @@ function CatalogTreeBody({
   }
 
   function renderFolder(
-    folder: ProjectFolderVO,
+    folder: ProjectFolderView,
     depth: number,
     path: string | null,
     branch: ReadonlySet<string>

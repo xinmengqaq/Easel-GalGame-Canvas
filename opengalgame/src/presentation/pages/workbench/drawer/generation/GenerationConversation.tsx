@@ -16,9 +16,9 @@ import {
 import { useState, type ReactElement, type ReactNode } from 'react'
 
 import type {
-  SceneGenerationKnownIssueVO,
-  SceneGenerationRenderStatusVO
-} from '@application/scene-generation/vo/SceneGenerationRenderVO'
+  SceneGenerationKnownIssue,
+  SceneGenerationRenderStatus
+} from '@shared/sceneGenerationRender'
 import {
   Conversation,
   ConversationContent,
@@ -57,7 +57,7 @@ import {
 import { historySecondTime } from './generationHistoryPresentation'
 
 interface GenerationConversationProps {
-  status: SceneGenerationRenderStatusVO | null
+  status: SceneGenerationRenderStatus | null
   cards: readonly SessionCard[]
   progress: readonly GenerationProgressStep[]
   draft: GenerationDraft
@@ -348,7 +348,7 @@ function ResultOrb({
 function KnownIssueList({
   issues
 }: {
-  issues: readonly SceneGenerationKnownIssueVO[] | undefined
+  issues: readonly SceneGenerationKnownIssue[] | undefined
 }): ReactElement | null {
   if (!issues || issues.length === 0) return null
   return (
@@ -446,7 +446,7 @@ function FailureFacts({
 
 interface GenerationOutcomeBubbleProps {
   view: GenerationRunView
-  status: SceneGenerationRenderStatusVO
+  status: SceneGenerationRenderStatus
   pending: boolean
   pendingAction: GenerationActionKind | null
   startBlockedReason: string | null

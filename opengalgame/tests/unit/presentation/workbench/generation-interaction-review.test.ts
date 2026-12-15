@@ -3,10 +3,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
 import type {
-  SceneGenerationRenderInteractionVO,
-  SceneGenerationRenderStatusVO
-} from '@application/scene-generation/vo/SceneGenerationRenderVO'
-import type { CandidatePreviewVO } from '@application/scene-preview/vo/CandidatePreviewVO'
+  SceneGenerationRenderInteraction,
+  SceneGenerationRenderStatus
+} from '@shared/sceneGenerationRender'
+import type { CandidatePreview } from '@shared/scene-preview'
 import {
   CandidatePreviewContext,
   type CandidatePreviewTabController
@@ -23,8 +23,8 @@ import { emptyDraft } from '@presentation/pages/workbench/drawer/generation/gene
 const candidateSnapshotId = '0123456789abcdef'
 
 function reviewInteraction(
-  overrides: Partial<SceneGenerationRenderInteractionVO> = {}
-): SceneGenerationRenderInteractionVO {
+  overrides: Partial<SceneGenerationRenderInteraction> = {}
+): SceneGenerationRenderInteraction {
   return {
     interactionId: 'interaction-1',
     checkpointId: 'checkpoint-1',
@@ -38,8 +38,8 @@ function reviewInteraction(
 }
 
 function status(
-  overrides: Partial<SceneGenerationRenderStatusVO> = {}
-): SceneGenerationRenderStatusVO {
+  overrides: Partial<SceneGenerationRenderStatus> = {}
+): SceneGenerationRenderStatus {
   return {
     projectId: 'project-1',
     sceneId: 'scene-1',
@@ -73,7 +73,7 @@ function status(
   }
 }
 
-function preview(issues: CandidatePreviewVO['issues']): CandidatePreviewVO {
+function preview(issues: CandidatePreview['issues']): CandidatePreview {
   return {
     projectId: 'project-1',
     sceneId: 'scene-1',
@@ -107,7 +107,7 @@ function openedCandidateState(): CandidatePreviewState {
   })
 }
 
-function readCandidateState(issues: CandidatePreviewVO['issues'] = []): CandidatePreviewState {
+function readCandidateState(issues: CandidatePreview['issues'] = []): CandidatePreviewState {
   return candidatePreviewReducer(
     candidatePreviewReducer(openedCandidateState(), { type: 'read-started' }),
     {
@@ -137,7 +137,7 @@ function controllerOf(state: CandidatePreviewState): CandidatePreviewTabControll
 }
 
 function render(
-  renderStatus: SceneGenerationRenderStatusVO,
+  renderStatus: SceneGenerationRenderStatus,
   controller?: CandidatePreviewTabController
 ): string {
   const element = createElement(GenerationInteraction, {

@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { ProjectMediaVO } from '@application/project-files/vo/ProjectMediaVO'
-import type { AjaxResult } from '@common/contracts/AjaxResult'
+import type { ProjectMedia } from '@shared/project-files'
+import type { AjaxResult } from '@shared/result'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
 import { createProjectMediaCache } from '@presentation/features/media-preview/mediaCache'
 
-function media(sourceId = 'image-1'): ProjectMediaVO {
+function media(sourceId = 'image-1'): ProjectMedia {
   return {
     sourceId,
     contentKind: 'image',
@@ -15,7 +15,7 @@ function media(sourceId = 'image-1'): ProjectMediaVO {
   }
 }
 
-function okResult(data: ProjectMediaVO): AjaxResult<ProjectMediaVO> {
+function okResult(data: ProjectMedia): AjaxResult<ProjectMedia> {
   return { code: ErrorCodes.success, msg: '媒体读取完成', data }
 }
 
@@ -104,7 +104,7 @@ describe('project media cache', () => {
   })
 
   it('读取完成前全部卸载，不保留 Blob URL', async () => {
-    const pending = Promise.withResolvers<AjaxResult<ProjectMediaVO>>()
+    const pending = Promise.withResolvers<AjaxResult<ProjectMedia>>()
     const read = vi.fn(() => pending.promise)
     const urls = createUrls()
     const cache = createProjectMediaCache({
@@ -194,7 +194,7 @@ describe('project media cache', () => {
   })
 
   it('按 sourceId#generation 分区：同代共享在途读取，不同代分开读取', async () => {
-    const pending = Promise.withResolvers<AjaxResult<ProjectMediaVO>>()
+    const pending = Promise.withResolvers<AjaxResult<ProjectMedia>>()
     const read = vi.fn(() => pending.promise)
     const urls = createUrls()
     const cache = createProjectMediaCache({
@@ -238,7 +238,7 @@ describe('project media cache', () => {
   })
 
   it('peek 在读取前为 null、读取中为 loading、完成后为快照、释放后回到 null', async () => {
-    const pending = Promise.withResolvers<AjaxResult<ProjectMediaVO>>()
+    const pending = Promise.withResolvers<AjaxResult<ProjectMedia>>()
     const read = vi.fn(() => pending.promise)
     const urls = createUrls()
     const cache = createProjectMediaCache({
@@ -294,7 +294,7 @@ describe('project media cache', () => {
   })
 
   it('读取完成时通知变更订阅一次，释放后不再通知', async () => {
-    const pending = Promise.withResolvers<AjaxResult<ProjectMediaVO>>()
+    const pending = Promise.withResolvers<AjaxResult<ProjectMedia>>()
     const read = vi.fn(() => pending.promise)
     const urls = createUrls()
     const cache = createProjectMediaCache({

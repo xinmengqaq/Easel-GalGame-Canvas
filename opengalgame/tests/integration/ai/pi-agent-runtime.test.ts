@@ -9,13 +9,13 @@ import {
   type FauxProviderHandle
 } from '@earendil-works/pi-ai/providers/faux'
 
-import type { AgentProgressEvent } from '@infrastructure/ai/execution/AgentProgress'
-import { ExecutionBudget } from '@infrastructure/ai/execution/ExecutionBudget'
-import { PiAgentFactory } from '@infrastructure/ai/pi/PiAgentFactory'
-import { PiAgentExecutor } from '@infrastructure/ai/pi/PiAgentExecutor'
-import { PiModelFactory, type PiModelRuntime } from '@infrastructure/ai/pi/PiModelFactory'
-import type { AgentStreamEvent } from '@infrastructure/ai/streaming/AgentStreamEvent'
-import type { ConnectionSettingsInfo } from '@domain/settings/connections/models/ConnectionSettings'
+import type { AgentProgressEvent } from '@main/ai/execution/AgentProgress'
+import { ExecutionBudget } from '@main/ai/execution/ExecutionBudget'
+import { PiAgentFactory } from '@main/ai/pi/PiAgentFactory'
+import { PiAgentExecutor } from '@main/ai/pi/PiAgentExecutor'
+import { PiModelFactory, type PiModelRuntime } from '@main/ai/pi/PiModelFactory'
+import type { AgentStreamEvent } from '@main/ai/streaming/AgentStreamEvent'
+import type { ConnectionSettingsInfo } from '@main/connections/ConnectionSettings'
 
 const identity = { executionId: 'execution-1', agentId: 'webgal-scene', runId: 'run-1' }
 

@@ -17,36 +17,35 @@ import * as git from 'isomorphic-git'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
-import { createSceneGeneration, type SceneGenerationServices } from '@bootstrap/sceneGeneration'
-import { ManageProjectVersioning } from '@application/project-versioning/services/impl/ManageProjectVersioning'
-import type { GenerateSceneDTO } from '@application/scene-generation/dto/SceneGenerationDTO'
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
-import { toRenderStatusVO } from '@application/scene-generation/mapping/SceneGenerationRenderProjection'
-import { safeFailureWithDiagnosticRef } from '@application/scene-generation/services/impl/SceneGenerationFailureFacts'
-import type { ProjectApplicationService } from '@application/projects/services/ProjectApplicationService'
+import { createSceneGeneration, type SceneGenerationServices } from '@main/scenes/generation/create'
+import { ManageProjectVersioning } from '@main/project-versioning/ManageProjectVersioning'
+import type { GenerateScene } from '@shared/sceneGenerationRequest'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
+import { toRenderStatus } from '@main/scenes/generation/query/renderProjection'
+import { safeFailureWithDiagnosticRef } from '@main/scenes/generation/failureFacts'
+import type { ManageProjects } from '@main/projects/ManageProjects'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import { ProjectController } from '@interfaces/ipc/controllers/ProjectController'
-import { IpcErrorMapper } from '@interfaces/ipc/errors/IpcErrorMapper'
-import { IpcExceptionHandler } from '@interfaces/ipc/errors/IpcExceptionHandler'
-import type { DesktopBridge } from '@interfaces/client/DesktopBridge'
-import { SceneGenerationClientImpl } from '@interfaces/scene-generation/client/SceneGenerationClientImpl'
+import { ProjectHandlers } from '@main/projects/ipc'
+import { IpcExceptionHandler } from '@main/ipc'
+import type { DesktopBridge } from '@client/DesktopBridge'
+import { SceneGenerationClient } from '@client/SceneGenerationClient'
 import {
-  SceneGenerationController,
+  SceneGenerationHandlers,
   type SceneGenerationApplicationGateway
-} from '@interfaces/scene-generation/ipc/SceneGenerationController'
+} from '@main/scenes/generation/ipc/SceneGenerationHandlers'
 import { createProjectVersioningGateways } from '@infrastructure/project-versioning/createProjectVersioningGateways'
-import { candidateReplyStepTag } from '@infrastructure/scene-generation/workflow/graph/candidateRevision'
-import { piReviewCheckpointId } from '@infrastructure/scene-generation/workflow/piReviewCheckpoint'
-import type * as VerifiedFileWriteModule from '@infrastructure/ai/tools/verifiedFileWrite'
-import type * as WrittenFileLedgerModule from '@infrastructure/ai/execution/writtenFileLedger'
-import type * as DurableEffectModule from '@infrastructure/workflow/execution/durableEffect'
+import { candidateReplyStepTag } from '@main/scenes/generation/run/pi/candidateRevision'
+import { piReviewCheckpointId } from '@main/scenes/generation/run/pi/reviewCheckpoint'
+import type * as VerifiedFileWriteModule from '@main/ai/tools/verifiedFileWrite'
+import type * as WrittenFileLedgerModule from '@main/ai/execution/writtenFileLedger'
+import type * as DurableEffectModule from '@main/scenes/generation/workflow/execution/durableEffect'
 import {
   generationFixture,
   request,
   validScript,
   type GenerationFixture
-} from '../../../../harness/acceptance/support/generationFixture'
+} from '../../support/generationFixture'
 import { clarificationAnswerFixture } from './scene-generation-clarification-fixture'
 import { streamingFetch } from '../ai/streamingFetch'
 
@@ -67,7 +66,7 @@ const faults = vi.hoisted(() => ({
   completedWrites: [] as Array<{ stepId: string; candidateRevision?: string }>
 }))
 
-vi.mock('@infrastructure/ai/tools/verifiedFileWrite', async (importOriginal) => {
+vi.mock('@main/ai/tools/verifiedFileWrite', async (importOriginal) => {
   const actual = await importOriginal<typeof VerifiedFileWriteModule>()
   return {
     ...actual,
@@ -79,7 +78,7 @@ vi.mock('@infrastructure/ai/tools/verifiedFileWrite', async (importOriginal) => 
   }
 })
 
-vi.mock('@infrastructure/ai/execution/writtenFileLedger', async (importOriginal) => {
+vi.mock('@main/ai/execution/writtenFileLedger', async (importOriginal) => {
   const actual = await importOriginal<typeof WrittenFileLedgerModule>()
   return {
     ...actual,
@@ -90,7 +89,7 @@ vi.mock('@infrastructure/ai/execution/writtenFileLedger', async (importOriginal)
   }
 })
 
-vi.mock('@infrastructure/workflow/execution/durableEffect', async (importOriginal) => {
+vi.mock('@main/scenes/generation/workflow/execution/durableEffect', async (importOriginal) => {
   const actual = await importOriginal<typeof DurableEffectModule>()
   return {
     ...actual,
@@ -869,7 +868,7 @@ it('[取消] 第二轮模型请求中作者取消：保持 cancelled，不冒充
 
 async function crashStateAfterRevision(
   base: GenerationFixture,
-  dto: GenerateSceneDTO = request
+  dto: GenerateScene = request
 ): Promise<{ snapshotRoot: string; scope: ScopeLike; candidateSnapshotId: string }> {
   const work = await mkdtemp(join(tmpdir(), 'write-recovery-snapshot-'))
   extraRoots.push(work)
@@ -1058,7 +1057,7 @@ it('[归属] 恢复不能把同一线程另一操作的真实修订当成自己�
   const official = await officialFacts(base)
   const calls = { count: 0 }
   const app = await appWithModel(base, writeThenStopModel(calls))
-  const aDto: GenerateSceneDTO = { ...request, operationId: 'operation-a' }
+  const aDto: GenerateScene = { ...request, operationId: 'operation-a' }
   await app.generation.generateScene(aDto)
   await runQueued(base)
   const aExecution = (await app.ports.executions.readExecution(aDto))!
@@ -1080,7 +1079,7 @@ it('[归属] 恢复不能把同一线程另一操作的真实修订当成自己�
   await runQueued(base)
   expect((await app.ports.executions.readExecution(aDto))!.state).toBe('cancelled')
 
-  const bDto: GenerateSceneDTO = {
+  const bDto: GenerateScene = {
     ...request,
     operationId: 'operation-b',
     branch: { threadId: aExecution.threadId, branchId: 'branch-b' }
@@ -1192,7 +1191,7 @@ it('[读取] 写后读取中断通过公开恢复入口重读候选，不重新�
   expect(status.interaction?.kind).toBe('review')
   expect(status.failure).toBeUndefined()
   expect(status.canResume).toBe(false)
-  expect(toRenderStatusVO(execution).stageMessage).toBe('候选已就绪，等待你的决定')
+  expect(toRenderStatus(execution).stageMessage).toBe('候选已就绪，等待你的决定')
   const checkpoint = await reopened.app.ports.history.readCheckpoint({
     projectId: execution.projectId,
     sceneId: execution.sceneId,
@@ -1650,7 +1649,9 @@ it('[C-4] 暂停继续写入前终止：保留现场并待核对，不重建工�
   expect(stored.state).toBe('running')
   expect(stored.candidateSnapshotId).toBeUndefined()
   const atCrash = await effectRecords(snapshotRoot, scope)
-  expect(atCrash).toContainEqual(expect.objectContaining({ stepId: 'generate-0', status: 'started' }))
+  expect(atCrash).toContainEqual(
+    expect.objectContaining({ stepId: 'generate-0', status: 'started' })
+  )
   expect(atCrash[0]).not.toHaveProperty('candidateRevision')
 
   await reopened.app.generation.resumeSceneGeneration(request)
@@ -1710,9 +1711,9 @@ it('[B-1] 可审阅候选上的修改模型失败：明确本轮修改未执行�
   expect(execution.candidateSnapshotId).toBe(firstCandidate)
   expect(execution.artifactValidation?.issues).toEqual([])
   expect(await effectRecords(base.config.userStateRoot, scopeOf(execution))).toEqual(effectsBefore)
-  expect(await readFile(workspaceEntry(base.config.userStateRoot, scopeOf(execution)), 'utf8')).toBe(
-    validScript
-  )
+  expect(
+    await readFile(workspaceEntry(base.config.userStateRoot, scopeOf(execution)), 'utf8')
+  ).toBe(validScript)
   expect(await officialFacts(base)).toEqual(official)
   expect(calls.count).toBe(2)
   const status = await app.status.getSceneGenerationStatus(request)
@@ -1922,7 +1923,8 @@ it('[P2] 候选已绑定、完成回执未写后中断：下一次只补一次�
     bound
   )
   expect(
-    (await effectRecords(snapshotRoot, scope)).find((effect) => effect.stepId === 'generate-0')?.status
+    (await effectRecords(snapshotRoot, scope)).find((effect) => effect.stepId === 'generate-0')
+      ?.status
   ).toBe('started')
   expect(faults.completedWrites).toEqual([])
 
@@ -1935,7 +1937,8 @@ it('[P2] 候选已绑定、完成回执未写后中断：下一次只补一次�
   expect(execution.candidateSnapshotId).toBe(bound)
   expect(faults.completedWrites.filter((item) => item.stepId === 'generate-0')).toHaveLength(1)
   expect(
-    (await effectRecords(snapshotRoot, scope)).find((effect) => effect.stepId === 'generate-0')?.status
+    (await effectRecords(snapshotRoot, scope)).find((effect) => effect.stepId === 'generate-0')
+      ?.status
   ).toBe('completed')
   expect(recoveryCalls.count).toBe(0)
   expect(await readFile(workspaceEntry(snapshotRoot, scope), 'utf8')).toBe(validScript)
@@ -1970,13 +1973,15 @@ it('[P2] 候选绑定保存失败：完成回执保持未写，保留已写工�
     reopened.app.ports.executions
   )
   let candidateToBind: string | undefined
-  vi.spyOn(reopened.app.ports.executions, 'writeExecution').mockImplementation(async (execution) => {
-    if (candidateToBind === undefined && execution.candidateSnapshotId !== undefined) {
-      candidateToBind = execution.candidateSnapshotId
-      throw new Error('disk unavailable while binding candidate')
+  vi.spyOn(reopened.app.ports.executions, 'writeExecution').mockImplementation(
+    async (execution) => {
+      if (candidateToBind === undefined && execution.candidateSnapshotId !== undefined) {
+        candidateToBind = execution.candidateSnapshotId
+        throw new Error('disk unavailable while binding candidate')
+      }
+      return originalWrite(execution)
     }
-    return originalWrite(execution)
-  })
+  )
 
   await reopened.app.generation.resumeSceneGeneration(request)
   await reopened.run()
@@ -1987,7 +1992,8 @@ it('[P2] 候选绑定保存失败：完成回执保持未写，保留已写工�
   expect(execution.candidateSnapshotId).toBe(candidateToBind)
   expect(await readFile(workspaceEntry(snapshotRoot, scope), 'utf8')).toBe(validScript)
   expect(
-    (await effectRecords(snapshotRoot, scope)).find((effect) => effect.stepId === 'generate-0')?.status
+    (await effectRecords(snapshotRoot, scope)).find((effect) => effect.stepId === 'generate-0')
+      ?.status
   ).toBe('started')
   expect(faults.completedWrites).toEqual([])
   expect(recoveryCalls.count).toBe(0)
@@ -2129,9 +2135,7 @@ it('[P3] 题组等待发布保存失败：不伪造题组，不重新调用模�
     }
   ])
   const official = await officialFacts(base)
-  const originalWrite = base.app.ports.executions.writeExecution.bind(
-    base.app.ports.executions
-  )
+  const originalWrite = base.app.ports.executions.writeExecution.bind(base.app.ports.executions)
   let failed = false
   vi.spyOn(base.app.ports.executions, 'writeExecution').mockImplementation(async (execution) => {
     if (!failed && execution.state === 'waiting' && execution.interaction?.kind === 'decision') {
@@ -2387,8 +2391,9 @@ it('[P3-C1] 打开工程结算遗留取消：清理失败可重试、重复打�
     failure: originalFailure
   })
 
-  const originalReopenedDiscard =
-    reopened.app.ports.workspace.discardWorkspace.bind(reopened.app.ports.workspace)
+  const originalReopenedDiscard = reopened.app.ports.workspace.discardWorkspace.bind(
+    reopened.app.ports.workspace
+  )
   let discardAttempts = 0
   vi.spyOn(reopened.app.ports.workspace, 'discardWorkspace').mockImplementation(
     async (execution) => {
@@ -2405,20 +2410,20 @@ it('[P3-C1] 打开工程结算遗留取消：清理失败可重试、重复打�
     warn: () => undefined,
     error: () => undefined
   }
-  const controller = new ProjectController(
+  const controller = new ProjectHandlers(
     {
       openProject: async (openRequest: { id: string }) => ({
         id: openRequest.id,
         name: '取消清理样本',
         synopsis: ''
       })
-    } as unknown as ProjectApplicationService,
-    new IpcExceptionHandler(logger, new IpcErrorMapper()),
+    } as unknown as Pick<ManageProjects, 'openProject'>,
+    new IpcExceptionHandler(logger),
     async (projectId) => {
       recoveries.push(await reopened.app.recovery.recoverCancelledProject(projectId))
     }
   )
-  const open = (): ReturnType<ProjectController['openProject']> =>
+  const open = (): ReturnType<ProjectHandlers['openProject']> =>
     controller.openProject(
       { id: request.projectId },
       { trusted: true, requestId: 'project-open-cancel-cleanup' }
@@ -2433,14 +2438,14 @@ it('[P3-C1] 打开工程结算遗留取消：清理失败可重试、重复打�
     cancellationRequested: true
   })
   expect(interrupted.failure).toEqual(originalFailure)
-  const failureRender = toRenderStatusVO(interrupted, false, { resume: true, pause: true })
+  const failureRender = toRenderStatus(interrupted, false, { resume: true, pause: true })
   expect(failureRender.canResume).toBe(false)
   expect(failureRender.canCancel).toBe(true)
   expect(failureRender.stageMessage).toBe('取消尚未完成清理，请重新结束本次生成')
   expect(failureRender.resumeReason).toContain('取消尚未完成清理')
 
   // 无法通过打开工程收尾时，真实取消控制入口仍可重试同一份取消清理。
-  const cancelController = new SceneGenerationController(
+  const cancelController = new SceneGenerationHandlers(
     {
       launch: reopened.app.launch,
       renderQuery: reopened.app.renderQuery,
@@ -2449,9 +2454,9 @@ it('[P3-C1] 打开工程结算遗留取消：清理失败可重试、重复打�
       preview: reopened.app.candidatePreview,
       generation: reopened.app.generation
     } as unknown as SceneGenerationApplicationGateway,
-    new IpcExceptionHandler(logger, new IpcErrorMapper())
+    new IpcExceptionHandler(logger)
   )
-  const cancelClient = new SceneGenerationClientImpl({
+  const cancelClient = new SceneGenerationClient({
     cancelSceneGeneration: (input: unknown) =>
       cancelController.cancel(input, {
         trusted: true,
@@ -2542,9 +2547,9 @@ it('[P3-C2] 修改被消费后新审阅等待在最终更新前中断：重开�
   expect(stored.candidateSnapshotId).not.toBe(first.candidateSnapshotId)
   expect(stored.checkpointId).toBe(stored.interaction?.checkpointId)
   expect(stored.pendingReply).toBeUndefined()
-  expect(
-    stored.replies.filter((reply) => reply.replyId === 'revise-before-new-wait')
-  ).toHaveLength(1)
+  expect(stored.replies.filter((reply) => reply.replyId === 'revise-before-new-wait')).toHaveLength(
+    1
+  )
   expect(await officialFacts(base)).toEqual(official)
 
   await reopened.app.generation.replySceneGenerationInteraction({
@@ -2816,12 +2821,10 @@ it('[P4/P6] 带决定变更的分叉第二次写入后中断：按恢复后的�
   expect(execution.checkpointId).toBe(
     piReviewCheckpointId(execution.operationId, execution.candidateSnapshotId!)
   )
-  expect(
-    await readFile(workspaceEntry(snapshotRoot, forkScope), 'utf8')
-  ).toBe(forkFinal)
-  expect(
-    await readFile(workspaceEntry(base.config.userStateRoot, scopeOf(source)), 'utf8')
-  ).toBe(sourceDraft)
+  expect(await readFile(workspaceEntry(snapshotRoot, forkScope), 'utf8')).toBe(forkFinal)
+  expect(await readFile(workspaceEntry(base.config.userStateRoot, scopeOf(source)), 'utf8')).toBe(
+    sourceDraft
+  )
   expect(await base.app.ports.executions.readExecution(request)).toEqual(source)
   expect(await officialFacts(base)).toEqual(official)
   expect(recoveryCalls.count).toBe(0)
@@ -2913,9 +2916,7 @@ it('[P4] 分叉首次写入已结算后中断：从已证候选续作，不因�
   expect(execution.candidateSnapshotId).not.toBe(stored.candidateSnapshotId)
   expect(execution.forkRequest).toBeUndefined()
   expect(execution.fork?.candidateSnapshotId).toBe(source.candidateSnapshotId)
-  expect(
-    await readFile(workspaceEntry(snapshotRoot, forkScope), 'utf8')
-  ).toContain('missing.svg')
+  expect(await readFile(workspaceEntry(snapshotRoot, forkScope), 'utf8')).toContain('missing.svg')
   expect(recoveryCalls.count).toBe(0)
   expect(await officialFacts(base)).toEqual(official)
 }, 30000)
@@ -2977,7 +2978,15 @@ async function prepareForkWriteCrash(operationId: string): Promise<ForkWriteCras
     expectedStepId: 'repair-0'
   })
   await runQueuedIgnoringFailure(base)
-  return { base, official, snapshotRoot, forkScope, sourceScope: scopeOf(source), source, firstCandidate }
+  return {
+    base,
+    official,
+    snapshotRoot,
+    forkScope,
+    sourceScope: scopeOf(source),
+    source,
+    firstCandidate
+  }
 }
 
 /** 重开后改写持久 fork 来源记录，再经公开恢复入口核对恢复结论。 */
@@ -3011,9 +3020,7 @@ async function expectForgedForkRejected(
   expect(execution.fork).toEqual(forged)
   expect(recoveryCalls.count).toBe(0)
   expect(await readFile(workspaceEntry(reopenedRoot, crash.forkScope), 'utf8')).toBe(before)
-  expect(await reopened.app.ports.executions.readExecution(crash.sourceScope)).toEqual(
-    crash.source
-  )
+  expect(await reopened.app.ports.executions.readExecution(crash.sourceScope)).toEqual(crash.source)
   expect(await officialFacts(crash.base)).toEqual(crash.official)
 }
 
@@ -3039,10 +3046,7 @@ it('[P6] 分叉恢复拒绝错误检查点与其候选绑定', async () => {
   const crash = await prepareForkWriteCrash('fork-forged-checkpoint')
   await expectForgedForkRejected(crash, (fork) => ({
     ...fork,
-    checkpointId: piReviewCheckpointId(
-      fork.sourceOperationId!,
-      crash.firstCandidate
-    )
+    checkpointId: piReviewCheckpointId(fork.sourceOperationId!, crash.firstCandidate)
   }))
 }, 30000)
 
@@ -3106,9 +3110,7 @@ it('[P7] 修改已在上一进程写成：重开自动修正失败时说清保�
     })
   )
   expect(
-    completed.filter(
-      (effect) => effect.stepId === `repair-0-${candidateReplyStepTag(replyId)}`
-    )
+    completed.filter((effect) => effect.stepId === `repair-0-${candidateReplyStepTag(replyId)}`)
   ).toHaveLength(1)
   const status = await reopened.app.status.getSceneGenerationStatus(request)
   expect(status.state).toBe('waiting')

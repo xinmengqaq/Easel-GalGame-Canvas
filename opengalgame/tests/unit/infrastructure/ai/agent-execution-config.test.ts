@@ -11,7 +11,7 @@ import {
   suggestedToolCallLimit,
   suggestedToolResultCharLimit,
   suggestedToolTimeoutMs
-} from '@infrastructure/ai/config/agentExecutionConfig'
+} from '@infrastructure/ai/agentExecutionConfig'
 
 describe('Agent 执行配置', () => {
   it('没有显式值时使用建议默认值，并且不包含模型参数', () => {

@@ -1,30 +1,28 @@
 import type {
-  ForkSceneGenerationFromHistoryDTO,
-  ResumeSceneGenerationDTO,
-  RetrySceneGenerationRepairDTO,
-  SceneGenerationPolicyDTO,
-  SceneGenerationRecoveryScopeDTO,
-  SceneGenerationReplyDTO
-} from '@application/scene-generation/dto/SceneGenerationDTO'
-import {
-  isTerminalState,
-  phaseOf
-} from '@application/scene-generation/mapping/SceneGenerationStateProjection'
-import type { FailureClass } from '@application/scene-generation/vo/SceneGenerationFailureVO'
+  ForkSceneGenerationFromHistory,
+  ResumeSceneGeneration,
+  RetrySceneGenerationRepair,
+  SceneGenerationPolicy,
+  SceneGenerationRecoveryScope,
+  SceneGenerationReplyInput
+} from '@shared/sceneGenerationRequest'
 import {
   NEXT_ACTIONS,
-  failureClassOfLegacyReason
-} from '@application/scene-generation/models/SceneGenerationRunOutcome'
+  failureClassOfLegacyReason,
+  isTerminalState,
+  phaseOf,
+  type FailureClass
+} from '@shared/sceneGeneration'
 import type {
-  SceneGenerationInputSummaryDetailsVO,
-  SceneGenerationInputSummaryVO,
-  SceneGenerationRenderInteractionVO,
+  SceneGenerationInputSummaryDetails,
+  SceneGenerationInputSummary,
+  SceneGenerationRenderInteraction,
   SceneGenerationRenderReplyKind,
   SceneGenerationRenderStage,
-  SceneGenerationRenderStatusVO,
-  SceneGenerationRenderUserMessageVO,
-  SceneGenerationUsageVO
-} from '@application/scene-generation/vo/SceneGenerationRenderVO'
+  SceneGenerationRenderStatus,
+  SceneGenerationRenderUserMessage,
+  SceneGenerationTokenUsage
+} from '@shared/sceneGenerationRender'
 import type {
   SessionCard,
   WorkbenchSaveState
@@ -34,7 +32,7 @@ import type { GenerationRunActionId, GenerationRunFailureClass } from './generat
 export { NEXT_ACTIONS, failureClassOfLegacyReason, isTerminalState }
 export type { FailureClass }
 
-export const generationPolicy: SceneGenerationPolicyDTO = {
+export const generationPolicy: SceneGenerationPolicy = {
   maxCorrections: 2
 }
 
@@ -84,7 +82,7 @@ export type GenerationPhase =
   | 'failed'
   | 'cancelled'
 
-export function generationPhaseOf(status: SceneGenerationRenderStatusVO | null): GenerationPhase {
+export function generationPhaseOf(status: SceneGenerationRenderStatus | null): GenerationPhase {
   if (!status) return 'empty'
   if (isTerminalState(status.state)) {
     const projected = phaseOf(status.state)
@@ -103,7 +101,7 @@ export function generationPhaseOf(status: SceneGenerationRenderStatusVO | null):
   return 'running'
 }
 
-export function statusPillOf(status: SceneGenerationRenderStatusVO | null): GenerationStatusPill {
+export function statusPillOf(status: SceneGenerationRenderStatus | null): GenerationStatusPill {
   if (!status) return { label: '准备就绪', tone: 'ready' }
   if (status.failure?.unverified === true) return { label: '结果待核对', tone: 'wait' }
   const interaction = status.interaction
@@ -159,7 +157,7 @@ export type GenerationHeaderPillInput = {
 }
 
 export function headerStatusPillOf(
-  status: SceneGenerationRenderStatusVO | null,
+  status: SceneGenerationRenderStatus | null,
   { pendingStart = false, startFailure = null }: GenerationHeaderPillInput = {}
 ): GenerationStatusPill {
   const stale = status === null || isTerminalState(status.state)
@@ -188,7 +186,7 @@ export function stageRailIndex(stage: SceneGenerationRenderStage): number | null
   return index === -1 ? null : index
 }
 
-export function waitingModelNote(status: SceneGenerationRenderStatusVO): string | null {
+export function waitingModelNote(status: SceneGenerationRenderStatus): string | null {
   if (status.activity?.kind !== 'waitingModel' || isTerminalState(status.state)) return null
   return status.stageMessage
 }
@@ -204,7 +202,7 @@ const progressStepLimit = 6
 
 export function appendProgressStep(
   steps: readonly GenerationProgressStep[],
-  status: SceneGenerationRenderStatusVO
+  status: SceneGenerationRenderStatus
 ): readonly GenerationProgressStep[] {
   const last = steps[steps.length - 1]
   if (last && status.sequence <= last.sequence) return steps
@@ -222,9 +220,9 @@ export function appendProgressStep(
 }
 
 export function mergeRenderStatus(
-  current: SceneGenerationRenderStatusVO | null,
-  incoming: SceneGenerationRenderStatusVO
-): SceneGenerationRenderStatusVO {
+  current: SceneGenerationRenderStatus | null,
+  incoming: SceneGenerationRenderStatus
+): SceneGenerationRenderStatus {
   if (
     current &&
     current.operationId === incoming.operationId &&
@@ -242,7 +240,7 @@ export type TokenView = {
   limitLabel: string | null
 }
 
-export function tokenViewOf(usage: SceneGenerationUsageVO): TokenView {
+export function tokenViewOf(usage: SceneGenerationTokenUsage): TokenView {
   return {
     input: formatCount(usage.inputTokens),
     output: formatCount(usage.outputTokens),
@@ -294,7 +292,7 @@ const statusSummaryLabels: readonly { key: StatusSummaryCountKey; label: string 
 ]
 
 const statusSummaryDetails: Partial<
-  Record<StatusSummaryCountKey, keyof SceneGenerationInputSummaryDetailsVO>
+  Record<StatusSummaryCountKey, keyof SceneGenerationInputSummaryDetails>
 > = {
   documentCount: 'documents',
   promptCount: 'prompts',
@@ -302,7 +300,7 @@ const statusSummaryDetails: Partial<
 }
 
 export function countStatusInputs(
-  summary: SceneGenerationInputSummaryVO
+  summary: SceneGenerationInputSummary
 ): readonly InputSummaryEntry[] {
   return statusSummaryLabels.map(({ key, label }) => {
     const detailsKey = statusSummaryDetails[key]
@@ -353,8 +351,8 @@ export type StartStatusCheck = 'checking' | 'ready' | 'failed'
  * 当前记录覆盖同一 operationId 的旧列表项；分叉、修复和终态都不阻断。
  */
 export function startBlockingOperationOf(
-  status: SceneGenerationRenderStatusVO | null,
-  unfinished: readonly SceneGenerationRenderStatusVO[]
+  status: SceneGenerationRenderStatus | null,
+  unfinished: readonly SceneGenerationRenderStatus[]
 ): StartBlockingOperation | null {
   if (status?.blocksNewGeneration === true)
     return { operationId: status.operationId, stageMessage: status.stageMessage }
@@ -427,7 +425,7 @@ export function failureClassTitle(failureClass: GenerationRunFailureClass): stri
   return failureClassTitles[failureClass]
 }
 
-function failureTitleOf(failure: NonNullable<SceneGenerationRenderStatusVO['failure']>): string {
+function failureTitleOf(failure: NonNullable<SceneGenerationRenderStatus['failure']>): string {
   const failureClass =
     failure.failureClass ??
     (failure.reason ? failureClassOfLegacyReason(failure.reason) : undefined)
@@ -437,7 +435,7 @@ function failureTitleOf(failure: NonNullable<SceneGenerationRenderStatusVO['fail
 
 const unverifiedRetryHint = '先重新读取任务状态，确认这次生成是否已经提交。'
 
-export function failureViewOf(status: SceneGenerationRenderStatusVO): FailureView {
+export function failureViewOf(status: SceneGenerationRenderStatus): FailureView {
   const failure = status.failure
   const recordedAt = status.updatedAt ?? null
   if (!failure) {
@@ -472,7 +470,7 @@ export function failureViewOf(status: SceneGenerationRenderStatusVO): FailureVie
   }
 }
 
-export function resumeViewOf(status: SceneGenerationRenderStatusVO): {
+export function resumeViewOf(status: SceneGenerationRenderStatus): {
   canResume: boolean
   reason: string | null
 } {
@@ -494,15 +492,15 @@ export function resumeViewOf(status: SceneGenerationRenderStatusVO): {
   return { canResume: true, reason: null }
 }
 
-export function interruptionNoteOf(status: SceneGenerationRenderStatusVO): string | null {
+export function interruptionNoteOf(status: SceneGenerationRenderStatus): string | null {
   if (status.state !== 'interrupted' || status.stage === 'paused') return null
   return status.resumeReason ?? '这次运行已经中断，当前检查点不可续跑；请重新核对后发起新的生成。'
 }
 
 export function resumeRequestOf(
-  status: SceneGenerationRenderStatusVO | null,
+  status: SceneGenerationRenderStatus | null,
   scope: { projectId: string; sceneId: string }
-): ResumeSceneGenerationDTO | null {
+): ResumeSceneGeneration | null {
   if (!status?.checkpointId) return null
   if (status.state !== 'interrupted' || status.stage !== 'paused') return null
   if (status.projectId !== scope.projectId || status.sceneId !== scope.sceneId) return null
@@ -530,9 +528,9 @@ export function resumeRequestOf(
  * 仍有活动代次或不是待运行/运行中的状态不发请求。普通读取不会触发。
  */
 export function unfinishedResumeRequestOf(
-  status: SceneGenerationRenderStatusVO | null,
+  status: SceneGenerationRenderStatus | null,
   scope: { projectId: string; sceneId: string }
-): SceneGenerationRecoveryScopeDTO | null {
+): SceneGenerationRecoveryScope | null {
   if (!status?.canResumeUnfinished) return null
   if (status.checkpointId !== undefined) return null
   if (status.state !== 'pending' && status.state !== 'running') return null
@@ -548,9 +546,9 @@ export function unfinishedResumeRequestOf(
 
 /** 提交后清理只认已提交且仍有待清理事实的状态，不携带检查点或候选。 */
 export function cleanupRetryRequestOf(
-  status: SceneGenerationRenderStatusVO | null,
+  status: SceneGenerationRenderStatus | null,
   scope: { projectId: string; sceneId: string }
-): SceneGenerationRecoveryScopeDTO | null {
+): SceneGenerationRecoveryScope | null {
   if (!status?.canRetryCleanup || status.cleanupPending !== true) return null
   if (status.state !== 'succeeded') return null
   if (status.projectId !== scope.projectId || status.sceneId !== scope.sceneId) return null
@@ -568,9 +566,9 @@ export function cleanupRetryRequestOf(
  * 无活动代次且中断类型是写入/提交待核对。页面不自行推断证据或结算结果。
  */
 export function unknownVerificationRequestOf(
-  status: SceneGenerationRenderStatusVO | null,
+  status: SceneGenerationRenderStatus | null,
   scope: { projectId: string; sceneId: string }
-): SceneGenerationRecoveryScopeDTO | null {
+): SceneGenerationRecoveryScope | null {
   if (!status?.canVerifyResult) return null
   if (status.state !== 'interrupted') return null
   if (status.projectId !== scope.projectId || status.sceneId !== scope.sceneId) return null
@@ -596,7 +594,7 @@ const missingRepairSourceNote = '这次失败没有保留上一候选的来源�
 const missingRepairInstructionNote = '这次失败没有可携带的修改正文，只能按画布重新生成。'
 const missingRepairCandidateNote = '这次失败没有保留可重试的候选身份，不能重试本次修改。'
 
-export function repairInstructionOf(status: SceneGenerationRenderStatusVO): string | null {
+export function repairInstructionOf(status: SceneGenerationRenderStatus): string | null {
   const messages = status.userMessages ?? []
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index]
@@ -607,7 +605,7 @@ export function repairInstructionOf(status: SceneGenerationRenderStatusVO): stri
   return null
 }
 
-export function repairRetryViewOf(status: SceneGenerationRenderStatusVO): RepairRetryView {
+export function repairRetryViewOf(status: SceneGenerationRenderStatus): RepairRetryView {
   const empty: RepairRetryView = {
     isRepair: false,
     eligible: false,
@@ -662,9 +660,9 @@ export function repairRetryViewOf(status: SceneGenerationRenderStatusVO): Repair
 }
 
 export function retryRepairRequestOf(
-  status: SceneGenerationRenderStatusVO | null,
+  status: SceneGenerationRenderStatus | null,
   scope: { projectId: string; sceneId: string }
-): RetrySceneGenerationRepairDTO | null {
+): RetrySceneGenerationRepair | null {
   if (!status) return null
   if (status.projectId !== scope.projectId || status.sceneId !== scope.sceneId) return null
   const view = repairRetryViewOf(status)
@@ -702,7 +700,7 @@ export type HistoryForkSource = {
 export function forkRequestOf(
   source: HistoryForkSource,
   scope: { projectId: string; sceneId: string }
-): ForkSceneGenerationFromHistoryDTO | null {
+): ForkSceneGenerationFromHistory | null {
   if (source.projectId !== scope.projectId || source.sceneId !== scope.sceneId) return null
   if (!source.threadId || !source.branchId || !source.checkpointId) return null
   return {
@@ -880,7 +878,7 @@ export function outcomeNextStepOf(input: {
   }
 }
 
-export function userMessageLabelOf(message: SceneGenerationRenderUserMessageVO): string {
+export function userMessageLabelOf(message: SceneGenerationRenderUserMessage): string {
   return message.kind === 'revise'
     ? `第 ${message.round} 轮修改要求`
     : `第 ${message.round} 轮补充说明`
@@ -901,8 +899,8 @@ const degradedAcceptHint = '完成说明缺失，候选不能直接接受。请�
 const exhaustedAcceptHint = '自动修正已用尽，候选还有校验问题。请提出修改，或丢弃候选后重新生成。'
 
 export function reviewNoticeOf(
-  status: SceneGenerationRenderStatusVO,
-  interaction: SceneGenerationRenderInteractionVO
+  status: SceneGenerationRenderStatus,
+  interaction: SceneGenerationRenderInteraction
 ): ReviewNoticeView {
   const lines = interaction.message
     .split('\n')
@@ -951,7 +949,7 @@ export const emptyDraft: GenerationDraft = {
 }
 
 export function effectiveDraft(
-  interaction: SceneGenerationRenderInteractionVO | undefined,
+  interaction: SceneGenerationRenderInteraction | undefined,
   draft: GenerationDraft
 ): GenerationDraft {
   if (!interaction) return emptyDraft
@@ -961,17 +959,17 @@ export function effectiveDraft(
 }
 
 function allows(
-  interaction: SceneGenerationRenderInteractionVO,
+  interaction: SceneGenerationRenderInteraction,
   kind: SceneGenerationRenderReplyKind
 ): boolean {
   return interaction.allowedReplies.includes(kind)
 }
 
-export function canSelectOption(interaction: SceneGenerationRenderInteractionVO): boolean {
+export function canSelectOption(interaction: SceneGenerationRenderInteraction): boolean {
   return allows(interaction, 'select') && interaction.options.length > 0
 }
 
-export function canSendBody(interaction: SceneGenerationRenderInteractionVO): boolean {
+export function canSendBody(interaction: SceneGenerationRenderInteraction): boolean {
   return (
     allows(interaction, 'clarify') ||
     allows(interaction, 'revise') ||
@@ -980,8 +978,8 @@ export function canSendBody(interaction: SceneGenerationRenderInteractionVO): bo
 }
 
 export function acceptBlockedReasonOf(
-  status: SceneGenerationRenderStatusVO,
-  interaction: SceneGenerationRenderInteractionVO
+  status: SceneGenerationRenderStatus,
+  interaction: SceneGenerationRenderInteraction
 ): string | null {
   if (interaction.kind !== 'review') return null
   if (reviewNoticeOf(status, interaction).degraded) return degradedAcceptHint
@@ -992,8 +990,8 @@ export function acceptBlockedReasonOf(
 }
 
 export function canAccept(
-  status: SceneGenerationRenderStatusVO,
-  interaction: SceneGenerationRenderInteractionVO
+  status: SceneGenerationRenderStatus,
+  interaction: SceneGenerationRenderInteraction
 ): boolean {
   return (
     interaction.kind === 'review' &&
@@ -1002,11 +1000,11 @@ export function canAccept(
   )
 }
 
-export function canDiscard(interaction: SceneGenerationRenderInteractionVO): boolean {
+export function canDiscard(interaction: SceneGenerationRenderInteraction): boolean {
   return allows(interaction, 'discard')
 }
 
-export function canRevise(interaction: SceneGenerationRenderInteractionVO): boolean {
+export function canRevise(interaction: SceneGenerationRenderInteraction): boolean {
   return allows(interaction, 'revise')
 }
 
@@ -1015,9 +1013,9 @@ export function trimReplyBody(body: string): string {
 }
 
 export function buildPrimaryReply(
-  interaction: SceneGenerationRenderInteractionVO,
+  interaction: SceneGenerationRenderInteraction,
   draft: GenerationDraft
-): SceneGenerationReplyDTO | null {
+): SceneGenerationReplyInput | null {
   const questions = interaction.questions
   if (questions?.length) {
     if (!allows(interaction, 'answers')) return null
@@ -1059,7 +1057,7 @@ export function buildPrimaryReply(
   return body.length > 0 ? { kind: 'revise', body } : null
 }
 
-export function primaryReplyLabel(interaction: SceneGenerationRenderInteractionVO): string {
+export function primaryReplyLabel(interaction: SceneGenerationRenderInteraction): string {
   if (interaction.questions?.length) return '提交全部回答并继续'
   if (interaction.kind === 'decision') return '提交决定并继续'
   if (interaction.kind === 'clarification') return '提交补充并继续'
@@ -1068,7 +1066,7 @@ export function primaryReplyLabel(interaction: SceneGenerationRenderInteractionV
 }
 
 export function interactionIsLive(
-  status: SceneGenerationRenderStatusVO | null,
+  status: SceneGenerationRenderStatus | null,
   interactionId: string
 ): boolean {
   if (!status || isTerminalState(status.state)) return false

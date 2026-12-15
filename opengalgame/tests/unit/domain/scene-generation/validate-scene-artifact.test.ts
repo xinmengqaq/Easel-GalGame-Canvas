@@ -4,19 +4,16 @@ import { AppException } from '@common/errors/AppException'
 import {
   SceneGenerationErrorCodes,
   type SceneGenerationErrorCode
-} from '@domain/scene-generation/errors/SceneGenerationErrorCodes'
+} from '@common/errors/SceneGenerationErrorCodes'
 import type {
   SceneAssetUse,
   SceneGenerationArtifact,
-  SceneGenerationStatement
-} from '@domain/scene-generation/models/SceneGenerationArtifact'
-import type {
-  SceneGenerationAsset,
-  SceneGenerationRequest
-} from '@domain/scene-generation/models/SceneGenerationRequest'
-import type { SceneValidationIssueCode } from '@domain/scene-generation/models/SceneValidationReport'
-import { validateSceneArtifact } from '@domain/scene-generation/services/validateSceneArtifact'
-import type { SceneAssetCategory } from '@domain/scenes/models/SceneAssetReference'
+  SceneGenerationStatement,
+  SceneValidationIssueCode
+} from '@main/scenes/generation/state'
+import type { SceneGenerationAsset, SceneGenerationRequest } from '@main/scenes/generation/request'
+import { validateSceneArtifact } from '@main/scenes/generation/run/validation'
+import type { SceneAssetCategory } from '@main/scenes/SceneAssetReference'
 
 function expectAppCode(run: () => unknown, code: SceneGenerationErrorCode): void {
   try {

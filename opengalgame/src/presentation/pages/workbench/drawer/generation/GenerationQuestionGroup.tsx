@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
 import { useState, type ReactElement } from 'react'
 
-import type { SceneGenerationRenderInteractionVO } from '@application/scene-generation/vo/SceneGenerationRenderVO'
+import type { SceneGenerationRenderInteraction } from '@shared/sceneGenerationRender'
 import {
   Question,
   QuestionActions,
@@ -16,7 +16,7 @@ import { Button } from '@presentation/components/ui/button'
 import { buildPrimaryReply, replyBodyLimit, type GenerationDraft } from './generationPresentation'
 
 interface GenerationQuestionGroupProps {
-  interaction: SceneGenerationRenderInteractionVO
+  interaction: SceneGenerationRenderInteraction
   draft: GenerationDraft
   pending: boolean
   locked: boolean

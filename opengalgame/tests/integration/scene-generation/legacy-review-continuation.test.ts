@@ -2,42 +2,42 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
-import { AiProjectFileSystemImpl } from '@infrastructure/ai/filesystem/AiProjectFileSystemImpl'
-import { executionFromDocument } from '@infrastructure/scene-generation/execution/SceneGenerationExecutionDocument'
-import { FileSceneGenerationExecutionRepositoryImpl } from '@infrastructure/scene-generation/execution/FileSceneGenerationExecutionRepositoryImpl'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
+import { AiProjectFileSystem } from '@infrastructure/ai/AiProjectFileSystem'
+import { executionFromDocument } from '@main/scenes/generation/run/executionDocument'
+import { FileSceneGenerationExecutionRepository } from '@main/scenes/generation/run/executionRepository'
 import {
   generationInputDigest,
   webGalGenerationCompatibility
-} from '@infrastructure/scene-generation/history/WebGalGenerationCheckpoint'
-import { WebGalSceneGenerationHistoryReaderImpl } from '@infrastructure/scene-generation/history/WebGalSceneGenerationHistoryReaderImpl'
-import { LEGACY_CHECKPOINT_COMPATIBILITY } from '@infrastructure/workflow/checkpoints/checkpointCompatibility'
-import { ReadOnlyGenerationCheckpointStore } from '@infrastructure/workflow/checkpoints/ReadOnlyCheckpointStore'
-import { writeDurableEffect } from '@infrastructure/workflow/execution/durableEffect'
+} from '@infrastructure/scene-generation/WebGalGenerationCheckpoint'
+import { WebGalSceneGenerationHistoryReader } from '@main/scenes/generation/query/historyReader'
+import { LEGACY_CHECKPOINT_COMPATIBILITY } from '@main/scenes/generation/workflow/checkpoints/checkpointCompatibility'
+import { ReadOnlyGenerationCheckpointStore } from '@main/scenes/generation/workflow/checkpoints/ReadOnlyCheckpointStore'
+import { writeDurableEffect } from '@main/scenes/generation/workflow/execution/durableEffect'
 import {
   generationFixture,
   request,
   validScript,
   type GenerationFixture
-} from '../../../../harness/acceptance/support/generationFixture'
-import { createSceneGeneration } from '../../../../harness/acceptance/support/sceneGenerationEntry'
+} from '../../support/generationFixture'
+import { createSceneGeneration } from '../../support/sceneGenerationEntry'
 
 function digest(bytes: Uint8Array): string {
   return createHash('sha256').update(Buffer.from(bytes)).digest('hex')
 }
 
 function legacyReader(f: GenerationFixture): {
-  readonly reader: WebGalSceneGenerationHistoryReaderImpl
-  readonly files: AiProjectFileSystemImpl
+  readonly reader: WebGalSceneGenerationHistoryReader
+  readonly files: AiProjectFileSystem
 } {
   const stateRoot = join(f.config.userStateRoot, 'ai')
-  const files = new AiProjectFileSystemImpl(f.config.userStateRoot)
+  const files = new AiProjectFileSystem(f.config.userStateRoot)
   return {
-    reader: new WebGalSceneGenerationHistoryReaderImpl(
+    reader: new WebGalSceneGenerationHistoryReader(
       stateRoot,
       new ReadOnlyGenerationCheckpointStore(stateRoot),
       files,
-      new FileSceneGenerationExecutionRepositoryImpl(f.config.userStateRoot)
+      new FileSceneGenerationExecutionRepository(f.config.userStateRoot)
     ),
     files
   }
@@ -297,7 +297,9 @@ it('输入摘要不匹配时检查点仍可续跑但不能回复，重启也不�
   const detail = await reader.readCheckpoint(scope)
   expect(detail.view.canContinue).toBe(true)
   expect(detail.view.canReply).toBe(false)
-  await expect(f.app.generation.replySceneGenerationInteraction(replyOf(boundary))).rejects.toMatchObject({ code: 4103 })
+  await expect(
+    f.app.generation.replySceneGenerationInteraction(replyOf(boundary))
+  ).rejects.toMatchObject({ code: 4103 })
   expect(f.jobs).toHaveLength(0)
   expect((await f.app.ports.executions.readExecution(request))?.state).toBe('waiting')
   expect(digest(await readFile(join(f.projectRoot, 'game/scene/start.txt')))).toBe(officialBefore)
@@ -336,9 +338,7 @@ it('审阅授权扩大、工作区改动和写账本结果不明都拒绝回复'
     (await authorizationReader.readCheckpoint(scopeOf(authorizationBoundary))).view.canReply
   ).toBe(false)
   await expect(
-    authorization.app.generation.replySceneGenerationInteraction(
-      replyOf(authorizationBoundary)
-    )
+    authorization.app.generation.replySceneGenerationInteraction(replyOf(authorizationBoundary))
   ).rejects.toMatchObject({ code: 4103 })
   expect(authorization.jobs).toHaveLength(0)
 
@@ -394,9 +394,7 @@ it('检查点标识或审阅授权身份不匹配时拒绝', async () => {
       checkpointId: randomUUID()
     }
   })
-  expect(
-    (await legacyReader(f).reader.readCheckpoint(scopeOf(boundary))).view.canReply
-  ).toBe(false)
+  expect((await legacyReader(f).reader.readCheckpoint(scopeOf(boundary))).view.canReply).toBe(false)
   await expect(
     f.app.generation.replySceneGenerationInteraction(replyOf(boundary))
   ).rejects.toMatchObject({ code: 4103 })

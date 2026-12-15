@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import type {
-  SceneGenerationFailureReasonVO,
-  SceneGenerationRenderInteractionVO,
-  SceneGenerationRenderStatusVO
-} from '@application/scene-generation/vo/SceneGenerationRenderVO'
+  SceneGenerationFailureReason,
+  SceneGenerationRenderInteraction,
+  SceneGenerationRenderStatus
+} from '@shared/sceneGenerationRender'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
 import type { SessionCard } from '@presentation/features/workbench-session/workbenchSession.types'
 import {
@@ -53,8 +53,8 @@ import {
 } from '@presentation/pages/workbench/drawer/generation/generationPresentation'
 
 function interaction(
-  overrides: Partial<SceneGenerationRenderInteractionVO> = {}
-): SceneGenerationRenderInteractionVO {
+  overrides: Partial<SceneGenerationRenderInteraction> = {}
+): SceneGenerationRenderInteraction {
   return {
     interactionId: 'interaction-1',
     checkpointId: 'checkpoint-1',
@@ -71,8 +71,8 @@ function interaction(
 }
 
 function status(
-  overrides: Partial<SceneGenerationRenderStatusVO> = {}
-): SceneGenerationRenderStatusVO {
+  overrides: Partial<SceneGenerationRenderStatus> = {}
+): SceneGenerationRenderStatus {
   return {
     projectId: 'project-1',
     sceneId: 'scene-1',
@@ -129,7 +129,7 @@ describe('生成状态文案', () => {
   })
 
   it('等待回复按交互种类区分决定、补充、修改和审阅', () => {
-    const waiting = (kind: SceneGenerationRenderInteractionVO['kind']): GenerationStatusPill =>
+    const waiting = (kind: SceneGenerationRenderInteraction['kind']): GenerationStatusPill =>
       statusPillOf(
         status({ state: 'waiting', stage: 'waitingReview', interaction: interaction({ kind }) })
       )
@@ -762,7 +762,7 @@ describe('开始、暂停与失败', () => {
         failure: {
           code: ErrorCodes.operationConflict,
           message: '安全失败正文',
-          reason: 'retiredUnknownReason' as unknown as SceneGenerationFailureReasonVO
+          reason: 'retiredUnknownReason' as unknown as SceneGenerationFailureReason
         }
       })
     )
@@ -796,8 +796,8 @@ describe('中断、失败与只读候选', () => {
   }
 
   function repairFailure(
-    overrides: Partial<SceneGenerationRenderStatusVO> = {}
-  ): SceneGenerationRenderStatusVO {
+    overrides: Partial<SceneGenerationRenderStatus> = {}
+  ): SceneGenerationRenderStatus {
     return status({
       state: 'failed',
       stage: 'failed',

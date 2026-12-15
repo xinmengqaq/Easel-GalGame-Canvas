@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import type { SceneCanvasArrangementVO } from '@application/scene-canvas/vo/SceneCanvasArrangementVO'
+import type { SceneCanvasArrangementView } from '@shared/scene-canvas'
 import {
   sessionIsDirty,
   useWorkbenchSessionStore
@@ -12,7 +12,7 @@ import {
 import type { WorkbenchSessionState } from '@presentation/features/workbench-session/workbenchSession.types'
 import { workbenchStateOf } from '@presentation/features/workbench-session/workbenchState'
 
-function arrangement(): SceneCanvasArrangementVO {
+function arrangement(): SceneCanvasArrangementView {
   return {
     projectId: 'p-01',
     sceneId: 'scene-1',

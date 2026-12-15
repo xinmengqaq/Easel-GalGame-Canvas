@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ProjectInputSourceVO } from '@application/project-files/vo/ProjectInputSourceVO'
-import type { SceneCanvasArrangementVO } from '@application/scene-canvas/vo/SceneCanvasArrangementVO'
+import type { ProjectInputSourceView } from '@shared/project-files'
+import type { SceneCanvasArrangementView } from '@shared/scene-canvas'
 import {
   arrangementDraftOf,
   draftArrangementOf,
@@ -15,7 +15,7 @@ import {
 } from '@presentation/features/workbench-session/workbenchSessionMapper'
 import { sourceFactsOf } from '@presentation/features/workbench-session/workbenchSessionSelectors'
 
-const document: ProjectInputSourceVO = {
+const document: ProjectInputSourceView = {
   sourceId: 'doc-1',
   version: 'v1',
   contentKind: 'text',
@@ -26,7 +26,7 @@ const document: ProjectInputSourceVO = {
   importInfo: { format: 'markdown' }
 }
 
-const arrangement: SceneCanvasArrangementVO = {
+const arrangement: SceneCanvasArrangementView = {
   projectId: 'p-01',
   sceneId: 'scene-1',
   canvasId: 'canvas-1',

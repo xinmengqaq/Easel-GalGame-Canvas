@@ -5,15 +5,15 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
 
 import type {
-  SceneGenerationForkVO,
-  SceneGenerationHistoryPageVO,
-  SceneGenerationHistorySummaryVO,
-  SceneGenerationRenderStatusVO
-} from '@application/scene-generation/vo/SceneGenerationRenderVO'
-import type { AjaxResult } from '@common/contracts/AjaxResult'
+  SceneGenerationFork,
+  SceneGenerationHistoryPage,
+  SceneGenerationHistorySummary,
+  SceneGenerationRenderStatus
+} from '@shared/sceneGenerationRender'
+import type { AjaxResult } from '@shared/result'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { ProjectClient } from '@interfaces/client/ProjectClient'
-import type { SceneGenerationClient } from '@interfaces/scene-generation/client/SceneGenerationClient'
+import type { ProjectClient } from '@client/ProjectClient'
+import type { SceneGenerationClient } from '@client/SceneGenerationClient'
 import type { WorkbenchSaveState } from '@presentation/features/workbench-session/workbenchSession.types'
 import {
   historyForkAcknowledgeAction,
@@ -33,7 +33,7 @@ import {
 import { GenerationHistory } from '@presentation/pages/workbench/drawer/generation/GenerationHistory'
 import {
   useSceneGeneration,
-  type SceneGenerationController,
+  type SceneGenerationHandlers,
   type UseSceneGenerationOptions
 } from '@presentation/pages/workbench/drawer/generation/useSceneGeneration'
 import { useForkUnknownRegistry } from '@presentation/pages/workbench/drawer/generation/useForkUnknownRegistry'
@@ -97,8 +97,8 @@ async function waitFor(predicate: () => boolean): Promise<void> {
 
 function statusOf(
   operationId: string,
-  overrides: Partial<SceneGenerationRenderStatusVO> = {}
-): SceneGenerationRenderStatusVO {
+  overrides: Partial<SceneGenerationRenderStatus> = {}
+): SceneGenerationRenderStatus {
   return {
     projectId,
     sceneId,
@@ -129,7 +129,7 @@ function statusOf(
   }
 }
 
-function summaryOf(operationId: string): SceneGenerationHistorySummaryVO {
+function summaryOf(operationId: string): SceneGenerationHistorySummary {
   return {
     projectId,
     sceneId,
@@ -146,8 +146,8 @@ function summaryOf(operationId: string): SceneGenerationHistorySummaryVO {
 
 function forkOf(
   operationId: string,
-  overrides: Partial<SceneGenerationRenderStatusVO> = {}
-): SceneGenerationForkVO {
+  overrides: Partial<SceneGenerationRenderStatus> = {}
+): SceneGenerationFork {
   return {
     status: statusOf(operationId, {
       state: 'running',
@@ -159,7 +159,7 @@ function forkOf(
   }
 }
 
-function historyController(items: readonly SceneGenerationHistorySummaryVO[]): {
+function historyController(items: readonly SceneGenerationHistorySummary[]): {
   controller: Record<string, unknown>
   reload: Mock
 } {
@@ -181,7 +181,7 @@ function historyController(items: readonly SceneGenerationHistorySummaryVO[]): {
 }
 
 type MountedHistory = {
-  readonly controller: () => SceneGenerationController
+  readonly controller: () => SceneGenerationHandlers
   readonly container: HTMLElement
   readonly onForked: Mock
   unmount: () => Promise<void>
@@ -190,7 +190,7 @@ type MountedHistory = {
 const mounted: MountedHistory[] = []
 
 async function mountHistory(options: UseSceneGenerationOptions): Promise<MountedHistory> {
-  let current: SceneGenerationController | null = null
+  let current: SceneGenerationHandlers | null = null
   const onForked = vi.fn()
   const Probe = (): ReactElement => {
     const controller = useSceneGeneration(options)
@@ -265,10 +265,10 @@ function sceneOptions(client: SceneGenerationClient): UseSceneGenerationOptions 
 }
 
 function fakeClient(hooks: {
-  listHistory: () => Promise<AjaxResult<SceneGenerationHistoryPageVO>>
-  status: (operationId: string) => Promise<AjaxResult<SceneGenerationRenderStatusVO>>
-  start: () => Promise<AjaxResult<SceneGenerationRenderStatusVO>>
-  fork: () => Promise<AjaxResult<SceneGenerationForkVO>>
+  listHistory: () => Promise<AjaxResult<SceneGenerationHistoryPage>>
+  status: (operationId: string) => Promise<AjaxResult<SceneGenerationRenderStatus>>
+  start: () => Promise<AjaxResult<SceneGenerationRenderStatus>>
+  fork: () => Promise<AjaxResult<SceneGenerationFork>>
 }): SceneGenerationClient {
   return {
     listHistory: vi.fn(hooks.listHistory),
@@ -302,7 +302,7 @@ async function openDetail(container: HTMLElement): Promise<void> {
 
 interface Harness {
   readonly host: MountedHistory
-  readonly forkDeferreds: Deferred<AjaxResult<SceneGenerationForkVO>>[]
+  readonly forkDeferreds: Deferred<AjaxResult<SceneGenerationFork>>[]
   readonly forkSpy: Mock
   readonly listHistory: Mock
   readonly markForkCreated: () => void
@@ -317,7 +317,7 @@ async function mountStartThenForkHarness(): Promise<Harness> {
     error: null,
     reload: vi.fn()
   }
-  const forkDeferreds: Deferred<AjaxResult<SceneGenerationForkVO>>[] = []
+  const forkDeferreds: Deferred<AjaxResult<SceneGenerationFork>>[] = []
   let forkCreated = false
   const listHistory = vi.fn(async () =>
     ok({
@@ -335,7 +335,7 @@ async function mountStartThenForkHarness(): Promise<Harness> {
         : []
     })
   )
-  const started = deferred<AjaxResult<SceneGenerationRenderStatusVO>>()
+  const started = deferred<AjaxResult<SceneGenerationRenderStatus>>()
   const client = fakeClient({
     listHistory,
     status: async (operationId) => {
@@ -352,7 +352,7 @@ async function mountStartThenForkHarness(): Promise<Harness> {
     },
     start: () => started.promise,
     fork: () => {
-      const pending = deferred<AjaxResult<SceneGenerationForkVO>>()
+      const pending = deferred<AjaxResult<SceneGenerationFork>>()
       forkDeferreds.push(pending)
       return pending.promise
     }
@@ -399,7 +399,7 @@ async function mountStartThenForkHarness(): Promise<Harness> {
 
 async function createBranchWhileViewSwitched(
   harness: Harness,
-  fork: SceneGenerationForkVO = forkOf('operation-fork')
+  fork: SceneGenerationFork = forkOf('operation-fork')
 ): Promise<void> {
   harness.markForkCreated()
   await act(async () => {
@@ -444,9 +444,7 @@ describe('历史分叉结果到可见动作', () => {
 
     expect(harness.host.container.textContent).not.toContain(historyForkCreatedTitle)
     await waitFor(() => harness.listHistory.mock.calls.length > listReads)
-    await waitFor(
-      () => harness.host.container.textContent?.includes('需要处理的操作') ?? false
-    )
+    await waitFor(() => harness.host.container.textContent?.includes('需要处理的操作') ?? false)
     const text = harness.host.container.textContent ?? ''
     expect(text).toContain('等待你的回复 · 第 5 / 6 步')
     expect(text).toContain('可继续')
@@ -488,7 +486,7 @@ describe('历史分叉结果到可见动作', () => {
       error: null,
       reload: vi.fn()
     }
-    const forked = deferred<AjaxResult<SceneGenerationForkVO>>()
+    const forked = deferred<AjaxResult<SceneGenerationFork>>()
     const client = fakeClient({
       listHistory: async () => ok({ items: [summaryOf('operation-a')], unfinished: [] }),
       status: async (operationId) => ok(statusOf(operationId)),
@@ -523,7 +521,7 @@ describe('历史分叉结果到可见动作', () => {
       error: null,
       reload: vi.fn()
     }
-    const forked = deferred<AjaxResult<SceneGenerationForkVO>>()
+    const forked = deferred<AjaxResult<SceneGenerationFork>>()
     const client = fakeClient({
       listHistory: async () => ok({ items: [summaryOf('operation-a')], unfinished: [] }),
       status: async (operationId) => ok(statusOf(operationId)),
@@ -553,8 +551,8 @@ describe('历史分叉结果到可见动作', () => {
 
     await click(host.container, historyForkRecheckAction)
     expect(history.reload).toHaveBeenCalledTimes(1)
-    await waitFor(() =>
-      host.container.textContent?.includes('已重新读取 AI 历史与待处理发现') ?? false
+    await waitFor(
+      () => host.container.textContent?.includes('已重新读取 AI 历史与待处理发现') ?? false
     )
     expect(host.container.textContent).toContain(historyForkUnconfirmedTitle)
     expect(host.container.textContent).not.toContain('从这里分叉')
@@ -572,9 +570,7 @@ describe('历史分叉结果到可见动作', () => {
     expect(host.controller().status?.operationId).toBe('operation-a')
 
     await click(host.container, '候选已发布，等待审阅')
-    await waitFor(
-      () => host.container.textContent?.includes(historyForkUnconfirmedTitle) ?? false
-    )
+    await waitFor(() => host.container.textContent?.includes(historyForkUnconfirmedTitle) ?? false)
     expect(host.container.textContent).not.toContain('从这里分叉')
   })
 

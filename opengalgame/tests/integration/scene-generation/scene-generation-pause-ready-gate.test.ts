@@ -1,23 +1,23 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { createSceneGeneration } from '@bootstrap/sceneGeneration'
-import type { ReplySceneGenerationInteractionDTO } from '@application/scene-generation/dto/SceneGenerationDTO'
-import type { SceneGenerationStatusVO } from '@application/scene-generation/vo/SceneGenerationVO'
-import { readPauseBoundary } from '@infrastructure/scene-generation/pi/PiPauseBoundary'
+import { createSceneGeneration } from '@main/scenes/generation/create'
+import type { ReplySceneGenerationInteraction } from '@shared/sceneGenerationRequest'
+import type { SceneGenerationStatus } from '@shared/sceneGenerationView'
+import { readPauseBoundary } from '@main/scenes/generation/run/pi/pauseBoundary'
 import {
   generationFixture,
   request,
   validScript,
   type GenerationFixture
-} from '../../../../harness/acceptance/support/generationFixture'
+} from '../../support/generationFixture'
 
 const entryPath = 'game/scene/start.txt'
 
 type WaitingReview = {
   f: GenerationFixture
-  waiting: SceneGenerationStatusVO
-  reply: ReplySceneGenerationInteractionDTO
+  waiting: SceneGenerationStatus
+  reply: ReplySceneGenerationInteraction
 }
 
 async function waitingReview(): Promise<WaitingReview> {
@@ -89,10 +89,7 @@ it('提交前已受理暂停：保留接受候选与可恢复边界，重开显�
   expect(f.f.git('rev-parse', 'HEAD')).toBe(baseline)
   expect(f.f.git('rev-list', '--count', 'HEAD')).toBe(baselineCount)
   expect(f.f.bodies).toHaveLength(bodies)
-  const boundary = await readPauseBoundary(
-    join(f.f.root, 'state/ai'),
-    stored
-  )
+  const boundary = await readPauseBoundary(join(f.f.root, 'state/ai'), stored)
   expect(boundary).toMatchObject({
     reviewAccepted: true,
     candidateSnapshotId: stored.candidateSnapshotId,
@@ -130,9 +127,7 @@ it('提交前已受理暂停：保留接受候选与可恢复边界，重开显�
   expect(f.f.bodies).toHaveLength(bodies)
   expect(await readFile(join(f.f.projectRoot, entryPath), 'utf8')).toBe(validScript)
   expect(f.f.git('rev-parse', 'HEAD')).toBe(finished.result?.commitId)
-  expect(f.f.git('rev-list', '--count', 'HEAD')).toBe(
-    String(Number(baselineCount) + 1)
-  )
+  expect(f.f.git('rev-list', '--count', 'HEAD')).toBe(String(Number(baselineCount) + 1))
   expect(await readPauseBoundary(join(f.f.root, 'state/ai'), stored)).toBeNull()
 
   const settledBodies = f.f.bodies.length
@@ -150,9 +145,7 @@ it('提交前已受理暂停：保留接受候选与可恢复边界，重开显�
   expect(f.f.jobs).toHaveLength(0)
   expect(f.f.bodies).toHaveLength(settledBodies)
   expect(f.f.git('rev-parse', 'HEAD')).toBe(finished.result?.commitId)
-  expect(f.f.git('rev-list', '--count', 'HEAD')).toBe(
-    String(Number(baselineCount) + 1)
-  )
+  expect(f.f.git('rev-list', '--count', 'HEAD')).toBe(String(Number(baselineCount) + 1))
 }, 30000)
 
 it('进入不可撤销提交后暂停被明确拒绝，不写暂停意图也不重复提交', async () => {
@@ -185,8 +178,6 @@ it('进入不可撤销提交后暂停被明确拒绝，不写暂停意图也不�
   const finished = (await f.f.app.ports.executions.readExecution(request))!
   expect(finished.state).toBe('succeeded')
   expect(f.f.git('rev-parse', 'HEAD')).toBe(finished.result?.commitId)
-  expect(f.f.git('rev-list', '--count', 'HEAD')).toBe(
-    String(Number(baselineCount) + 1)
-  )
+  expect(f.f.git('rev-list', '--count', 'HEAD')).toBe(String(Number(baselineCount) + 1))
   expect(await readPauseBoundary(join(f.f.root, 'state/ai'), finished)).toBeNull()
 }, 30000)

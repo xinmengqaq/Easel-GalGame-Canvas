@@ -11,7 +11,7 @@ export default defineConfig({
     build: {
       rollupOptions: {
         input: {
-          index: resolve(__dirname, 'src/bootstrap/main.ts')
+          index: resolve(__dirname, 'src/main/index.ts')
         }
       }
     }
@@ -21,7 +21,7 @@ export default defineConfig({
     build: {
       rollupOptions: {
         input: {
-          index: resolve(__dirname, 'src/bootstrap/preload.ts')
+          index: resolve(__dirname, 'src/preload/index.ts')
         }
       }
     }

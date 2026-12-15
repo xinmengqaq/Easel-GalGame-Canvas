@@ -1,40 +1,42 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type {
-  CloseSceneGenerationCandidatePreviewDTO,
-  ListSceneGenerationHistoryForSceneDTO,
-  OpenSceneGenerationCandidatePreviewDTO,
-  ReadSceneGenerationCheckpointDTO,
-  ReplySceneGenerationInteractionDTO,
-  ResumeSceneGenerationDTO,
-  RetrySceneGenerationRepairDTO,
-  SceneGenerationScopeDTO,
-  StartSceneGenerationDTO
-} from '@application/scene-generation/dto/SceneGenerationDTO'
-import type { SceneGenerationCandidatePreviewService } from '@application/scene-generation/services/SceneGenerationCandidatePreviewService'
-import type { SceneGenerationApplicationService } from '@application/scene-generation/services/SceneGenerationApplicationService'
-import type { SceneGenerationControlService } from '@application/scene-generation/services/SceneGenerationControlService'
-import type { SceneGenerationHistoryQueryService } from '@application/scene-generation/services/SceneGenerationHistoryQueryService'
-import type { SceneGenerationLaunchService } from '@application/scene-generation/services/SceneGenerationLaunchService'
-import type { SceneGenerationRenderQueryService } from '@application/scene-generation/services/SceneGenerationRenderQueryService'
+  CloseSceneGenerationCandidatePreview,
+  ListSceneGenerationHistoryForScene,
+  OpenSceneGenerationCandidatePreview,
+  ReadSceneGenerationCheckpoint,
+  ReplySceneGenerationInteraction,
+  ResumeSceneGeneration,
+  RetrySceneGenerationRepair,
+  SceneGenerationScope,
+  StartSceneGeneration
+} from '@shared/sceneGenerationRequest'
+import {
+  type SceneGenerationApplicationGateway,
+  SceneGenerationHandlers
+} from '@main/scenes/generation/ipc/SceneGenerationHandlers'
+import type { LaunchSceneGeneration } from '@main/scenes/generation/start/launch'
+import type { QuerySceneGenerationRender } from '@main/scenes/generation/query/render'
+import type { ControlSceneGeneration } from '@main/scenes/generation/interaction/control'
+import type { QuerySceneGenerationHistory } from '@main/scenes/generation/query/history'
+import type { PreviewSceneGenerationCandidate } from '@main/scenes/generation/interaction/candidatePreview'
+import type { RunSceneGeneration } from '@main/scenes/generation/run/application'
 import type {
-  SceneGenerationCandidatePreviewVO,
-  SceneGenerationHistorySummaryVO,
-  SceneGenerationRenderProgressEventVO,
-  SceneGenerationRenderStatusVO
-} from '@application/scene-generation/vo/SceneGenerationRenderVO'
-import { SCENE_GENERATION_START_CONFLICT_MESSAGE } from '@application/scene-generation/policies/SceneGenerationStartConflict'
+  SceneGenerationCandidatePreview,
+  SceneGenerationHistorySummary,
+  SceneGenerationRenderProgressEvent,
+  SceneGenerationRenderStatus
+} from '@shared/sceneGenerationRender'
+import { SCENE_GENERATION_START_CONFLICT_MESSAGE } from '@main/scenes/generation/policies'
 import { AppException } from '@common/errors/AppException'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { LoggerGateway } from '@common/logging/LoggerGateway'
-import { createBrowserDesktopBridge } from '@bootstrap/browser/BrowserDesktopBridge'
-import { createSceneGenerationFixture } from '@bootstrap/browser/sceneGenerationFixture'
-import { IpcErrorMapper } from '@interfaces/ipc/errors/IpcErrorMapper'
-import { IpcExceptionHandler } from '@interfaces/ipc/errors/IpcExceptionHandler'
-import { SceneGenerationClientImpl } from '@interfaces/scene-generation/client/SceneGenerationClientImpl'
-import { SceneGenerationController } from '@interfaces/scene-generation/ipc/SceneGenerationController'
-import { registerSceneGenerationIpc } from '@interfaces/scene-generation/ipc/registerSceneGenerationIpc'
-import { createDesktopBridge } from '@interfaces/preload/DesktopBridge'
+import type { LoggerGateway } from '@main/logging/LoggerGateway'
+import { createBrowserDesktopBridge } from '@dev/browser/BrowserDesktopBridge'
+import { createSceneGenerationFixture } from '@dev/fixtures/sceneGenerationFixture'
+import { IpcExceptionHandler } from '@main/ipc'
+import { SceneGenerationClient } from '@client/SceneGenerationClient'
+import { registerSceneGenerationIpc } from '@main/scenes/generation/ipc/registerSceneGenerationIpc'
+import { createDesktopBridge } from '@preload/DesktopBridge'
 
 const ipc = vi.hoisted(() => ({
   handlers: new Map<string, (event: unknown, input: unknown) => Promise<unknown>>(),
@@ -58,7 +60,7 @@ vi.mock('electron', () => ({
 const access = { trusted: true, requestId: 'req-1' }
 const denied = { trusted: false, requestId: 'req-2' }
 
-function status(sequence = 1): SceneGenerationRenderStatusVO {
+function status(sequence = 1): SceneGenerationRenderStatus {
   return {
     projectId: 'project-1',
     sceneId: 'scene-1',
@@ -88,7 +90,7 @@ function status(sequence = 1): SceneGenerationRenderStatusVO {
   }
 }
 
-function event(sequence: number, threadId = 'thread-1'): SceneGenerationRenderProgressEventVO {
+function event(sequence: number, threadId = 'thread-1'): SceneGenerationRenderProgressEvent {
   return { ...status(sequence), threadId, message: status(sequence).stageMessage }
 }
 
@@ -137,7 +139,7 @@ function controllableWindow(id: number): ControllableWindow {
   }
 }
 
-function startRequest(): StartSceneGenerationDTO {
+function startRequest(): StartSceneGeneration {
   return {
     projectId: 'project-1',
     sceneId: 'scene-1',
@@ -147,7 +149,7 @@ function startRequest(): StartSceneGenerationDTO {
   }
 }
 
-function repairRequest(): RetrySceneGenerationRepairDTO {
+function repairRequest(): RetrySceneGenerationRepair {
   return {
     ...startRequest(),
     repair: {
@@ -162,12 +164,38 @@ function repairRequest(): RetrySceneGenerationRepairDTO {
 }
 
 interface GenerationServiceFixture {
-  launch: SceneGenerationLaunchService
-  renderQuery: SceneGenerationRenderQueryService
-  control: SceneGenerationControlService
-  history: SceneGenerationHistoryQueryService
-  preview: SceneGenerationCandidatePreviewService
-  generation: SceneGenerationApplicationService
+  launch: Pick<
+    LaunchSceneGeneration,
+    'startSceneGeneration' | 'retrySceneGenerationRepair' | 'forkSceneGeneration'
+  >
+  renderQuery: Pick<
+    QuerySceneGenerationRender,
+    | 'getSceneGenerationRenderStatus'
+    | 'findLatestSceneGeneration'
+    | 'listUnfinishedSceneGenerations'
+    | 'subscribeSceneGenerationProgress'
+  >
+  control: Pick<
+    ControlSceneGeneration,
+    | 'pauseSceneGeneration'
+    | 'resumeSceneGeneration'
+    | 'resumeUnfinishedSceneGeneration'
+    | 'retrySceneGenerationCleanup'
+    | 'cancelSceneGeneration'
+    | 'verifyUnknownResult'
+  >
+  history: Pick<
+    QuerySceneGenerationHistory,
+    | 'listSceneGenerationHistory'
+    | 'readSceneGenerationCheckpoint'
+    | 'readSceneGenerationHistoryDetail'
+    | 'listSceneGenerationHistoryForScene'
+  >
+  preview: Pick<
+    PreviewSceneGenerationCandidate,
+    'openSceneGenerationCandidatePreview' | 'closeSceneGenerationCandidatePreview'
+  >
+  generation: Pick<RunSceneGeneration, 'replySceneGenerationInteraction'>
   calls: string[]
   subscriptions: (() => void)[]
 }
@@ -274,7 +302,7 @@ function services(): GenerationServiceFixture {
         canFork: true
       })),
       listSceneGenerationHistoryForScene: vi.fn(
-        async (): Promise<readonly SceneGenerationHistorySummaryVO[]> => [
+        async (): Promise<readonly SceneGenerationHistorySummary[]> => [
           {
             projectId: 'project-1',
             sceneId: 'scene-1',
@@ -292,7 +320,7 @@ function services(): GenerationServiceFixture {
     },
     preview: {
       openSceneGenerationCandidatePreview: vi.fn(
-        async (): Promise<SceneGenerationCandidatePreviewVO> => ({
+        async (): Promise<SceneGenerationCandidatePreview> => ({
           previewSessionId: 'preview-1',
           candidateSnapshotId: 'candidate-1',
           url: 'http://127.0.0.1:9/',
@@ -305,7 +333,7 @@ function services(): GenerationServiceFixture {
 }
 
 function controller(partial = services()): {
-  controller: SceneGenerationController
+  controller: SceneGenerationHandlers
   logs: string[]
   services: GenerationServiceFixture
 } {
@@ -319,7 +347,10 @@ function controller(partial = services()): {
   return {
     logs,
     services: partial,
-    controller: new SceneGenerationController(partial, new IpcExceptionHandler(logger, new IpcErrorMapper()))
+    controller: new SceneGenerationHandlers(
+      partial as unknown as SceneGenerationApplicationGateway,
+      new IpcExceptionHandler(logger)
+    )
   }
 }
 
@@ -336,7 +367,7 @@ describe('场景生成用户接口', () => {
     await expect(sceneGeneration.start(startRequest(), denied)).resolves.toMatchObject({
       code: ErrorCodes.forbidden
     })
-    const expired: SceneGenerationScopeDTO = {
+    const expired: SceneGenerationScope = {
       projectId: 'project-1',
       sceneId: 'scene-1',
       operationId: 'missing'
@@ -365,9 +396,54 @@ describe('场景生成用户接口', () => {
     })
   })
 
+  it('恢复通道按 recovery 分流到三种应用动作，拒绝混用检查点', async () => {
+    const { controller: sceneGeneration, services: app } = controller()
+    const scope = {
+      projectId: 'project-1',
+      sceneId: 'scene-1',
+      operationId: 'operation-1',
+      threadId: 'thread-1',
+      branchId: 'branch-1'
+    }
+
+    await expect(
+      sceneGeneration.resume({ ...scope, recovery: 'unfinished' }, access)
+    ).resolves.toMatchObject({ code: ErrorCodes.success })
+    expect(app.control.resumeUnfinishedSceneGeneration).toHaveBeenCalledWith(scope)
+
+    await expect(
+      sceneGeneration.resume({ ...scope, recovery: 'cleanup' }, access)
+    ).resolves.toMatchObject({ code: ErrorCodes.success })
+    expect(app.control.retrySceneGenerationCleanup).toHaveBeenCalledWith(scope)
+
+    await expect(
+      sceneGeneration.resume({ ...scope, recovery: 'verify' }, access)
+    ).resolves.toMatchObject({ code: ErrorCodes.success })
+    expect(app.control.verifyUnknownResult).toHaveBeenCalledWith(scope)
+    expect(app.control.resumeSceneGeneration).not.toHaveBeenCalled()
+
+    await expect(
+      sceneGeneration.resume({ ...scope, checkpointId: 'checkpoint-1' }, access)
+    ).resolves.toMatchObject({ code: ErrorCodes.success })
+    expect(app.control.resumeSceneGeneration).toHaveBeenCalledWith({
+      ...scope,
+      checkpointId: 'checkpoint-1'
+    })
+
+    await expect(
+      sceneGeneration.resume(
+        { ...scope, recovery: 'unfinished', checkpointId: 'checkpoint-1' },
+        access
+      )
+    ).resolves.toMatchObject({ code: ErrorCodes.invalidRequest })
+    expect(app.control.resumeUnfinishedSceneGeneration).toHaveBeenCalledTimes(1)
+    expect(app.control.retrySceneGenerationCleanup).toHaveBeenCalledTimes(1)
+    expect(app.control.verifyUnknownResult).toHaveBeenCalledTimes(1)
+  })
+
   it('检查点和历史只返回安全摘要，回复返回当前渲染状态', async () => {
     const { controller: sceneGeneration } = controller()
-    const checkpoint: ReadSceneGenerationCheckpointDTO = {
+    const checkpoint: ReadSceneGenerationCheckpoint = {
       projectId: 'project-1',
       sceneId: 'scene-1',
       threadId: 'thread-1',
@@ -382,7 +458,7 @@ describe('场景生成用户接口', () => {
       boundary: 'waitingReview'
     })
     expect(JSON.stringify(projected)).not.toMatch(/say:|filePath|entryFile|game[/\\]/)
-    const history: ListSceneGenerationHistoryForSceneDTO = {
+    const history: ListSceneGenerationHistoryForScene = {
       projectId: 'project-1',
       sceneId: 'scene-1',
       limit: 10
@@ -394,7 +470,7 @@ describe('场景生成用户接口', () => {
         unfinished: []
       }
     })
-    const reply: ReplySceneGenerationInteractionDTO = {
+    const reply: ReplySceneGenerationInteraction = {
       ...checkpoint,
       operationId: 'operation-1',
       interactionId: 'interaction-1',
@@ -497,7 +573,7 @@ describe('场景生成用户接口', () => {
       return { code: ErrorCodes.success, msg: '生成状态已读取', data: status(5) }
     })
     const bridge = createDesktopBridge({ invoke, subscribe: vi.fn(() => () => undefined) })
-    await expect(new SceneGenerationClientImpl(bridge).latest(request)).resolves.toMatchObject({
+    await expect(new SceneGenerationClient(bridge).latest(request)).resolves.toMatchObject({
       code: ErrorCodes.success,
       data: { operationId: 'operation-1', state: 'running', sequence: 5 }
     })
@@ -539,9 +615,9 @@ describe('场景生成用户接口', () => {
     )
     expect(subscribed).toMatchObject({ code: ErrorCodes.success, data: null })
     const subscribeRequested: unknown[] = []
-    const client = new SceneGenerationClientImpl({
+    const client = new SceneGenerationClient({
       onSceneGenerationProgress: (
-        listener: (value: SceneGenerationRenderProgressEventVO) => void
+        listener: (value: SceneGenerationRenderProgressEvent) => void
       ) => {
         for (const value of [event(1), event(1), event(1, 'other-thread'), event(2)])
           listener(value)
@@ -574,10 +650,7 @@ describe('场景生成用户接口', () => {
 
   it('两个窗口的进度订阅互不释放，销毁和注销只停止本窗口监听', async () => {
     const { controller: sceneGeneration, services: app } = controller()
-    const publishes = new Map<
-      string,
-      (value: SceneGenerationRenderProgressEventVO) => void
-    >()
+    const publishes = new Map<string, (value: SceneGenerationRenderProgressEvent) => void>()
     vi.mocked(app.renderQuery.subscribeSceneGenerationProgress).mockImplementation(
       (request, publish) => {
         app.calls.push('subscribe')
@@ -597,17 +670,14 @@ describe('场景生成用户接口', () => {
     })
     const scope = (
       operationId: string
-    ): SceneGenerationScopeDTO & { threadId: string; branchId: string } => ({
+    ): SceneGenerationScope & { threadId: string; branchId: string } => ({
       projectId: 'project-1',
       sceneId: 'scene-1',
       operationId,
       threadId: 'thread-1',
       branchId: 'branch-1'
     })
-    const subscribe = async (
-      window: ControllableWindow,
-      operationId: string
-    ): Promise<unknown> => {
+    const subscribe = async (window: ControllableWindow, operationId: string): Promise<unknown> => {
       active = window
       return ipc.handlers.get('scene-generation:progress')?.(
         { sender: window.sender, senderFrame: window.frame },
@@ -654,7 +724,7 @@ describe('场景生成用户接口', () => {
 
   it('预览只接受绑定身份，浏览器桥明确不支持且不返回成功', async () => {
     const { controller: sceneGeneration, services: app } = controller()
-    const open: OpenSceneGenerationCandidatePreviewDTO = {
+    const open: OpenSceneGenerationCandidatePreview = {
       projectId: 'project-1',
       sceneId: 'scene-1',
       operationId: 'operation-1',
@@ -670,7 +740,7 @@ describe('场景生成用户接口', () => {
       code: ErrorCodes.success,
       data: { previewSessionId: 'preview-1', url: 'http://127.0.0.1:9/' }
     })
-    const close: CloseSceneGenerationCandidatePreviewDTO = {
+    const close: CloseSceneGenerationCandidatePreview = {
       projectId: 'project-1',
       sceneId: 'scene-1',
       operationId: 'operation-1',
@@ -697,7 +767,7 @@ describe('场景生成用户接口', () => {
     await expect(browser.startSceneGeneration(startRequest())).resolves.toMatchObject({
       code: ErrorCodes.forbidden
     })
-    const resume: ResumeSceneGenerationDTO = {
+    const resume: ResumeSceneGeneration = {
       projectId: 'project-1',
       sceneId: 'scene-1',
       operationId: 'operation-1',
@@ -772,7 +842,7 @@ describe('场景生成用户接口', () => {
       return { code: ErrorCodes.success, msg: channel, data: status(2) }
     })
     const bridge = createDesktopBridge({ invoke, subscribe: vi.fn(() => () => undefined) })
-    await expect(new SceneGenerationClientImpl(bridge).retryRepair(request)).resolves.toMatchObject(
+    await expect(new SceneGenerationClient(bridge).retryRepair(request)).resolves.toMatchObject(
       { code: ErrorCodes.success, data: { state: 'running', sequence: 2 } }
     )
     expect(invoke).toHaveBeenCalledWith('scene-generation:retry-repair', request)
@@ -782,7 +852,7 @@ describe('场景生成用户接口', () => {
 })
 
 describe('场景生成浏览器夹具的修复重跑', () => {
-  function fixtureRepair(): RetrySceneGenerationRepairDTO {
+  function fixtureRepair(): RetrySceneGenerationRepair {
     return {
       ...repairRequest(),
       repair: {

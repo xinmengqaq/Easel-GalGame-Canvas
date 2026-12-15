@@ -12,9 +12,9 @@ import {
   undoPreviewDraft,
   type PreviewDraftState
 } from '@presentation/pages/preview/previewDraftState'
-import type { SceneDialogueVO } from '@application/scene-preview/vo/ScenePreviewSessionVO'
+import type { SceneDialogue } from '@shared/scene-preview'
 
-const dialogues: readonly SceneDialogueVO[] = [
+const dialogues: readonly SceneDialogue[] = [
   { dialogueId: 'line-1', text: '雨点落在站台上。', editable: true },
   { dialogueId: 'line-2', text: '我把伞收起来。', editable: true },
   { dialogueId: 'line-3', text: '末班车还有十分钟。', editable: true }

@@ -1,5 +1,5 @@
-import type { ProjectInputSourceSummaryVO } from '@application/project-files/vo/ProjectInputSourceVO'
-import { classifyMediaFileName } from '@common/media/mediaFileName'
+import type { ProjectInputSourceSummaryView } from '@shared/project-files'
+import { classifyMediaFileName } from '@shared/mediaFileName'
 
 import type { WorkspaceLoadStatus } from '../workbench-session/workbenchSession.types'
 
@@ -9,9 +9,7 @@ export type InputCatalogMediaKind = 'image' | 'audio' | 'video'
  * 文件区能拖上画布的素材类别。null 表示目录尚未读定，不能当成“没有”。
  * 只携带类别布尔值，不含文件名、目录或正文。
  */
-export type InputCatalogMediaAvailability = Readonly<
-  Record<InputCatalogMediaKind, boolean | null>
->
+export type InputCatalogMediaAvailability = Readonly<Record<InputCatalogMediaKind, boolean | null>>
 
 export const UNKNOWN_INPUT_CATALOG_MEDIA_AVAILABILITY: InputCatalogMediaAvailability = {
   image: null,
@@ -26,7 +24,7 @@ export const UNKNOWN_INPUT_CATALOG_MEDIA_AVAILABILITY: InputCatalogMediaAvailabi
  */
 export function inputCatalogMediaAvailabilityOf(
   status: WorkspaceLoadStatus | null,
-  sources: readonly ProjectInputSourceSummaryVO[]
+  sources: readonly ProjectInputSourceSummaryView[]
 ): InputCatalogMediaAvailability {
   if (status !== 'ready' && status !== 'empty') return UNKNOWN_INPUT_CATALOG_MEDIA_AVAILABILITY
   const available = new Set(sources.map(inputCatalogMediaKindOf))
@@ -43,7 +41,7 @@ export function inputCatalogMediaAvailabilityOf(
  * 普通导入，但不会被当成教程当拍所需素材。
  */
 export function inputCatalogMediaKindOf(
-  source: ProjectInputSourceSummaryVO
+  source: ProjectInputSourceSummaryView
 ): InputCatalogMediaKind | null {
   if (!source.readable || source.contentKind === 'text') return null
   const kind = source.contentKind

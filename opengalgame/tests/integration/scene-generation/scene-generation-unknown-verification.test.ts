@@ -8,35 +8,34 @@ import { readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import type { SceneGenerationScopeDTO } from '@application/scene-generation/dto/SceneGenerationDTO'
-import type { SceneGenerationExecution } from '@application/scene-generation/models/SceneGenerationExecution'
-import { toRenderStatusVO } from '@application/scene-generation/mapping/SceneGenerationRenderProjection'
+import type { SceneGenerationScope } from '@shared/sceneGenerationRequest'
+import type { SceneGenerationExecution } from '@main/scenes/generation/state'
+import { toRenderStatus } from '@main/scenes/generation/query/renderProjection'
 import {
   canResumeUnfinishedRecovery,
   canVerifyUnknownResult,
   unfinishedRecoveryIssue
-} from '@application/scene-generation/policies/SceneGenerationRecoveryBoundary'
-import { SceneGenerationWriteOutcomeUnknown } from '@application/scene-generation/errors/SceneGenerationWriteOutcomeUnknown'
-import { safeFailureWithDiagnosticRef } from '@application/scene-generation/services/impl/SceneGenerationFailureFacts'
+} from '@main/scenes/generation/policies'
+import { SceneGenerationWriteOutcomeUnknown } from '@main/scenes/generation/errors'
+import { safeFailureWithDiagnosticRef } from '@main/scenes/generation/failureFacts'
 import {
   readDurableEffects,
   writeDurableEffect
-} from '@infrastructure/workflow/execution/durableEffect'
+} from '@main/scenes/generation/workflow/execution/durableEffect'
 import { ErrorCodes } from '@common/errors/ErrorCodes'
-import type { LoggerGateway } from '@common/logging/LoggerGateway'
-import type { DesktopBridge } from '@interfaces/client/DesktopBridge'
-import { IpcErrorMapper } from '@interfaces/ipc/errors/IpcErrorMapper'
-import { IpcExceptionHandler } from '@interfaces/ipc/errors/IpcExceptionHandler'
+import type { LoggerGateway } from '@main/logging/LoggerGateway'
+import type { DesktopBridge } from '@client/DesktopBridge'
+import { IpcExceptionHandler } from '@main/ipc'
 import {
-  SceneGenerationController,
+  SceneGenerationHandlers,
   type SceneGenerationApplicationGateway
-} from '@interfaces/scene-generation/ipc/SceneGenerationController'
-import { SceneGenerationClientImpl } from '@interfaces/scene-generation/client/SceneGenerationClientImpl'
+} from '@main/scenes/generation/ipc/SceneGenerationHandlers'
+import { SceneGenerationClient } from '@client/SceneGenerationClient'
 import {
   generationFixture,
   request,
   type GenerationFixture
-} from '../../../../harness/acceptance/support/generationFixture'
+} from '../../support/generationFixture'
 
 const access = { trusted: true, requestId: 'unknown-verification-test' }
 
@@ -46,7 +45,7 @@ afterEach(() => {
 
 function identityOf(
   execution: SceneGenerationExecution
-): SceneGenerationScopeDTO & { threadId: string; branchId: string } {
+): SceneGenerationScope & { threadId: string; branchId: string } {
   return {
     projectId: execution.projectId,
     sceneId: execution.sceneId,
@@ -58,7 +57,7 @@ function identityOf(
 
 async function readExecution(
   app: GenerationFixture['app'],
-  scope: SceneGenerationScopeDTO
+  scope: SceneGenerationScope
 ): Promise<SceneGenerationExecution> {
   const execution = await app.ports.executions.readExecution(scope)
   if (!execution) throw new Error('执行记录不存在')
@@ -75,8 +74,8 @@ function logger(): LoggerGateway {
 }
 
 /** 走冻结的既有 resume 通道，不新增 IPC 方法或桥接能力。 */
-function clientFor(app: GenerationFixture['app']): SceneGenerationClientImpl {
-  const controller = new SceneGenerationController(
+function clientFor(app: GenerationFixture['app']): SceneGenerationClient {
+  const controller = new SceneGenerationHandlers(
     {
       launch: app.launch,
       renderQuery: app.renderQuery,
@@ -85,9 +84,9 @@ function clientFor(app: GenerationFixture['app']): SceneGenerationClientImpl {
       preview: app.candidatePreview,
       generation: app.generation
     } as unknown as SceneGenerationApplicationGateway,
-    new IpcExceptionHandler(logger(), new IpcErrorMapper())
+    new IpcExceptionHandler(logger())
   )
-  return new SceneGenerationClientImpl({
+  return new SceneGenerationClient({
     resumeSceneGeneration: (value: unknown) => controller.resume(value, access)
   } as unknown as DesktopBridge)
 }
@@ -151,9 +150,7 @@ async function effectsSnapshot(
     execution.operationId,
     'effects'
   )
-  const names = (await readdir(directory).catch(() => [])).filter((name) =>
-    name.endsWith('.json')
-  )
+  const names = (await readdir(directory).catch(() => [])).filter((name) => name.endsWith('.json'))
   const values = await Promise.all(
     names.sort().map(async (name) => `${name}:${await readFile(join(directory, name), 'utf8')}`)
   )
@@ -250,7 +247,7 @@ it('[R2] 写入证据恢复：显式核对进入既有审阅门，不新增提�
     writeUnknown.candidateSnapshotId!
   )
 
-  const projected = toRenderStatusVO(writeUnknown, false, { resume: true, pause: true }, false)
+  const projected = toRenderStatus(writeUnknown, false, { resume: true, pause: true }, false)
   expect(projected.canVerifyResult).toBe(true)
   expect(projected.canCancel).toBe(false)
   expect(projected.canResume).toBe(false)
@@ -365,7 +362,7 @@ it('[R2] 提交证据恢复：按原提交结算，不新增提交或模型调�
   expect(commitUnknown.result).toBeUndefined()
 
   const identity = identityOf(commitUnknown)
-  const projected = toRenderStatusVO(commitUnknown, false, { resume: true, pause: true }, false)
+  const projected = toRenderStatus(commitUnknown, false, { resume: true, pause: true }, false)
   expect(projected.canVerifyResult).toBe(true)
   expect(projected.canCancel).toBe(false)
 
