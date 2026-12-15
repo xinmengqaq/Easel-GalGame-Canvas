@@ -316,10 +316,22 @@
     });
   });
 
-  /* Installer download: accelerated mirrors first, official direct link fallback */
-  const downloadLinks = Array.from(document.querySelectorAll('[data-download-installer]'));
+  /* Download dialog: every download CTA opens the same chooser.
+     网盘分享链接与提取码填进 NETDISK_LINKS；url 留空时该项保持禁用且不生成链接。 */
+  const NETDISK_LINKS = {
+    quark: {
+      url: 'https://pan.quark.cn/s/1adc1fb463e9',
+      code: 'LACx'
+    },
+    baidu: {
+      url: 'https://pan.baidu.com/s/1dKB8BdrpEeHaqvifpKJFoQ?pwd=83tu',
+      code: '83tu'
+    }
+  };
 
-  if (downloadLinks.length) {
+  const downloadDialog = document.getElementById('download-dialog');
+
+  if (downloadDialog) {
     const RELEASE_VERSION = '0.4.0';
     const RELEASE_FILE = `galgasel-canvas-${RELEASE_VERSION}-setup.exe`;
     const OFFICIAL_DOWNLOAD_URL = `https://github.com/xinmengqaq/Easel-GalGame-Canvas/releases/download/v${RELEASE_VERSION}/${RELEASE_FILE}`;
@@ -327,16 +339,236 @@
     const PROBE_TIMEOUT = 1500;
     const RESOLVE_TTL = 5 * 60 * 1000;
 
+    const triggers = Array.from(document.querySelectorAll('[data-download-open]'));
+    const closeButton = downloadDialog.querySelector('[data-download-close]');
+    const downloadLink = downloadDialog.querySelector('[data-download-official]');
+    const downloadStatus = downloadDialog.querySelector('[data-download-status]');
+    const downloadDetail = downloadStatus ? downloadStatus.textContent : '';
+
+    downloadDialog.querySelectorAll('[data-release-version]').forEach((label) => {
+      label.textContent = `v${RELEASE_VERSION}`;
+    });
+    downloadLink.href = OFFICIAL_DOWNLOAD_URL;
+
+    let lastTrigger = null;
+    let dialogSession = 0;
+    let dialogTrackedOpen = false;
     let resolvedUrl = '';
     let resolvedAt = 0;
     let resolvePromise = null;
+    let pendingDownloadClick = false;
+
+    const setPageLocked = (locked) => {
+      const root = document.documentElement;
+      if (locked) {
+        root.style.setProperty('--download-scrollbar', `${window.innerWidth - root.clientWidth}px`);
+      } else {
+        root.style.removeProperty('--download-scrollbar');
+      }
+      root.classList.toggle('download-dialog-open', locked);
+    };
+
+    const clearKeyboardFocus = () => {
+      downloadDialog.querySelectorAll('.is-focus-visible').forEach((el) => el.classList.remove('is-focus-visible'));
+    };
+
+    const syncKeyboardFocus = () => {
+      if (!downloadDialog.classList.contains('is-keyboard-nav')) return;
+      clearKeyboardFocus();
+      const active = document.activeElement;
+      if (active && active !== downloadDialog && downloadDialog.contains(active)) {
+        active.classList.add('is-focus-visible');
+        if (active.matches('.download-option-open')) {
+          const card = active.closest('.download-option-card');
+          if (card) card.classList.add('is-focus-visible');
+        }
+      }
+    };
+
+    const releaseDialog = () => {
+      if (!dialogTrackedOpen) return;
+      dialogTrackedOpen = false;
+      dialogSession += 1;
+      pendingDownloadClick = false;
+      downloadDialog.classList.remove('is-keyboard-nav');
+      clearKeyboardFocus();
+      downloadLink.removeAttribute('aria-busy');
+      if (downloadStatus) downloadStatus.textContent = downloadDetail;
+      setPageLocked(false);
+      if (lastTrigger && document.contains(lastTrigger)) {
+        lastTrigger.focus({ preventScroll: true });
+      }
+      lastTrigger = null;
+    };
+
+    const closeDownloadDialog = () => {
+      if (downloadDialog.open) downloadDialog.close();
+      releaseDialog();
+    };
+
+    let keyboardIntent = false;
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Tab' || event.key === 'Enter' || event.key === ' ') keyboardIntent = true;
+    }, true);
+    document.addEventListener('pointerdown', () => {
+      keyboardIntent = false;
+    }, true);
+
+    triggers.forEach((trigger) => {
+      trigger.addEventListener('click', () => {
+        if (downloadDialog.open) return;
+        lastTrigger = trigger;
+        dialogSession += 1;
+        dialogTrackedOpen = true;
+        const keyboardOpen = keyboardIntent;
+        downloadDialog.classList.toggle('is-keyboard-nav', keyboardOpen);
+        if (!keyboardOpen) clearKeyboardFocus();
+        setPageLocked(true);
+        downloadDialog.showModal();
+        if (keyboardOpen) {
+          syncKeyboardFocus();
+          window.requestAnimationFrame(syncKeyboardFocus);
+        }
+      });
+    });
+
+    closeButton.addEventListener('click', closeDownloadDialog);
+
+    downloadDialog.addEventListener('click', (event) => {
+      if (event.target === downloadDialog) closeDownloadDialog();
+    });
+
+    downloadDialog.addEventListener('pointerdown', () => {
+      downloadDialog.classList.remove('is-keyboard-nav');
+      clearKeyboardFocus();
+    });
+
+    downloadDialog.addEventListener('focusin', syncKeyboardFocus);
+
+    downloadDialog.addEventListener('focusout', (event) => {
+      if (event.target && event.target.classList) event.target.classList.remove('is-focus-visible');
+    });
+
+    downloadDialog.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeDownloadDialog();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      downloadDialog.classList.add('is-keyboard-nav');
+      const focusable = Array.from(downloadDialog.querySelectorAll('a[href], button:not([disabled])'))
+        .filter((el) => el.getClientRects().length > 0);
+      if (!focusable.length) return;
+      const index = focusable.indexOf(document.activeElement);
+      if (event.shiftKey) {
+        if (index <= 0) {
+          event.preventDefault();
+          focusable[focusable.length - 1].focus();
+        }
+      } else if (index === -1 || index === focusable.length - 1) {
+        event.preventDefault();
+        focusable[0].focus();
+      }
+      syncKeyboardFocus();
+      window.requestAnimationFrame(syncKeyboardFocus);
+    });
+
+    downloadDialog.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      closeDownloadDialog();
+    });
+
+    downloadDialog.addEventListener('close', releaseDialog);
+
+    const copyStatus = downloadDialog.querySelector('[data-copy-status]');
+
+    const writeClipboard = async (text) => {
+      if (navigator.clipboard && window.isSecureContext) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch (error) {
+          /* fall through to the selection-based fallback */
+        }
+      }
+      const helper = document.createElement('textarea');
+      helper.value = text;
+      helper.setAttribute('readonly', '');
+      helper.style.position = 'fixed';
+      helper.style.opacity = '0';
+      document.body.appendChild(helper);
+      helper.select();
+      let copied = false;
+      try {
+        copied = document.execCommand('copy');
+      } catch (error) {
+        copied = false;
+      }
+      helper.remove();
+      return copied;
+    };
+
+    downloadDialog.querySelectorAll('.download-option-netdisk').forEach((row) => {
+      const key = row.getAttribute('data-netdisk');
+      const config = key ? NETDISK_LINKS[key] : null;
+      const url = config && typeof config.url === 'string' ? config.url.trim() : '';
+      const code = config && typeof config.code === 'string' ? config.code.trim() : '';
+      const name = row.querySelector('.download-option-name')?.textContent || '';
+      const link = row.querySelector('[data-netdisk-open]');
+      const copyButton = row.querySelector('[data-netdisk-copy]');
+      const detail = row.querySelector('.download-option-detail');
+      const codeLabel = row.querySelector('[data-netdisk-code]');
+
+      if (!/^https?:\/\//i.test(url)) {
+        row.classList.add('is-disabled');
+        if (link) {
+          link.removeAttribute('href');
+          link.removeAttribute('aria-label');
+          link.tabIndex = -1;
+        }
+        if (detail) detail.hidden = true;
+        if (copyButton) copyButton.hidden = true;
+        return;
+      }
+
+      row.classList.add('is-ready');
+      if (link) {
+        link.href = url;
+        link.setAttribute('aria-label', `打开${name}分享（新窗口打开）`);
+      }
+      if (codeLabel) codeLabel.textContent = code;
+      if (detail) detail.hidden = !code;
+      if (!copyButton) return;
+      if (!code) {
+        copyButton.hidden = true;
+        return;
+      }
+
+      copyButton.setAttribute('aria-label', `复制${name}提取码 ${code}`);
+      let resetTimer = 0;
+      copyButton.addEventListener('click', async () => {
+        const copied = await writeClipboard(code);
+        copyButton.textContent = copied ? '已复制' : '请手动复制';
+        copyButton.classList.toggle('is-copied', copied);
+        if (copyStatus) {
+          copyStatus.textContent = copied
+            ? `已复制${name}提取码 ${code}`
+            : `${name}提取码复制失败，请手动选择 ${code}`;
+        }
+        window.clearTimeout(resetTimer);
+        resetTimer = window.setTimeout(() => {
+          copyButton.textContent = '复制提取码';
+          copyButton.classList.remove('is-copied');
+          if (copyStatus) copyStatus.textContent = '';
+        }, 1800);
+      });
+    });
 
     const applyDownloadUrl = (url) => {
       resolvedUrl = url;
       resolvedAt = Date.now();
-      downloadLinks.forEach((link) => {
-        link.href = url;
-      });
+      downloadLink.href = url;
     };
 
     const probeMirror = (prefix) => new Promise((resolve, reject) => {
@@ -390,20 +622,27 @@
       return resolvePromise;
     };
 
-    downloadLinks.forEach((link) => {
-      link.href = OFFICIAL_DOWNLOAD_URL;
-      link.removeAttribute('target');
-      link.removeAttribute('rel');
+    downloadLink.addEventListener('click', (event) => {
+      if (event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (resolvedUrl && Date.now() - resolvedAt < RESOLVE_TTL) {
+        closeDownloadDialog();
+        return;
+      }
 
-      link.addEventListener('click', (event) => {
-        if (event.defaultPrevented || event.button !== 0) return;
-        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        if (resolvedUrl && Date.now() - resolvedAt < RESOLVE_TTL) return;
+      event.preventDefault();
+      if (pendingDownloadClick) return;
+      pendingDownloadClick = true;
+      const session = dialogSession;
+      downloadLink.setAttribute('aria-busy', 'true');
+      if (downloadStatus) downloadStatus.textContent = '正在准备下载…';
 
-        event.preventDefault();
-        resolveDownloadUrl().then((url) => {
-          window.location.assign(url);
-        });
+      resolveDownloadUrl().then((url) => {
+        pendingDownloadClick = false;
+        downloadLink.removeAttribute('aria-busy');
+        if (!downloadDialog.open || session !== dialogSession) return;
+        closeDownloadDialog();
+        window.location.assign(url);
       });
     });
 

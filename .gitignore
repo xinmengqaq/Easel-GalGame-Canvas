@@ -42,3 +42,6 @@ playwright/.cache/
 /opengalgame/src/presentation/assets/fonts/
 
 harness/handoffs/evidence/
+
+# 发布安装包的上传中转目录，体积大，不进入 Git
+/网盘上传/

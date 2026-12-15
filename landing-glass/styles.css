@@ -312,6 +312,7 @@ a:focus-visible {
   font-weight: 600;
   letter-spacing: .02em;
   white-space: nowrap;
+  cursor: pointer;
   transition: transform .2s ease, box-shadow .2s ease, background-color .2s ease;
 }
 
@@ -942,10 +943,14 @@ h1 {
   gap: 12px;
   height: 100%;
   padding: 0 28px;
+  border: 0;
+  background: transparent;
   color: #4b3b60;
+  font-family: var(--font-body);
   font-size: 15.5px;
   font-weight: 600;
   letter-spacing: .04em;
+  cursor: pointer;
   transition: color .2s ease, background-color .2s ease;
 }
 
@@ -5622,19 +5627,25 @@ button:focus-visible {
   letter-spacing: .16em;
 }
 
-.footer-links a {
+.footer-links a,
+.footer-links button {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   width: max-content;
   padding: 1px 0;
+  border: 0;
+  background: none;
   color: var(--ink-soft);
+  font-family: inherit;
   font-size: 13px;
   line-height: 1.5;
+  cursor: pointer;
   transition: color .2s ease;
 }
 
-.footer-links a svg {
+.footer-links a svg,
+.footer-links button svg {
   flex: none;
   width: 14px;
   height: 14px;
@@ -5642,11 +5653,13 @@ button:focus-visible {
   transition: opacity .2s ease;
 }
 
-.footer-links a:hover svg {
+.footer-links a:hover svg,
+.footer-links button:hover svg {
   opacity: 1;
 }
 
-.footer-links a:hover {
+.footer-links a:hover,
+.footer-links button:hover {
   color: var(--purple-deep);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -6052,7 +6065,8 @@ button:focus-visible {
     gap: 28px 16px;
   }
 
-  .footer-links a {
+  .footer-links a,
+  .footer-links button {
     font-size: 12.5px;
   }
 
@@ -6945,4 +6959,597 @@ button:focus-visible {
 
 .collage .ink-fleck {
   z-index: 9;
+}
+
+/* ---------- download dialog ---------- */
+
+html.download-dialog-open {
+  overflow: hidden;
+  padding-right: var(--download-scrollbar, 0px);
+}
+
+.download-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 24px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.download-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.download-dialog::backdrop {
+  background: rgba(45, 32, 62, .44);
+  -webkit-backdrop-filter: blur(6px) saturate(.92);
+  backdrop-filter: blur(6px) saturate(.92);
+  animation: download-backdrop-in .22s ease both;
+}
+
+.download-dialog-panel {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 540px);
+  margin: auto;
+  padding: 28px 28px 24px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .88);
+  border-radius: 28px;
+  background: linear-gradient(145deg, rgba(255, 252, 246, .94), rgba(248, 240, 227, .9));
+  box-shadow:
+    0 42px 90px -40px rgba(35, 22, 52, .72),
+    0 18px 36px -24px rgba(35, 22, 52, .45),
+    inset 0 1px 0 rgba(255, 255, 255, .95);
+  -webkit-backdrop-filter: blur(26px) saturate(1.18);
+  backdrop-filter: blur(26px) saturate(1.18);
+}
+
+.download-dialog-panel::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(340px 220px at 4% -6%, rgba(198, 174, 226, .48), transparent 72%),
+    radial-gradient(320px 210px at 100% 0%, rgba(255, 216, 194, .5), transparent 72%),
+    radial-gradient(300px 200px at 88% 108%, rgba(167, 211, 203, .36), transparent 74%);
+  pointer-events: none;
+}
+
+.download-dialog[open] .download-dialog-panel {
+  animation: download-panel-in .26s var(--ease) both;
+}
+
+.download-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.download-dialog-heading {
+  min-width: 0;
+}
+
+.download-dialog-kicker {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: .22em;
+}
+
+.download-dialog h2 {
+  margin-top: 8px;
+  color: #57406f;
+  font-family: var(--font-serif);
+  font-size: clamp(24px, 2.4vw, 30px);
+  font-weight: 600;
+  letter-spacing: .04em;
+  line-height: 1.25;
+}
+
+.download-dialog-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.download-dialog-meta span[aria-hidden] {
+  color: rgba(120, 109, 134, .5);
+}
+
+.download-dialog-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: -6px -6px 0 0;
+  padding: 0;
+  border: 1px solid rgba(75, 58, 96, .12);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .56);
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: background-color .2s ease, border-color .2s ease, color .2s ease, transform .2s ease;
+}
+
+.download-dialog-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.download-dialog-close:hover {
+  border-color: rgba(111, 77, 142, .28);
+  background: rgba(255, 255, 255, .9);
+  color: var(--purple-deep);
+}
+
+.download-dialog-close:active {
+  transform: scale(.94);
+}
+
+.download-options {
+  display: grid;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.download-option {
+  min-width: 0;
+}
+
+.download-option-hit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 9px 14px 9px 10px;
+  border: 1px solid rgba(75, 58, 96, .16);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, .42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .78);
+  color: var(--ink);
+  font-family: var(--font-body);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+
+a.download-option-hit:hover {
+  border-color: rgba(75, 58, 96, .3);
+  background: rgba(255, 255, 255, .72);
+  box-shadow: inset 0 1px 0 #fff, 0 10px 20px -18px rgba(57, 41, 78, .4);
+  transform: translateY(-1px);
+}
+
+a.download-option-hit:active {
+  transform: translateY(0);
+}
+
+.download-option-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgba(75, 58, 96, .12);
+  border-radius: 11px;
+  background: rgba(255, 252, 246, .72);
+  color: var(--ink-soft);
+}
+
+.download-option-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.download-option-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.download-option-name {
+  color: #4b3b60;
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  line-height: 1.35;
+}
+
+.download-option-detail {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.download-option-tail {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.download-option-arrow {
+  width: 17px;
+  height: 17px;
+  color: var(--ink-soft);
+  opacity: .58;
+  transition: opacity .2s ease, transform .2s ease;
+}
+
+a.download-option-hit:hover .download-option-arrow {
+  opacity: .95;
+  transform: translateX(3px);
+}
+
+.download-option-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 76px;
+  padding: 10px 12px;
+  border: 1.5px solid rgba(75, 58, 96, .14);
+  border-radius: 18px;
+  transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+
+.download-option-netdisk .download-option-card {
+  cursor: pointer;
+}
+
+.download-option-netdisk .download-option-icon {
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .78);
+  border-radius: 12px;
+  background: #fff;
+  color: inherit;
+  box-shadow: 0 8px 16px -12px rgba(45, 55, 110, .42);
+}
+
+.download-option-logo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.download-option-netdisk .download-option-body {
+  gap: 3px;
+}
+
+.download-option-netdisk .download-option-name {
+  font-size: 16px;
+  letter-spacing: .03em;
+}
+
+.download-option-netdisk .download-option-detail {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.download-code {
+  font-family: "Consolas", "SFMono-Regular", "Menlo", monospace;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+
+.download-option-copy {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  min-width: 78px;
+  padding: 7px 10px;
+  border: 1px solid rgba(75, 58, 96, .16);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .66);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .2s ease, border-color .2s ease, color .2s ease, transform .2s ease;
+}
+
+.download-option-copy:hover {
+  background: #fff;
+  transform: translateY(-1px);
+}
+
+.download-option-copy:active {
+  transform: translateY(0);
+}
+
+.download-option-copy.is-copied {
+  background: rgba(255, 255, 255, .92);
+}
+
+.download-option-open {
+  display: grid;
+  flex: none;
+  place-items: center;
+  z-index: 1;
+  width: 24px;
+  height: 34px;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.download-option-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+}
+
+.download-option-netdisk .download-option-arrow {
+  width: 18px;
+  height: 18px;
+  color: inherit;
+  opacity: .72;
+  transition: opacity .2s ease, transform .2s ease;
+}
+
+.download-option-netdisk .download-option-card:hover .download-option-arrow {
+  opacity: 1;
+  transform: translateX(3px);
+}
+
+.download-option-quark .download-option-card {
+  border-color: rgba(58, 126, 244, .42);
+  background: linear-gradient(135deg, rgba(228, 241, 255, .96) 0%, rgba(250, 246, 255, .8) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .92), 0 14px 26px -22px rgba(45, 106, 224, .55);
+}
+
+.download-option-quark .download-option-name {
+  color: #264f95;
+}
+
+.download-option-quark .download-option-detail {
+  color: #3c5c97;
+}
+
+.download-option-quark .download-option-open {
+  color: #2f6fe4;
+}
+
+.download-option-quark .download-option-copy {
+  border-color: rgba(47, 111, 228, .3);
+  color: #2453a4;
+}
+
+.download-option-baidu .download-option-card {
+  border-color: rgba(214, 100, 88, .42);
+  background: linear-gradient(135deg, rgba(255, 234, 226, .96) 0%, rgba(255, 248, 240, .8) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .92), 0 14px 26px -22px rgba(201, 82, 72, .5);
+}
+
+.download-option-baidu .download-option-name {
+  color: #9b3b33;
+}
+
+.download-option-baidu .download-option-detail {
+  color: #8a4740;
+}
+
+.download-option-baidu .download-option-open {
+  color: #c95850;
+}
+
+.download-option-baidu .download-option-copy {
+  border-color: rgba(201, 82, 72, .3);
+  color: #933a32;
+}
+
+.download-option-netdisk.is-ready .download-option-card:hover {
+  transform: translateY(-1px);
+}
+
+.download-option-quark.is-ready .download-option-card:hover {
+  border-color: rgba(47, 111, 228, .62);
+  background: linear-gradient(135deg, rgba(219, 237, 255, .98) 0%, rgba(248, 243, 255, .9) 100%);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 18px 30px -22px rgba(47, 111, 228, .62);
+}
+
+.download-option-baidu.is-ready .download-option-card:hover {
+  border-color: rgba(201, 82, 72, .62);
+  background: linear-gradient(135deg, rgba(255, 227, 218, .98) 0%, rgba(255, 246, 238, .9) 100%);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 18px 30px -22px rgba(201, 82, 72, .58);
+}
+
+.download-option-netdisk.is-disabled .download-option-card {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .85);
+  cursor: not-allowed;
+}
+
+.download-option-netdisk.is-disabled .download-option-card:hover {
+  transform: none;
+}
+
+.download-option-netdisk.is-disabled .download-option-open,
+.download-option-netdisk.is-disabled .download-option-copy {
+  display: none;
+}
+
+.download-option-official a.download-option-hit:hover {
+  border-color: rgba(75, 58, 96, .32);
+  background: rgba(255, 255, 255, .66);
+  box-shadow: inset 0 1px 0 #fff, 0 10px 18px -18px rgba(57, 41, 78, .35);
+}
+
+.download-option-official .download-option-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+
+.download-option-hit:focus-visible,
+.download-option-hit.is-focus-visible,
+.download-option-card.is-focus-visible,
+.download-option-card:has(.download-option-open:focus-visible) {
+  outline: 2px solid var(--purple-deep);
+  outline-offset: 3px;
+}
+
+.download-option-copy:focus-visible,
+.download-option-copy.is-focus-visible,
+.download-dialog-close:focus-visible,
+.download-dialog-close.is-focus-visible {
+  outline: 2px solid var(--purple-deep);
+  outline-offset: 2px;
+}
+
+.download-dialog:not(.is-keyboard-nav) :is(button, a):focus-visible {
+  outline: none;
+}
+
+.download-dialog .download-option-open:focus-visible {
+  outline: none;
+}
+
+@keyframes download-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes download-panel-in {
+  from { opacity: 0; transform: translateY(12px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes download-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (max-width: 620px) {
+  .download-dialog {
+    padding: 0;
+  }
+
+  .download-dialog[open] {
+    align-items: stretch;
+  }
+
+  .download-dialog-panel {
+    width: 100%;
+    margin: auto 0 0;
+    padding: 22px 18px calc(18px + env(safe-area-inset-bottom));
+    border-radius: 26px 26px 0 0;
+  }
+
+  .download-dialog h2 {
+    font-size: 24px;
+  }
+
+  .download-dialog-close {
+    width: 42px;
+    height: 42px;
+    margin: -4px -4px 0 0;
+  }
+
+  .download-options {
+    margin-top: 18px;
+    gap: 9px;
+  }
+
+  .download-option-hit {
+    min-height: 58px;
+    padding: 9px 12px 9px 9px;
+    gap: 11px;
+  }
+
+  .download-option-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+
+  .download-option-card {
+    min-height: 72px;
+    gap: 9px;
+    padding: 9px 9px 9px 10px;
+  }
+
+  .download-option-netdisk .download-option-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+  }
+
+  .download-option-copy {
+    min-width: 74px;
+    padding: 7px 8px;
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 360px) {
+  .download-option-hit {
+    gap: 9px;
+    padding-right: 10px;
+  }
+
+  .download-option-card {
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .download-option-netdisk .download-option-name {
+    font-size: 15px;
+  }
+
+  .download-option-netdisk .download-option-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+  }
+
+  .download-option-copy {
+    min-width: 68px;
+    padding: 6px 6px;
+    font-size: 10.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .download-dialog[open] .download-dialog-panel,
+  .download-dialog::backdrop {
+    animation: download-fade-in .14s ease both !important;
+  }
 }
