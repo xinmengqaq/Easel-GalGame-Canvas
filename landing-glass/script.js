@@ -316,6 +316,100 @@
     });
   });
 
+  /* Installer download: accelerated mirrors first, official direct link fallback */
+  const downloadLinks = Array.from(document.querySelectorAll('[data-download-installer]'));
+
+  if (downloadLinks.length) {
+    const RELEASE_VERSION = '0.4.0';
+    const RELEASE_FILE = `galgasel-canvas-${RELEASE_VERSION}-setup.exe`;
+    const OFFICIAL_DOWNLOAD_URL = `https://github.com/xinmengqaq/Easel-GalGame-Canvas/releases/download/v${RELEASE_VERSION}/${RELEASE_FILE}`;
+    const MIRROR_PREFIXES = ['https://gh-proxy.org/', 'https://gh-proxy.com/'];
+    const PROBE_TIMEOUT = 1500;
+    const RESOLVE_TTL = 5 * 60 * 1000;
+
+    let resolvedUrl = '';
+    let resolvedAt = 0;
+    let resolvePromise = null;
+
+    const applyDownloadUrl = (url) => {
+      resolvedUrl = url;
+      resolvedAt = Date.now();
+      downloadLinks.forEach((link) => {
+        link.href = url;
+      });
+    };
+
+    const probeMirror = (prefix) => new Promise((resolve, reject) => {
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => {
+        controller.abort();
+        reject(new Error('timeout'));
+      }, PROBE_TIMEOUT);
+
+      fetch(prefix + OFFICIAL_DOWNLOAD_URL, {
+        method: 'HEAD',
+        mode: 'cors',
+        cache: 'no-store',
+        signal: controller.signal
+      }).then((response) => {
+        window.clearTimeout(timer);
+        if (response.ok) resolve(prefix + OFFICIAL_DOWNLOAD_URL);
+        else reject(new Error(`status ${response.status}`));
+      }).catch((error) => {
+        window.clearTimeout(timer);
+        reject(error);
+      });
+    });
+
+    const resolveDownloadUrl = () => {
+      if (resolvedUrl && Date.now() - resolvedAt < RESOLVE_TTL) {
+        return Promise.resolve(resolvedUrl);
+      }
+      if (resolvePromise) return resolvePromise;
+
+      resolvePromise = new Promise((resolve) => {
+        let settled = false;
+        let failed = 0;
+        const finish = (url) => {
+          if (settled) return;
+          settled = true;
+          resolvePromise = null;
+          applyDownloadUrl(url);
+          resolve(url);
+        };
+
+        MIRROR_PREFIXES.forEach((prefix) => {
+          probeMirror(prefix)
+            .then((url) => finish(url))
+            .catch(() => {
+              failed += 1;
+              if (failed === MIRROR_PREFIXES.length) finish(OFFICIAL_DOWNLOAD_URL);
+            });
+        });
+      });
+      return resolvePromise;
+    };
+
+    downloadLinks.forEach((link) => {
+      link.href = OFFICIAL_DOWNLOAD_URL;
+      link.removeAttribute('target');
+      link.removeAttribute('rel');
+
+      link.addEventListener('click', (event) => {
+        if (event.defaultPrevented || event.button !== 0) return;
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (resolvedUrl && Date.now() - resolvedAt < RESOLVE_TTL) return;
+
+        event.preventDefault();
+        resolveDownloadUrl().then((url) => {
+          window.location.assign(url);
+        });
+      });
+    });
+
+    resolveDownloadUrl();
+  }
+
   /* Footer year */
   const year = document.querySelector('[data-year]');
   if (year) year.textContent = String(new Date().getFullYear());
